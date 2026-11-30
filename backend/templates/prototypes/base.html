@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · БФТ</title>
+  <style>{% include "prototypes/styles.css" %}</style>
+  <script type="module">{% include "prototypes/interactions.js" %}</script>
+</head>
+<body>
+  <a class="skip" href="#content">К содержимому</a>
+  <header class="topbar">
+    <a class="brand" href="{% url 'home' %}">
+      <span class="logo" aria-hidden="true">Б</span>
+      <span>БФТ <small>Ресурсы бизнеса</small></span>
+    </a>
+    <nav aria-label="Рабочее пространство">
+      {% url 'request-prototype' as new_url %}
+      {% url 'prototype-import' as import_url %}
+      {% url 'prototype-summary' as summary_url %}
+      {% url 'prototype-list' as list_url %}
+      <a href="{{ list_url }}"{% if request.path == list_url %} aria-current="page"{% endif %}>Заявки</a>
+      {% if new_url %}<a href="{{ new_url }}">Новая заявка</a>{% endif %}
+      {% if import_url %}<a href="{{ import_url }}"{% if request.path == import_url %} aria-current="page"{% endif %}>Загрузка остатков</a>{% endif %}
+      {% if summary_url %}<a href="{{ summary_url }}"{% if request.path == summary_url %} aria-current="page"{% endif %}>Годовой свод</a>{% endif %}
+    </nav>
+  </header>
+  <main id="content" class="wrap">
+    <div class="demo"><strong>Интерактивный макет.</strong> Данные учебные. Действия не отправляются на сервер.</div>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>
