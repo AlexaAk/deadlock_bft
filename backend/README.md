@@ -25,3 +25,14 @@ uv run --locked python backend/manage.py test backend
 Запустить линтер локально из корня: `uvx ruff check backend`.
 
 GitHub Actions при каждом push и pull request проверяет `backend/` через Ruff, устанавливает зависимости из `uv.lock` и запускает `manage.py check` и все тесты Django.
+
+## Локальный PostgreSQL
+
+Добавьте `POSTGRES_PASSWORD` со своим локальным паролем в `.env` в корне репозитория. Оттуда же запустите:
+
+```bash
+docker compose up -d postgres
+docker compose exec postgres pg_isready -U deadlock -d deadlock
+```
+
+База `deadlock`, пользователь `deadlock`, адрес `127.0.0.1:5432`. `pg_isready` должен вывести `accepting connections`. `docker compose down` останавливает контейнер, сохраняя данные в томе. Django пока использует SQLite.
