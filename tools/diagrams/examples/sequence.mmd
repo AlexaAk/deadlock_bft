@@ -1,0 +1,14 @@
+sequenceDiagram
+actor U as User
+participant F as Form
+participant S as Service
+%%stereo:F=Boundary
+%%stereo:S=Control
+U->>F: Submit
+F->>S: Validate
+alt valid
+S-->>F: Saved
+else invalid
+S-->>F: Error
+end
+F-->>U: Result

@@ -1,0 +1,16 @@
+classDiagram
+class Form {
+  <<Boundary>>
+  +submit()
+}
+class Service {
+  <<Control>>
+  +save()
+}
+class Ticket {
+  <<Entity>>
+  +int id
+  +string title
+}
+Form ..> Service
+Service --> Ticket

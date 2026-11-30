@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 1024" width="520" height="1024" font-family="'Segoe UI',Arial,sans-serif" font-size="12.5px">
+<style>
+  .bg{fill:#ffffff}
+  .ent{fill:#dbe7ff;stroke:#1b3a6b;stroke-width:2}
+  .ext{fill:#ececec;stroke:#888;stroke-width:1.6;stroke-dasharray:5 3}
+  text.entt{fill:#10264d;font-weight:600}
+  text.extt{fill:#555;font-weight:600}
+  .rel{fill:#fff3cd;stroke:#7a5b00;stroke-width:1.6}
+  text.relt{fill:#4a3800}
+  .att{fill:#eafbea;stroke:#2f6b34;stroke-width:1.3}
+  text.attt{fill:#1e4522}
+  text.key{text-decoration:underline}
+  .link{stroke:#6b6b6b;stroke-width:1.1}
+  .rlink{stroke:#333;stroke-width:1.8}
+  text.card{fill:#b00000;font-weight:700;font-size:13px}
+  text.title{fill:#10264d;font-weight:700}
+  text.leg{fill:#333;font-size:12.5px}
+</style>
+<rect class="bg" x="0" y="0" width="520" height="1024"/>
+<text class="title" x="24" y="38" font-size="18">Example model</text>
+<line class="rlink" x1="149.3" y1="624.8" x2="149.3" y2="424.8"/>
+<line class="rlink" x1="149.3" y1="424.8" x2="149.3" y2="224.8"/>
+<line class="link" x1="149.3" y1="749.8" x2="149.3" y2="624.8"/>
+<line class="link" x1="149.3" y1="845.8" x2="149.3" y2="624.8"/>
+<line class="link" x1="74.0" y1="87.0" x2="149.3" y2="224.8"/>
+<line class="link" x1="224.5" y1="87.0" x2="149.3" y2="224.8"/>
+<text class="card" x="149.3" y="552.8" text-anchor="middle">1</text>
+<text class="card" x="149.3" y="304.8" text-anchor="middle">N</text>
+<polygon class="rel" points="91.30000000000001,424.8 149.3,394.8 207.3,424.8 149.3,454.8"/>
+<text class="relt" x="149.3" y="428.8" text-anchor="middle">owns</text>
+<rect class="ent" x="74.30000000000001" y="598.8" width="150" height="52" rx="3"/>
+<text class="entt" x="149.3" y="629.8" text-anchor="middle" font-size="14">Team</text>
+<rect class="ent" x="74.30000000000001" y="198.8" width="150" height="52" rx="3"/>
+<text class="entt" x="149.3" y="229.8" text-anchor="middle" font-size="14">Ticket</text>
+<ellipse class="att" cx="149.3" cy="749.8" rx="34" ry="21"/>
+<text class="attt key" x="149.3" y="753.8" text-anchor="middle">id</text>
+<ellipse class="att" cx="149.3" cy="845.8" rx="34" ry="21"/>
+<text class="attt" x="149.3" y="849.8" text-anchor="middle">name</text>
+<ellipse class="att" cx="74.0" cy="87.0" rx="34" ry="21"/>
+<text class="attt key" x="74.0" y="91.0" text-anchor="middle">id</text>
+<ellipse class="att" cx="224.5" cy="87.0" rx="34" ry="21"/>
+<text class="attt" x="224.5" y="91.0" text-anchor="middle">title</text>
+<rect x="24" y="926" width="470" height="86" rx="6" fill="#fafafa" stroke="#ccc"/>
+<text class="title" x="40" y="946" font-size="13">Обозначения</text>
+<rect class="ent" x="40" y="958" width="40" height="22" rx="3"/><text class="leg" x="88" y="973">сущность</text>
+<polygon class="rel" points="180,969 200,956 220,969 200,982"/><text class="leg" x="220" y="973">связь</text>
+<ellipse class="att" cx="285" cy="969" rx="24" ry="14"/><text class="leg" x="320" y="973">атрибут</text>
+<text class="leg" x="40" y="1000">ключ — подчёркнут · кардинальность: 1, N, M · пунктир — внешняя сущность</text>
+</svg>

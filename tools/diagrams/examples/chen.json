@@ -1,0 +1,5 @@
+{
+  "title": "Example model",
+  "ents": {"Team": [["id", true], ["name", false]], "Ticket": [["id", true], ["title", false]]},
+  "rels": [["owns", "Team", "Ticket", "1", "N"]]
+}

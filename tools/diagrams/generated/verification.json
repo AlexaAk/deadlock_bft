@@ -1,0 +1,47 @@
+[
+  {
+    "script": "gen_er.py",
+    "returncode": 0,
+    "svg": "chen.svg",
+    "width": "520",
+    "height": "1024",
+    "stdout": "",
+    "stderr": ""
+  },
+  {
+    "script": "gen_crowsfoot.py",
+    "returncode": 0,
+    "svg": "crowsfoot.svg",
+    "width": "593",
+    "height": "426",
+    "stdout": "",
+    "stderr": "overlaps=0\nlabels_on_tables=0 labels_on_feet=0\n"
+  },
+  {
+    "script": "gen_class.py",
+    "returncode": 0,
+    "svg": "classes.svg",
+    "width": "156.7",
+    "height": "290.0",
+    "stdout": "",
+    "stderr": "classes=3 (B=1 C=1 E=1) edges=2 crossings=0 ранги=3 dummy=0 прямых=2 треки=[0, 0] size=157x290 -> generated/classes.svg\n"
+  },
+  {
+    "script": "gen_class_canvas.py",
+    "returncode": 0,
+    "svg": "canvas.svg",
+    "width": "156.7",
+    "height": "290.0",
+    "stdout": "",
+    "stderr": "classes=3 (B=1 C=1 E=1) edges=2 crossings=0 ранги=3 dummy=0 прямых=2 треки=[0, 0] size=157x290 -> generated/canvas.svg\n"
+  },
+  {
+    "script": "gen_seq.py",
+    "returncode": 0,
+    "svg": "sequence.svg",
+    "width": "358.8",
+    "height": "364.0",
+    "stdout": "",
+    "stderr": "participants=3 events=8 frags=1 size=359x364 -> generated/sequence.svg\n"
+  }
+]

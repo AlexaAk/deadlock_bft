@@ -1,0 +1,36 @@
+{
+  "imported": "2026-11-30",
+  "origin": "User-owned VKR project, imported by explicit request; no external license added",
+  "files": [
+    {
+      "file": "gen_er.py",
+      "source": "VKR/tools/gen_er.py",
+      "source_sha256": "8b7f35e07a670800e0ede087ae38b37a78c080b4047e9aca30c020c1114ad032",
+      "adapted_sha256": "7c4392262d68afbf9f528b42e4de67ea83f95a2bca67758e963a3ebafa79c882"
+    },
+    {
+      "file": "gen_crowsfoot.py",
+      "source": "VKR/tools/gen_crowsfoot.py",
+      "source_sha256": "d98a5a653be9111d5c5995bcd094362591a914e42e1e61e674d7b493081175c0",
+      "adapted_sha256": "09f7e6c1136dfd7df8acdf9aa00cbaad4cd4ce8a4f8479956e3f39af23ddc26e"
+    },
+    {
+      "file": "gen_class.py",
+      "source": "VKR/tools/gen_class.py",
+      "source_sha256": "8a6cd3a90aa5d63e94b9cacea8c709489c82dfaf8598467e7e5c64f83dcf3c80",
+      "adapted_sha256": "3d9aca07790d169996de77bad5acfa54ac8a36b0b6ac00ec876a3b2540ffc525"
+    },
+    {
+      "file": "gen_class_canvas.py",
+      "source": "VKR/tools/gen_class_canvas.py",
+      "source_sha256": "069be4b42ac47e9eecbf787cb510e8dd73716ed2df69e2810dbb1b4cca2dc5ba",
+      "adapted_sha256": "a81bc0844364cc8f2b0fdf82f6f25f2ccbba06819b866e9fae5f4c4eba6812f3"
+    },
+    {
+      "file": "gen_seq.py",
+      "source": "VKR/tools/gen_seq.py",
+      "source_sha256": "d55040fc6d5d4deb69d5c7cdd8d90bb6280ccf29c8b9e8189bd9e2719b260768",
+      "adapted_sha256": "fb6c7103e38206b8db4ebf7f71b20bb74fdf32c747ef18a30842077721f3f92d"
+    }
+  ]
+}
