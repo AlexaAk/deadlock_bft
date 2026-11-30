@@ -1,0 +1,49 @@
+{% extends "prototypes/base.html" %}
+{% block title %}Карточка заявки DEMO-1042{% endblock %}
+{% block content %}
+  {% url 'prototype-revise' as revise_url %}
+  {% url 'prototype-execute' as execute_url %}
+  {% url 'prototype-confirm' as confirm_url %}
+  <a class="back" href="{% url 'prototype-list' %}">← К списку заявок</a>
+  <h1>Расширение виртуальной машины</h1>
+  <p class="lead muted">DEMO-1042 · Дирекция ИТ · <span class="badge">На согласовании</span></p>
+  <div class="grid">
+    <section class="panel">
+      <h2>Состав заявки</h2>
+      <dl>
+        <dt>Тип обращения</dt><dd>Предоставление</dd>
+        <dt>Запрошено</dt><dd>10 vCPU</dd>
+        <dt>Оценочная стоимость</dt><dd>10 000 ₽ по учебной ставке</dd>
+        <dt>Обоснование</dt><dd>Мощности для среды тестирования нового проекта</dd>
+      </dl>
+    </section>
+    <section class="panel">
+      <h2>История</h2>
+      <ol>
+        <li><strong>Отправлена на согласование.</strong> Учебное событие от 30 ноября.</li>
+        <li><strong>Черновик создан.</strong> Учебное событие от 29 ноября.</li>
+      </ol>
+      <div class="actions">
+        {% if revise_url %}<a href="{{ revise_url }}">Доработка (демо)</a>{% endif %}
+        {% if execute_url %}<a href="{{ execute_url }}">Исполнение (демо)</a>{% endif %}
+        {% if confirm_url %}<a href="{{ confirm_url }}">Подтверждение (демо)</a>{% endif %}
+      </div>
+    </section>
+  </div>
+  <section class="panel" aria-labelledby="decision-title">
+    <h2 id="decision-title">Решение согласующего</h2>
+    <form class="fields" data-demo method="post" action="{% url 'prototype-detail' %}" aria-labelledby="decision-title">
+      <div class="field">
+        <label for="decision-reason">Причина или комментарий</label>
+        <textarea id="decision-reason" name="reason" data-demo-reason maxlength="1000" rows="3" aria-describedby="decision-help"></textarea>
+        <small id="decision-help">Причина обязательна для возврата и отказа.</small>
+      </div>
+      <div class="actions">
+        <button class="button primary" type="submit" data-feedback="Демо: решение «Согласовать» показано. История не изменена." disabled>Согласовать</button>
+        <button class="button" type="submit" data-needs-reason data-feedback="Демо: показан возврат на доработку. История не изменена." disabled>Вернуть на доработку</button>
+        <button class="button" type="submit" data-needs-reason data-feedback="Демо: показан отказ. История не изменена." disabled>Отказать</button>
+      </div>
+      <p class="feedback" role="status"></p>
+    </form>
+  </section>
+{% endblock %}
