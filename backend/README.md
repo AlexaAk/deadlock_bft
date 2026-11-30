@@ -16,8 +16,10 @@ uv run --locked python backend/manage.py runserver 127.0.0.1:8000
 
 Откройте <http://127.0.0.1:8000/>: появится заголовок «Планирование потребностей». База `backend/db.sqlite3` создаётся локально при миграции. Ключ из примера действует до закрытия оболочки; для повторного использования храните его локально вне Git. Сервер предназначен для локальной разработки.
 
-Для проверки маршрутов выполните в оболочке с настроенным ключом:
+Для запуска всех тестов Django выполните из корня в оболочке с настроенным ключом:
 
 ```bash
-uv run --locked python backend/manage.py test config
+uv run --locked python backend/manage.py test backend
 ```
+
+GitHub Actions устанавливает зависимости из `uv.lock` и запускает `manage.py check` и все тесты из `backend/` при каждом push и pull request.
