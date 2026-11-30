@@ -22,4 +22,6 @@ uv run --locked python backend/manage.py runserver 127.0.0.1:8000
 uv run --locked python backend/manage.py test backend
 ```
 
-GitHub Actions устанавливает зависимости из `uv.lock` и запускает `manage.py check` и все тесты из `backend/` при каждом push и pull request.
+Запустить линтер локально из корня: `uvx ruff check backend`.
+
+GitHub Actions при каждом push и pull request проверяет `backend/` через Ruff, устанавливает зависимости из `uv.lock` и запускает `manage.py check` и все тесты Django.

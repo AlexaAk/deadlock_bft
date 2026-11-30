@@ -7,3 +7,28 @@ requires-python = ">=3.11"
 dependencies = [
     "django>=5.2,<5.3",
 ]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 88
+extend-exclude = ["**/migrations"]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "DJ"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/settings.py" = ["E501"]
+"**/settings/*.py" = ["E501"]
+
+[tool.ruff.lint.isort]
+section-order = [
+    "future",
+    "standard-library",
+    "django",
+    "third-party",
+    "first-party",
+    "local-folder",
+]
+
+[tool.ruff.lint.isort.sections]
+django = ["django"]
