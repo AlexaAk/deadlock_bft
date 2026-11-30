@@ -18,4 +18,9 @@ urlpatterns = [
     # Загрузка остатков (UC-01).
 
     # Свод годовых планов (UC-03).
+    path(
+        "plans/summary/",
+        TemplateView.as_view(template_name="prototypes/annual_summary.html"),
+        name="prototype-summary",
+    ),
 ]
