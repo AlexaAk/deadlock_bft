@@ -12,6 +12,11 @@ urlpatterns = [
     # Повторная подача (UC-06).
 
     # Фиксация исполнения (UC-07, UC-08).
+    path(
+        "requests/demo-1042/execute/",
+        TemplateView.as_view(template_name="prototypes/request_execution.html"),
+        name="prototype-execute",
+    ),
 
     # Подтверждение получения (UC-09).
 
