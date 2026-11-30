@@ -11,4 +11,20 @@ jobs:
         with:
           python-version: '3.12'
       - run: python tools/check_kit.py
-# Добавить jobs приложения с его созданием.
+
+  django:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@94527f2e458b27549849d47d273a16bec83a01e9 # v7
+      - name: Lint Django code
+        working-directory: backend
+        run: uvx ruff check
+      - run: uv sync --locked
+      - name: Run Django tests
+        working-directory: backend
+        run: |
+          export DJANGO_SECRET_KEY="$(uv run --locked python -c 'from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())')"
+          uv run --locked python manage.py check
+          uv run --locked python manage.py test
