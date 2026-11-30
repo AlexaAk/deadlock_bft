@@ -1,0 +1,21 @@
+{
+  "A1_F24_clear_Again_End": true,
+  "A1_F21_clear_Merge": true,
+  "A1_F24_not_shared_with_F26_F28": true,
+  "A2_pairs_separated": true,
+  "A3_gateway_boundary": {
+    "F14": true,
+    "F20": true,
+    "F29": true,
+    "F30": true
+  },
+  "A4_open_data_marker": true,
+  "A4_five_dotted_data_edges": true,
+  "L1_graph_unchanged": true,
+  "sha256": {
+    "deadlock_bft\\docs\\processes\\as-is-cycle\\cycle-lanes.bpmn": "aa400f31c56349e18c957b64f631d18bc58cae3278170e526464952e2b1a5b5f",
+    "deadlock_bft\\docs\\processes\\as-is-cycle\\cycle-lanes.svg": "6b83ab74deae668bbbf07afd71e5f94369e237327be504409941e928ade41894",
+    "deadlock_bft\\docs\\processes\\as-is-cycle\\cycle-lanes.png": "66cfa8bc6b236508e15ab90cedcd2a9f6c1e9f23b0ebe5eef913086502322169",
+    "deadlock_bft\\local\\context\\bpmn-cycle-001\\build_lanes.py": "f6a2e57280238345e8d870c4ea3b5f41cb454b2eeacce02df098664993b112bd"
+  }
+}

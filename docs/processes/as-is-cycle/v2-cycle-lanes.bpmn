@@ -1,0 +1,412 @@
+<?xml version='1.0' encoding='UTF8'?>
+<b:definitions xmlns:b="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:d="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="D_Lanes" targetNamespace="https://deadlock.local/asis/cycle-lanes">
+  <b:process id="Cycle" name="БФТ: годовой контур AS-IS с ответственностью" isExecutable="false">
+    <b:documentation>Черновик. H1 порядок/носитель свода не подтверждены; H2 внутреннее рассмотрение обращения неизвестно; H3 обработка освобождения неизвестна. Только успешный укрупнённый путь: отказы и возвраты скрыты в подпроцессах до уточнения. Конец года — граница наблюдения, не сброс ресурсов. Ни автоматизации, ни подтверждения получателем в AS-IS нет.</b:documentation>
+    <b:laneSet id="LS">
+      <b:lane id="IT" name="ДИТ / ИТ">
+        <b:flowNodeRef>S</b:flowNodeRef>
+        <b:flowNodeRef>Collect</b:flowNodeRef>
+        <b:flowNodeRef>Supply</b:flowNodeRef>
+      </b:lane>
+      <b:lane id="Dept" name="Подразделение">
+        <b:flowNodeRef>Fill</b:flowNodeRef>
+        <b:flowNodeRef>Send</b:flowNodeRef>
+        <b:flowNodeRef>Request</b:flowNodeRef>
+        <b:flowNodeRef>Type</b:flowNodeRef>
+        <b:flowNodeRef>Merge</b:flowNodeRef>
+        <b:flowNodeRef>Again</b:flowNodeRef>
+        <b:flowNodeRef>End</b:flowNodeRef>
+      </b:lane>
+      <b:lane id="Director" name="ИТ-директор">
+        <b:flowNodeRef>Review</b:flowNodeRef>
+        <b:flowNodeRef>Extra</b:flowNodeRef>
+      </b:lane>
+      <b:lane id="Budget" name="Защита бюджета:&#10;генеральный и&#10;финансовые&#10;директора">
+        <b:flowNodeRef>Defend</b:flowNodeRef>
+      </b:lane>
+      <b:lane id="Unknown" name="Ответственный&#10;не установлен&#10;(аналитическая&#10;пометка)">
+        <b:flowNodeRef>Summary</b:flowNodeRef>
+        <b:flowNodeRef>Check</b:flowNodeRef>
+        <b:flowNodeRef>Need</b:flowNodeRef>
+        <b:flowNodeRef>Release</b:flowNodeRef>
+      </b:lane>
+    </b:laneSet>
+    <b:startEvent id="S" name="Осенний сбор">
+      <b:documentation>Брифинг 00:01:08</b:documentation>
+      <b:outgoing>F1</b:outgoing>
+    </b:startEvent>
+    <b:task id="Collect" name="Организовать сбор&#10;потребностей">
+      <b:documentation>DOCX §1: ИТ собирает потребности. Персональный инициатор не назначен.</b:documentation>
+      <b:incoming>F1</b:incoming>
+      <b:outgoing>F2</b:outgoing>
+    </b:task>
+    <b:task id="Fill" name="Заполнить потребности&#10;в Excel">
+      <b:documentation>Excel ИНСТРУКЦИЯ A1:AA48, форма A1:J24.</b:documentation>
+      <b:incoming>F2</b:incoming>
+      <b:outgoing>F3</b:outgoing>
+    </b:task>
+    <b:task id="Send" name="Передать сведения&#10;через задачи СЭД">
+      <b:documentation>Брифинг 00:02:28: Excel через СЭД.</b:documentation>
+      <b:incoming>F3</b:incoming>
+      <b:outgoing>F4</b:outgoing>
+    </b:task>
+    <b:subProcess id="Review" name="Рассмотреть годовые&#10;потребности подразделений&#10;Возвраты/отказы уточняются">
+      <b:documentation>Клиент 16:03: на этапе сбора ИТ-директор; точные возвраты/отказы неизвестны.</b:documentation>
+      <b:incoming>F4</b:incoming>
+      <b:outgoing>F5</b:outgoing>
+    </b:subProcess>
+    <b:task id="Summary" name="Составить свод — сумму&#10;индивидуальных планов [H1]">
+      <b:documentation>Клиент 16:03–16:04: свод — сумма планов. H1: автор свода и положение до/после рассмотрения не установлены. После рассмотрения показано только как рабочая реконструкция.</b:documentation>
+      <b:incoming>F5</b:incoming>
+      <b:outgoing>F6</b:outgoing>
+    </b:task>
+    <b:subProcess id="Defend" name="Защитить бюджет&#10;Участники подтверждены;&#10;решения/исходы уточняются">
+      <b:documentation>Клиент 16:03: далее защита с генеральным и финансовыми директорами. Не утверждаем автоматическое одобрение.</b:documentation>
+      <b:incoming>F6</b:incoming>
+      <b:outgoing>F7</b:outgoing>
+    </b:subProcess>
+    <b:task id="Request" name="Инициировать обращение&#10;по ресурсам [канал уточнить]">
+      <b:documentation>DOCX §1 и брифинг 00:05:50: запросы и высвобождение. Канал/адресат неизвестны.</b:documentation>
+      <b:incoming>F7</b:incoming>
+      <b:incoming>F18</b:incoming>
+      <b:outgoing>F8</b:outgoing>
+    </b:task>
+    <b:exclusiveGateway id="Type" name="Тип обращения">
+      <b:documentation>Подтверждены предоставление и освобождение. Это тип обращения, не автоматическая функция.</b:documentation>
+      <b:incoming>F8</b:incoming>
+      <b:outgoing>F9</b:outgoing>
+      <b:outgoing>F10</b:outgoing>
+    </b:exclusiveGateway>
+    <b:subProcess id="Check" name="Рассмотреть запрос&#10;План / доступность / бюджет:&#10;порядок и исполнители&#10;не установлены [H2]">
+      <b:documentation>H2: явный контейнер неизвестной обработки. Не доказана текущая автоматическая проверка остатков, не назначен исполнитель.</b:documentation>
+      <b:incoming>F9</b:incoming>
+      <b:outgoing>F11</b:outgoing>
+    </b:subProcess>
+    <b:exclusiveGateway id="Need" name="Нужно дополнительное&#10;согласование? [H2]">
+      <b:documentation>Разделение по сохранённому согласованию и внеплановой потребности вытекает из ответов клиента, полные критерии/исходы неизвестны. Покрытый прежним согласованием объём повторно не согласуют.</b:documentation>
+      <b:incoming>F11</b:incoming>
+      <b:outgoing>F12</b:outgoing>
+      <b:outgoing>F13</b:outgoing>
+    </b:exclusiveGateway>
+    <b:subProcess id="Extra" name="Доп. согласование&#10;внеплановой потребности&#10;Резервный фонд&#10;Исходы уточняются">
+      <b:documentation>Клиент: резервный фонд и дополнительное согласование через ИТ-директора. Ветка выхода охватывает только успешное решение; отказы скрыты в контейнере.</b:documentation>
+      <b:incoming>F12</b:incoming>
+      <b:outgoing>F14</b:outgoing>
+    </b:subProcess>
+    <b:subProcess id="Supply" name="Закупить / выдать / выделить&#10;ресурс по потребности&#10;Порядок исполнения уточняется">
+      <b:documentation>Клиент 16:04: закупает, выдаёт, выделяет ДИТ. Покупка не нужна для каждого ресурса. Подтверждения исполнения сейчас явно никто не делает.</b:documentation>
+      <b:incoming>F13</b:incoming>
+      <b:incoming>F14</b:incoming>
+      <b:outgoing>F15</b:outgoing>
+    </b:subProcess>
+    <b:subProcess id="Release" name="Обработать освобождение [H3]&#10;Кто согласует и освобождает — неизвестно&#10;Согласование сохраняется до конца года">
+      <b:documentation>H3: факт освобождения подтверждён DOCX §1. Маршрут неизвестен. 15:37–15:39: сохраняется годовое согласование, не физическая бронь.</b:documentation>
+      <b:incoming>F10</b:incoming>
+      <b:outgoing>F16</b:outgoing>
+    </b:subProcess>
+    <b:exclusiveGateway id="Merge" name="">
+      <b:documentation>XOR слияние альтернативных обращений, не параллельная синхронизация.</b:documentation>
+      <b:incoming>F15</b:incoming>
+      <b:incoming>F16</b:incoming>
+      <b:outgoing>F17</b:outgoing>
+    </b:exclusiveGateway>
+    <b:exclusiveGateway id="Again" name="Есть ещё обращения&#10;в рассматриваемом году?">
+      <b:documentation>Аналитическая граница повторения обращений, не текущий системный экран/регламент закрытия года.</b:documentation>
+      <b:incoming>F17</b:incoming>
+      <b:outgoing>F18</b:outgoing>
+      <b:outgoing>F19</b:outgoing>
+    </b:exclusiveGateway>
+    <b:endEvent id="End" name="Конец наблюдения&#10;Не сброс ресурсов">
+      <b:documentation>Не означает обнуление факта/лимита или автоматический перенос года.</b:documentation>
+      <b:incoming>F19</b:incoming>
+    </b:endEvent>
+    <b:sequenceFlow id="F1" sourceRef="S" targetRef="Collect"/>
+    <b:sequenceFlow id="F2" sourceRef="Collect" targetRef="Fill"/>
+    <b:sequenceFlow id="F3" sourceRef="Fill" targetRef="Send"/>
+    <b:sequenceFlow id="F4" sourceRef="Send" targetRef="Review"/>
+    <b:sequenceFlow id="F5" sourceRef="Review" targetRef="Summary" name="H1"/>
+    <b:sequenceFlow id="F6" sourceRef="Summary" targetRef="Defend"/>
+    <b:sequenceFlow id="F7" sourceRef="Defend" targetRef="Request"/>
+    <b:sequenceFlow id="F8" sourceRef="Request" targetRef="Type"/>
+    <b:sequenceFlow id="F9" sourceRef="Type" targetRef="Check" name="Предоставить">
+      <b:conditionExpression>тип = предоставление</b:conditionExpression>
+    </b:sequenceFlow>
+    <b:sequenceFlow id="F10" sourceRef="Type" targetRef="Release" name="Освободить">
+      <b:conditionExpression>тип = освобождение</b:conditionExpression>
+    </b:sequenceFlow>
+    <b:sequenceFlow id="F11" sourceRef="Check" targetRef="Need"/>
+    <b:sequenceFlow id="F12" sourceRef="Need" targetRef="Extra" name="Да">
+      <b:conditionExpression>требуется дополнительное согласование</b:conditionExpression>
+    </b:sequenceFlow>
+    <b:sequenceFlow id="F13" sourceRef="Need" targetRef="Supply" name="Нет: объём уже&#10;согласован">
+      <b:conditionExpression>покрывается ранее согласованным объёмом</b:conditionExpression>
+    </b:sequenceFlow>
+    <b:sequenceFlow id="F14" sourceRef="Extra" targetRef="Supply"/>
+    <b:sequenceFlow id="F15" sourceRef="Supply" targetRef="Merge"/>
+    <b:sequenceFlow id="F16" sourceRef="Release" targetRef="Merge"/>
+    <b:sequenceFlow id="F17" sourceRef="Merge" targetRef="Again"/>
+    <b:sequenceFlow id="F18" sourceRef="Again" targetRef="Request" name="Да">
+      <b:conditionExpression>есть следующее обращение в пределах наблюдения</b:conditionExpression>
+    </b:sequenceFlow>
+    <b:sequenceFlow id="F19" sourceRef="Again" targetRef="End" name="Нет">
+      <b:conditionExpression>наблюдение годового контура завершено</b:conditionExpression>
+    </b:sequenceFlow>
+    <b:textAnnotation id="N1">
+      <b:text>Excel и СЭД — средства текущего обмена.
+ИТ возвращает информацию о возможности закупки и бюджете;
+условия и маршрут доработки ещё не подтверждены.</b:text>
+    </b:textAnnotation>
+    <b:association id="AN1" sourceRef="Send" targetRef="N1" associationDirection="None"/>
+    <b:textAnnotation id="N2">
+      <b:text>H1: положение свода после рассмотрения — допущение.
+Клиент подтвердил составление свода и дальнейшую защиту,
+но не порядок сборки свода. Требуется ответ.</b:text>
+    </b:textAnnotation>
+    <b:association id="AN2" sourceRef="Summary" targetRef="N2" associationDirection="None"/>
+    <b:textAnnotation id="N3">
+      <b:text>СЕЙЧАС нет явного подтверждения исполнения (ответ 16:04).
+Подтверждение получателем — согласованное улучшение (16:07),
+оно не включено в AS-IS. Свёрнутые участки — пробелы, не готовый регламент.</b:text>
+    </b:textAnnotation>
+    <b:association id="AN3" sourceRef="Supply" targetRef="N3" associationDirection="None"/>
+    <b:textAnnotation id="N4">
+      <b:text>Годовое согласование ≠ физический резерв.
+Освобождение уменьшает выделение, но не отменяет согласованное до конца года.
+Стоимость и её период не уточнены; автоматического сброса года нет.</b:text>
+    </b:textAnnotation>
+  </b:process>
+  <b:collaboration id="Collab">
+    <b:participant id="BFT" name="БФТ — единый годовой контур AS-IS" processRef="Cycle"/>
+  </b:collaboration>
+  <d:BPMNDiagram id="Diagram">
+    <d:BPMNPlane id="Plane" bpmnElement="Collab">
+      <d:BPMNShape id="DI_BFT" bpmnElement="BFT" isHorizontal="true">
+        <dc:Bounds x="30" y="130" width="3900" height="1560"/>
+      </d:BPMNShape>
+      <d:BPMNShape id="DI_IT" bpmnElement="IT" isHorizontal="true">
+        <dc:Bounds x="60" y="130" width="3870" height="250"/>
+      </d:BPMNShape>
+      <d:BPMNShape id="DI_Dept" bpmnElement="Dept" isHorizontal="true">
+        <dc:Bounds x="60" y="380" width="3870" height="370"/>
+      </d:BPMNShape>
+      <d:BPMNShape id="DI_Director" bpmnElement="Director" isHorizontal="true">
+        <dc:Bounds x="60" y="750" width="3870" height="270"/>
+      </d:BPMNShape>
+      <d:BPMNShape id="DI_Budget" bpmnElement="Budget" isHorizontal="true">
+        <dc:Bounds x="60" y="1020" width="3870" height="250"/>
+      </d:BPMNShape>
+      <d:BPMNShape id="DI_Unknown" bpmnElement="Unknown" isHorizontal="true">
+        <dc:Bounds x="60" y="1270" width="3870" height="420"/>
+      </d:BPMNShape>
+      <d:BPMNShape id="DI_S" bpmnElement="S">
+        <dc:Bounds x="300" y="240" width="34" height="34"/>
+        <d:BPMNLabel>
+          <dc:Bounds x="200" y="286" width="240" height="65"/>
+        </d:BPMNLabel>
+      </d:BPMNShape>
+      <d:BPMNShape id="DI_Collect" bpmnElement="Collect">
+        <dc:Bounds x="410" y="210" width="235" height="90"/>
+      </d:BPMNShape>
+      <d:BPMNShape id="DI_Fill" bpmnElement="Fill">
+        <dc:Bounds x="710" y="445" width="235" height="90"/>
+      </d:BPMNShape>
+      <d:BPMNShape id="DI_Send" bpmnElement="Send">
+        <dc:Bounds x="1010" y="445" width="235" height="90"/>
+      </d:BPMNShape>
+      <d:BPMNShape id="DI_Review" bpmnElement="Review" isExpanded="false">
+        <dc:Bounds x="1280" y="800" width="290" height="110"/>
+      </d:BPMNShape>
+      <d:BPMNShape id="DI_Summary" bpmnElement="Summary">
+        <dc:Bounds x="1510" y="1320" width="330" height="90"/>
+      </d:BPMNShape>
+      <d:BPMNShape id="DI_Defend" bpmnElement="Defend" isExpanded="false">
+        <dc:Bounds x="1760" y="1070" width="310" height="110"/>
+      </d:BPMNShape>
+      <d:BPMNShape id="DI_Request" bpmnElement="Request">
+        <dc:Bounds x="2130" y="445" width="300" height="90"/>
+      </d:BPMNShape>
+      <d:BPMNShape id="DI_Type" bpmnElement="Type">
+        <dc:Bounds x="2510" y="460" width="60" height="60"/>
+        <d:BPMNLabel>
+          <dc:Bounds x="2410" y="532" width="240" height="65"/>
+        </d:BPMNLabel>
+      </d:BPMNShape>
+      <d:BPMNShape id="DI_Check" bpmnElement="Check" isExpanded="false">
+        <dc:Bounds x="2630" y="1305" width="340" height="130"/>
+      </d:BPMNShape>
+      <d:BPMNShape id="DI_Need" bpmnElement="Need">
+        <dc:Bounds x="3060" y="1330" width="60" height="60"/>
+        <d:BPMNLabel>
+          <dc:Bounds x="2960" y="1402" width="240" height="65"/>
+        </d:BPMNLabel>
+      </d:BPMNShape>
+      <d:BPMNShape id="DI_Extra" bpmnElement="Extra" isExpanded="false">
+        <dc:Bounds x="3070" y="795" width="310" height="140"/>
+      </d:BPMNShape>
+      <d:BPMNShape id="DI_Supply" bpmnElement="Supply" isExpanded="false">
+        <dc:Bounds x="3080" y="195" width="330" height="125"/>
+      </d:BPMNShape>
+      <d:BPMNShape id="DI_Release" bpmnElement="Release" isExpanded="false">
+        <dc:Bounds x="2630" y="1490" width="620" height="125"/>
+      </d:BPMNShape>
+      <d:BPMNShape id="DI_Merge" bpmnElement="Merge">
+        <dc:Bounds x="3450" y="600" width="55" height="55"/>
+      </d:BPMNShape>
+      <d:BPMNShape id="DI_Again" bpmnElement="Again">
+        <dc:Bounds x="3620" y="600" width="55" height="55"/>
+        <d:BPMNLabel>
+          <dc:Bounds x="3520" y="525" width="240" height="65"/>
+        </d:BPMNLabel>
+      </d:BPMNShape>
+      <d:BPMNShape id="DI_End" bpmnElement="End">
+        <dc:Bounds x="3780" y="610" width="34" height="34"/>
+        <d:BPMNLabel>
+          <dc:Bounds x="3680" y="656" width="240" height="65"/>
+        </d:BPMNLabel>
+      </d:BPMNShape>
+      <d:BPMNEdge id="DI_F1" bpmnElement="F1">
+        <di:waypoint x="334" y="257"/>
+        <di:waypoint x="410" y="257"/>
+      </d:BPMNEdge>
+      <d:BPMNEdge id="DI_F2" bpmnElement="F2">
+        <di:waypoint x="645" y="255"/>
+        <di:waypoint x="670" y="255"/>
+        <di:waypoint x="670" y="490"/>
+        <di:waypoint x="710" y="490"/>
+      </d:BPMNEdge>
+      <d:BPMNEdge id="DI_F3" bpmnElement="F3">
+        <di:waypoint x="945" y="490"/>
+        <di:waypoint x="1010" y="490"/>
+      </d:BPMNEdge>
+      <d:BPMNEdge id="DI_F4" bpmnElement="F4">
+        <di:waypoint x="1245" y="490"/>
+        <di:waypoint x="1425" y="490"/>
+        <di:waypoint x="1425" y="800"/>
+      </d:BPMNEdge>
+      <d:BPMNEdge id="DI_F5" bpmnElement="F5">
+        <di:waypoint x="1425" y="910"/>
+        <di:waypoint x="1425" y="1365"/>
+        <di:waypoint x="1510" y="1365"/>
+        <d:BPMNLabel>
+          <dc:Bounds x="1440" y="1337" width="250" height="25"/>
+        </d:BPMNLabel>
+      </d:BPMNEdge>
+      <d:BPMNEdge id="DI_F6" bpmnElement="F6">
+        <di:waypoint x="1840" y="1365"/>
+        <di:waypoint x="1915" y="1365"/>
+        <di:waypoint x="1915" y="1180"/>
+      </d:BPMNEdge>
+      <d:BPMNEdge id="DI_F7" bpmnElement="F7">
+        <di:waypoint x="2070" y="1125"/>
+        <di:waypoint x="2090" y="1125"/>
+        <di:waypoint x="2090" y="490"/>
+        <di:waypoint x="2130" y="490"/>
+      </d:BPMNEdge>
+      <d:BPMNEdge id="DI_F8" bpmnElement="F8">
+        <di:waypoint x="2430" y="490"/>
+        <di:waypoint x="2510" y="490"/>
+      </d:BPMNEdge>
+      <d:BPMNEdge id="DI_F9" bpmnElement="F9">
+        <di:waypoint x="2540" y="520"/>
+        <di:waypoint x="2540" y="1370"/>
+        <di:waypoint x="2630" y="1370"/>
+        <d:BPMNLabel>
+          <dc:Bounds x="2455" y="1200" width="250" height="25"/>
+        </d:BPMNLabel>
+      </d:BPMNEdge>
+      <d:BPMNEdge id="DI_F10" bpmnElement="F10">
+        <di:waypoint x="2510" y="490"/>
+        <di:waypoint x="2480" y="490"/>
+        <di:waypoint x="2480" y="1550"/>
+        <di:waypoint x="2630" y="1550"/>
+        <d:BPMNLabel>
+          <dc:Bounds x="2310" y="1470" width="250" height="25"/>
+        </d:BPMNLabel>
+      </d:BPMNEdge>
+      <d:BPMNEdge id="DI_F11" bpmnElement="F11">
+        <di:waypoint x="2970" y="1360"/>
+        <di:waypoint x="3060" y="1360"/>
+      </d:BPMNEdge>
+      <d:BPMNEdge id="DI_F12" bpmnElement="F12">
+        <di:waypoint x="3090" y="1330"/>
+        <di:waypoint x="3090" y="1120"/>
+        <di:waypoint x="3225" y="1120"/>
+        <di:waypoint x="3225" y="935"/>
+        <d:BPMNLabel>
+          <dc:Bounds x="3105" y="1092" width="250" height="25"/>
+        </d:BPMNLabel>
+      </d:BPMNEdge>
+      <d:BPMNEdge id="DI_F13" bpmnElement="F13">
+        <di:waypoint x="3120" y="1360"/>
+        <di:waypoint x="3440" y="1360"/>
+        <di:waypoint x="3440" y="355"/>
+        <di:waypoint x="3245" y="355"/>
+        <di:waypoint x="3245" y="320"/>
+        <d:BPMNLabel>
+          <dc:Bounds x="3260" y="1400" width="250" height="25"/>
+        </d:BPMNLabel>
+      </d:BPMNEdge>
+      <d:BPMNEdge id="DI_F14" bpmnElement="F14">
+        <di:waypoint x="3225" y="795"/>
+        <di:waypoint x="3225" y="365"/>
+        <di:waypoint x="3245" y="365"/>
+        <di:waypoint x="3245" y="320"/>
+      </d:BPMNEdge>
+      <d:BPMNEdge id="DI_F15" bpmnElement="F15">
+        <di:waypoint x="3410" y="255"/>
+        <di:waypoint x="3477" y="255"/>
+        <di:waypoint x="3477" y="600"/>
+      </d:BPMNEdge>
+      <d:BPMNEdge id="DI_F16" bpmnElement="F16">
+        <di:waypoint x="3250" y="1550"/>
+        <di:waypoint x="3540" y="1550"/>
+        <di:waypoint x="3540" y="627"/>
+        <di:waypoint x="3505" y="627"/>
+      </d:BPMNEdge>
+      <d:BPMNEdge id="DI_F17" bpmnElement="F17">
+        <di:waypoint x="3505" y="627"/>
+        <di:waypoint x="3620" y="627"/>
+      </d:BPMNEdge>
+      <d:BPMNEdge id="DI_F18" bpmnElement="F18">
+        <di:waypoint x="3647" y="655"/>
+        <di:waypoint x="3647" y="710"/>
+        <di:waypoint x="2280" y="710"/>
+        <di:waypoint x="2280" y="535"/>
+        <d:BPMNLabel>
+          <dc:Bounds x="2310" y="675" width="250" height="25"/>
+        </d:BPMNLabel>
+      </d:BPMNEdge>
+      <d:BPMNEdge id="DI_F19" bpmnElement="F19">
+        <di:waypoint x="3675" y="627"/>
+        <di:waypoint x="3780" y="627"/>
+        <d:BPMNLabel>
+          <dc:Bounds x="3710" y="580" width="250" height="25"/>
+        </d:BPMNLabel>
+      </d:BPMNEdge>
+      <d:BPMNShape id="DI_N1" bpmnElement="N1">
+        <dc:Bounds x="720" y="570" width="800" height="105"/>
+      </d:BPMNShape>
+      <d:BPMNEdge id="DI_AN1" bpmnElement="AN1">
+        <di:waypoint x="1127.5" y="535"/>
+        <di:waypoint x="1120.0" y="570"/>
+      </d:BPMNEdge>
+      <d:BPMNShape id="DI_N2" bpmnElement="N2">
+        <dc:Bounds x="440" y="1350" width="850" height="115"/>
+      </d:BPMNShape>
+      <d:BPMNEdge id="DI_AN2" bpmnElement="AN2">
+        <di:waypoint x="1675.0" y="1410"/>
+        <di:waypoint x="865.0" y="1350"/>
+      </d:BPMNEdge>
+      <d:BPMNShape id="DI_N3" bpmnElement="N3">
+        <dc:Bounds x="2710" y="390" width="1150" height="125"/>
+      </d:BPMNShape>
+      <d:BPMNEdge id="DI_AN3" bpmnElement="AN3">
+        <di:waypoint x="3245.0" y="320"/>
+        <di:waypoint x="3285.0" y="390"/>
+      </d:BPMNEdge>
+      <d:BPMNShape id="DI_N4" bpmnElement="N4">
+        <dc:Bounds x="1710" y="880" width="1000" height="110"/>
+      </d:BPMNShape>
+    </d:BPMNPlane>
+  </d:BPMNDiagram>
+</b:definitions>

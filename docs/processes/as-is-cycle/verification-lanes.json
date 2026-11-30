@@ -1,0 +1,15 @@
+{
+  "xsd_valid": true,
+  "errors": [],
+  "unique_ids": true,
+  "one_lane_per_node": true,
+  "reachable": true,
+  "reach_end": true,
+  "start_no_incoming": true,
+  "end_no_outgoing": true,
+  "all_sequence_within_process": true,
+  "all_nodes_di": true,
+  "data_objects": 5,
+  "lanes": 4,
+  "flow_nodes": 22
+}

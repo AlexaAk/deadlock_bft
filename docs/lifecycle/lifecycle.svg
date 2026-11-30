@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1260" height="780" viewBox="0 0 1260 780"><defs><marker id="a" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0 0L10 4L0 8Z" fill="#333"/></marker></defs><rect width="1260" height="780" fill="white"/>
+<text x="30" y="35" font-family="Arial" font-size="25">Жизненный цикл и согласование — проектный черновик TO-BE</text>
+<text x="30" y="70" font-family="Arial" font-size="17">Схема переходов, НЕ BPMN. Названия статусов и полный маршрут требуют принятия.</text>
+<rect x="40" y="170" width="205" height="75" rx="10" fill="#f5f5f5" stroke="#333"/>
+<text x="52" y="212" font-family="Arial" font-size="16">Черновик</text>
+<rect x="270" y="170" width="205" height="75" rx="10" fill="#f5f5f5" stroke="#333"/>
+<text x="282" y="212" font-family="Arial" font-size="16">На проверке</text>
+<rect x="500" y="170" width="205" height="75" rx="10" fill="#f5f5f5" stroke="#333"/>
+<text x="512" y="212" font-family="Arial" font-size="16">На согласовании</text>
+<rect x="730" y="170" width="205" height="75" rx="10" fill="#f5f5f5" stroke="#333"/>
+<text x="742" y="212" font-family="Arial" font-size="16">Утверждена</text>
+<rect x="960" y="170" width="205" height="75" rx="10" fill="#f5f5f5" stroke="#333"/>
+<text x="972" y="212" font-family="Arial" font-size="16">В исполнении</text>
+<rect x="960" y="380" width="205" height="75" rx="10" fill="#f5f5f5" stroke="#333"/>
+<text x="972" y="422" font-family="Arial" font-size="16">Ожидает подтверждения</text>
+<rect x="960" y="590" width="205" height="75" rx="10" fill="#f5f5f5" stroke="#333"/>
+<text x="972" y="632" font-family="Arial" font-size="16">Закрыта</text>
+<rect x="270" y="380" width="205" height="75" rx="10" fill="#f5f5f5" stroke="#333"/>
+<text x="282" y="422" font-family="Arial" font-size="16">На доработке</text>
+<rect x="500" y="590" width="205" height="75" rx="10" fill="#f5f5f5" stroke="#333"/>
+<text x="512" y="632" font-family="Arial" font-size="16">Отклонена</text>
+<polyline points="245,207 270,207" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<text x="0" y="0" font-family="Arial" font-size="16"></text>
+<polyline points="475,207 500,207" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<text x="0" y="0" font-family="Arial" font-size="16"></text>
+<polyline points="705,207 730,207" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<text x="0" y="0" font-family="Arial" font-size="16"></text>
+<polyline points="935,207 960,207" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<text x="0" y="0" font-family="Arial" font-size="16"></text>
+<polyline points="1062,245 1062,380" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<text x="1080" y="320" font-family="Arial" font-size="16">ДИТ: факт выполнен</text>
+<polyline points="1062,455 1062,590" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<text x="820" y="530" font-family="Arial" font-size="16">Получатель: подтверждение</text>
+<polyline points="372,245 372,380" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<text x="110" y="315" font-family="Arial" font-size="16">Вернуть + комментарий</text>
+<polyline points="500,225 450,225 450,417 475,417" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<text x="480" y="355" font-family="Arial" font-size="16">Вернуть</text>
+<polyline points="372,380 372,270 295,270 295,245" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<text x="40" y="270" font-family="Arial" font-size="16">Исправить; новая версия</text>
+<polyline points="602,245 602,590" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<text x="620" y="500" font-family="Arial" font-size="16">Отказать с причиной</text>
+<polyline points="330,170 330,115 1062,115 1062,170" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<text x="370" y="105" font-family="Arial" font-size="16">Ранее согласованный объём / освобождение: без нового финансового согласования*</text>
+<polyline points="1165,225 1220,225 1220,627 1165,627" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<text x="0" y="0" font-family="Arial" font-size="16"></text>
+<text x="1070" y="560" font-family="Arial" font-size="16">Освобождение*</text>
+<polyline points="832,245 832,627 960,627" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<text x="0" y="0" font-family="Arial" font-size="16"></text>
+<text x="680" y="660" font-family="Arial" font-size="16">Годовой план: зафиксировать*</text>
+<text x="30" y="710" font-family="Arial" font-size="17">* Проверки обязательны. Маршрут и право закрытия освобождения требуют подтверждения.</text>
+<text x="30" y="740" font-family="Arial" font-size="17">Годовой план: после утверждения бюджета — закрытие плана, без изменения физического выделения.</text>
+</svg>
