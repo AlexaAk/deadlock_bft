@@ -14,6 +14,11 @@ urlpatterns = [
     # Фиксация исполнения (UC-07, UC-08).
 
     # Подтверждение получения (UC-09).
+    path(
+        "requests/demo-1042/confirm/",
+        TemplateView.as_view(template_name="prototypes/request_confirmation.html"),
+        name="prototype-confirm",
+    ),
 
     # Загрузка остатков (UC-01).
 
