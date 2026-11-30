@@ -16,6 +16,11 @@ urlpatterns = [
     # Подтверждение получения (UC-09).
 
     # Загрузка остатков (UC-01).
+    path(
+        "resources/import/",
+        TemplateView.as_view(template_name="prototypes/resource_import.html"),
+        name="prototype-import",
+    ),
 
     # Свод годовых планов (UC-03).
 ]

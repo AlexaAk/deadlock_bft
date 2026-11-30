@@ -1,0 +1,36 @@
+{% extends "prototypes/base.html" %}
+{% block title %}Загрузка остатков{% endblock %}
+{% block content %}
+  <h1>Загрузка остатков</h1>
+  <p class="lead muted">Предпросмотр проверки текущих выделений и доступных объёмов.</p>
+  <section class="panel" aria-labelledby="import-title">
+    <h2 id="import-title">Исходный срез</h2>
+    <form class="fields" data-demo method="post" action="{% url 'prototype-import' %}" aria-labelledby="import-title">
+      <div class="field">
+        <label for="import-date">Дата среза (обязательно)</label>
+        <input id="import-date" name="snapshot_date" type="date" required>
+      </div>
+      <div class="field">
+        <label for="import-file">Файл для демонстрации</label>
+        <input id="import-file" name="file" type="file" aria-describedby="import-help">
+        <small id="import-help">Файл не читается и не отправляется. Проверка покажет заранее подготовленный пример.</small>
+      </div>
+      <div class="actions">
+        <button class="button primary" type="submit" data-feedback="Учебная проверка: одна строка готова, одна требует исправления. Срез не сохранён." disabled>Показать пример проверки</button>
+      </div>
+      <p class="feedback" role="status"></p>
+      <div data-demo-preview hidden>
+        <div class="table-region" role="region" aria-labelledby="import-caption" tabindex="0">
+          <table>
+            <caption id="import-caption">Учебный результат проверки</caption>
+            <thead><tr><th scope="col">Строка</th><th scope="col">Ресурс</th><th scope="col">Результат</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">1</th><td>vCPU</td><td>Готова: выделено 10, доступно 64</td></tr>
+              <tr><th scope="row">2</th><td>RAM</td><td>Ошибка: отсутствует единица измерения</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </form>
+  </section>
+{% endblock %}
