@@ -1,0 +1,28 @@
+{
+  "xsd_valid": true,
+  "xsd_errors": [],
+  "unique_ids": true,
+  "all_references_resolve": true,
+  "all_sequence_flows_same_scope": true,
+  "scopes": {
+    "Cycle": {
+      "reachable": true,
+      "reach_end": true,
+      "start_no_incoming": true,
+      "end_no_outgoing": true
+    },
+    "Annual": {
+      "reachable": true,
+      "reach_end": true,
+      "start_no_incoming": true,
+      "end_no_outgoing": true
+    },
+    "Ops": {
+      "reachable": true,
+      "reach_end": true,
+      "start_no_incoming": true,
+      "end_no_outgoing": true
+    }
+  },
+  "all_nodes_di": true
+}
