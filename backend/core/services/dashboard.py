@@ -1,0 +1,104 @@
+from collections import Counter
+from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
+
+from core.models import RequestKind, RequestStatus
+from core.services.cost_totals import CostTotal, cost_totals
+
+KINDS = (
+    (RequestKind.ANNUAL, "Осенний бюджет"),
+    (RequestKind.OPERATIONAL, "Предоставление"),
+    (RequestKind.RELEASE, "Освобождение"),
+)
+
+
+@dataclass(frozen=True)
+class RequestsBlock:
+    count: int
+    by_kind: tuple
+    by_status: tuple
+    invalid_statuses: int
+
+
+def request_counts(entries):
+    kinds = Counter(entry.kind for entry in entries)
+    statuses = Counter(entry.status for entry in entries)
+    return RequestsBlock(
+        count=len(entries),
+        by_kind=tuple((label, kinds[kind]) for kind, label in KINDS),
+        by_status=tuple(
+            (label, statuses[status])
+            for status, label in RequestStatus.choices
+            if statuses[status]
+        ),
+        invalid_statuses=sum(
+            count
+            for status, count in statuses.items()
+            if status not in RequestStatus.values
+        ),
+    )
+
+
+@dataclass(frozen=True)
+class BudgetAmount:
+    totals: list[CostTotal]
+    unknown_count: int
+
+    @staticmethod
+    def from_rows(rows):
+        unknown = sum(
+            amount is None or not currency or not period
+            for amount, currency, period in rows
+        )
+        return BudgetAmount(cost_totals(rows), unknown)
+
+    @property
+    def empty(self):
+        return not self.totals and not self.unknown_count
+
+
+@dataclass(frozen=True)
+class DepartmentBudget:
+    plan: BudgetAmount
+    provided: BudgetAmount
+    released: BudgetAmount
+    fact: BudgetAmount
+
+
+def _submission_amounts(submission):
+    components = submission.get("components") if isinstance(submission, dict) else None
+    if not isinstance(components, list) or not components:
+        yield None, None, None
+        return
+    for row in components:
+        # Единственная базовая оценка в текущем снимке заявки — весь объём.
+        # Дополнительное согласование не является второй суммой заявки.
+        if not isinstance(row, dict):
+            yield None, None, None
+            continue
+        try:
+            amount = Decimal(str(row.get("provided_cost")))
+        except InvalidOperation:
+            amount = None
+        if amount is not None and not amount.is_finite():
+            amount = None
+        currency = row.get("tariff_currency")
+        period = row.get("tariff_period")
+        if not isinstance(currency, str) or not isinstance(period, str):
+            yield None, None, None
+            continue
+        yield amount, currency, period
+
+
+def department_budget(entries):
+    amounts = {kind: [] for kind, _ in KINDS}
+    for entry in entries:
+        amounts[entry.kind].extend(_submission_amounts(entry.submission))
+    plan = amounts[RequestKind.ANNUAL]
+    provided = amounts[RequestKind.OPERATIONAL]
+    return DepartmentBudget(
+        plan=BudgetAmount.from_rows(plan),
+        provided=BudgetAmount.from_rows(provided),
+        released=BudgetAmount.from_rows(amounts[RequestKind.RELEASE]),
+        fact=BudgetAmount.from_rows(plan + provided),
+    )

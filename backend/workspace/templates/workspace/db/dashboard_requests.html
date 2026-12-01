@@ -1,0 +1,39 @@
+<section id="dashboard-requests" class="ws-dashboard-grid ws-dashboard-section" data-dashboard-block="requests" data-year="{{ year|stringformat:'d' }}" aria-labelledby="dashboard-requests-title">
+  <div class="bft-card">
+    <h2 id="dashboard-requests-title" class="bft-card__title">Заявки по отделам и типам</h2>
+    {% if requests_error %}
+      {% include "workspace/db/dashboard_retry.html" with block="requests" message="Не удалось загрузить заявки." %}
+    {% elif requests_block.count %}
+      <dl class="ws-dashboard-counts">
+        {% for label, count in requests_block.by_kind %}
+          {% if count or not future %}<div><dt>{{ label }}</dt><dd>{{ count }}</dd></div>{% endif %}
+        {% endfor %}
+      </dl>
+      <p>Всего: <strong>{{ requests_block.count }}</strong> · {{ department }}</p>
+    {% else %}
+      <p>За выбранный год заявок нет.</p>
+    {% endif %}
+  </div>
+  <div class="bft-card">
+    <h2 class="bft-card__title">Текущие статусы заявок</h2>
+    {% if requests_error %}
+      <p>Статусы недоступны до повторной загрузки заявок.</p>
+    {% elif requests_block.count %}
+      {% if requests_block.by_status %}
+        <div class="ws-dashboard-status-bar" aria-hidden="true">
+          {% for label, count in requests_block.by_status %}
+            <span style="flex-grow: {{ count|stringformat:'d' }}"></span>
+          {% endfor %}
+        </div>
+        <ul class="ws-status-legend">
+          {% for label, count in requests_block.by_status %}
+            <li><span class="ws-status-legend__dot" aria-hidden="true"></span>{{ label }} <strong>{{ count }}</strong></li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+      {% if requests_block.invalid_statuses %}<p>В данных нет корректного статуса для заявок: {{ requests_block.invalid_statuses }}.</p>{% endif %}
+    {% else %}
+      <p>Нет заявок для диаграммы.</p>
+    {% endif %}
+  </div>
+</section>

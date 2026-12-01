@@ -5,11 +5,11 @@
   <h1>Заявка БФТ-{{ entry.pk }}</h1>
   <p>{% if entry.kind == "annual" %}Осенний бюджет{% elif entry.kind == "operational" %}Предоставление{% else %}{{ entry.get_kind_display }}{% endif %} · {{ entry.get_status_display }} · {{ entry.year }}</p>
   <p>{{ entry.department.name }} · {{ entry.author.display_name }}{% if entry.contact %} · {{ entry.contact }}{% endif %}</p>
-  {% if entry.status == "draft" and entry.author_id == user.pk %}
+  {% if entry.status == "draft" and entry.author_id == user.pk and not closed_year %}
     <a class="bft-btn bft-btn--primary" href="{% url 'workspace-db:request-edit' entry.pk %}">Открыть черновик</a>
   {% endif %}
   <h2>Позиции</h2>
-  {% if entry.status == "rework" and entry.author_id == user.pk %}
+  {% if entry.status == "rework" and entry.author_id == user.pk and not closed_year %}
     <a class="bft-btn bft-btn--primary" href="{% url 'workspace-db:request-edit' entry.pk %}">Исправить заявку</a>
   {% endif %}
   {% for item in entry.current_items %}

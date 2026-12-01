@@ -1,4 +1,4 @@
-from django.db.models import F, OuterRef, Prefetch, Subquery
+from django.db.models import F, OuterRef, Prefetch, Q, Subquery
 
 from core.access import require_applicant, visible_requests
 from core.models import (
@@ -10,6 +10,7 @@ from core.models import (
     RequestKind,
     RequestStatus,
     Resource,
+    ResourceOperation,
     Tariff,
 )
 
@@ -59,7 +60,12 @@ def with_current_items(requests):
     )
 
 
-def submitted_for_summary(actor, year):
+def dashboard_requests(actor, year, *, future):
+    entries = visible_requests(actor).filter(year=year, kind__in=RequestKind.values)
+    return entries.filter(kind=RequestKind.ANNUAL) if future else entries
+
+
+def submitted_for_summary(entries):
     latest = (
         RequestEvent.objects.filter(
             request_id=OuterRef("pk"),
@@ -68,10 +74,26 @@ def submitted_for_summary(actor, year):
         .order_by("-pk")
         .values("after_data")[:1]
     )
-    return (
-        visible_requests(actor)
-        .exclude(status__in=(RequestStatus.REJECTED, RequestStatus.CANCELLED))
-        .annotate(submission=Subquery(latest))
-        .filter(submission__year=year)
-        .exclude(submission__kind=RequestKind.RELEASE)
+    return entries.exclude(
+        status__in=(
+            RequestStatus.DRAFT,
+            RequestStatus.REJECTED,
+            RequestStatus.CANCELLED,
+        ),
+    ).annotate(submission=Subquery(latest))
+
+
+def dashboard_allocations(actor, year):
+    require_applicant(actor)
+    last_operation = ResourceOperation.objects.filter(
+        component__item__request__department_id=actor.department_id,
+        component__resource_id=OuterRef("resource_id"),
+    ).order_by("-occurred_at", "-pk")
+    return list(
+        Allocation.objects.filter(department_id=actor.department_id)
+        .select_related("resource__category", "state_import")
+        .annotate(last_operation_at=Subquery(last_operation.values("occurred_at")[:1]))
+        .filter(
+            Q(state_import__snapshot_at__year=year) | Q(last_operation_at__year=year)
+        )
     )

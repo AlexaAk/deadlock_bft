@@ -47,6 +47,8 @@ def save_request(actor, data, rows, entry=None):
         entry = Request.objects.select_for_update().get(pk=entry.pk)
         if entry.author_id != actor.pk or entry.department_id != actor.department_id:
             raise PermissionDenied
+        if entry.year < target_year(RequestKind.OPERATIONAL):
+            raise DraftConflict
         latest = entry.events.order_by("-pk").first()
         rework = entry.status == RequestStatus.REWORK and submitted
         if (entry.status != RequestStatus.DRAFT and not rework) or latest is None:

@@ -1,6 +1,9 @@
+import logging
+
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.http import HttpResponse
+from django.db import DatabaseError
+from django.http import HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -10,11 +13,14 @@ from core.access import require_applicant, visible_requests
 from core.models import RequestKind, RequestStatus
 from core.queries import (
     catalog_tariffs,
+    dashboard_allocations,
+    dashboard_requests,
     department_resources,
     submitted_for_summary,
     with_current_items,
 )
 from core.services.cost_totals import cost_totals
+from core.services.dashboard import department_budget, request_counts
 from core.services.estimates import estimate_component
 from core.services.requests import (
     DraftConflict,
@@ -26,26 +32,61 @@ from core.services.requests import (
 
 from workspace.db_forms import Components, RequestForm
 
+logger = logging.getLogger(__name__)
+DASHBOARD_YEARS = (2025, 2026, 2027)
+DASHBOARD_BLOCKS = ("requests", "budget", "resources")
+
 
 @login_required(login_url="workspace-db:login")
 @require_safe
 def dashboard(request):
-    year = _selected_year(request)
-    entries = list(submitted_for_summary(request.user, year))
-    amounts = [
-        (row.get("provided_cost"), row.get("tariff_currency"), row.get("tariff_period"))
-        for entry in entries
-        for row in entry.submission.get("components", [{}])
-    ]
-    return render(
-        request,
-        "workspace/db/dashboard.html",
-        {
-            "entries": entries,
-            "year": year,
-            "totals": cost_totals(amounts),
-        },
+    require_applicant(request.user)
+    current_year = timezone.localdate().year
+    requested_year = request.GET.get("year", str(current_year))
+    if "year" not in request.GET and current_year not in DASHBOARD_YEARS:
+        requested_year = str(DASHBOARD_YEARS[-1])
+    if requested_year not in {str(year) for year in DASHBOARD_YEARS}:
+        return HttpResponseBadRequest("Допустимые годы сводки: 2025, 2026, 2027.")
+    year = int(requested_year)
+    block = request.GET.get("block")
+    if block is not None and block not in DASHBOARD_BLOCKS:
+        return HttpResponseBadRequest("Неизвестный раздел сводки.")
+    future = year > current_year
+    context = {
+        "department": request.user.department.name,
+        "years": DASHBOARD_YEARS,
+        "year": year,
+        "mode": "Будущий год"
+        if future
+        else "Закрытый год"
+        if year < current_year
+        else "Текущий год",
+        "future": future,
+        "loaded_at": timezone.now(),
+    }
+
+    def request_data():
+        return dashboard_requests(request.user, year, future=future)
+
+    readers = {
+        "requests": lambda: request_counts(list(request_data())),
+        "budget": lambda: department_budget(submitted_for_summary(request_data())),
+        "resources": lambda: (
+            dashboard_allocations(request.user, year) if year == current_year else []
+        ),
+    }
+    for name in (block,) if block else DASHBOARD_BLOCKS:
+        try:
+            context[f"{name}_block" if name == "requests" else name] = readers[name]()
+        except DatabaseError:
+            logger.exception("Ошибка чтения раздела сводки: %s", name)
+            context[f"{name}_error"] = True
+    template = (
+        f"workspace/db/dashboard_{block}.html"
+        if block
+        else "workspace/db/dashboard.html"
     )
+    return render(request, template, context)
 
 
 @login_required(login_url="workspace-db:login")
@@ -85,7 +126,13 @@ def request_detail(request, pk):
         for component in item.components.all()
     )
     return render(
-        request, "workspace/db/detail.html", {"entry": entry, "totals": totals}
+        request,
+        "workspace/db/detail.html",
+        {
+            "entry": entry,
+            "totals": totals,
+            "closed_year": entry.year < timezone.localdate().year,
+        },
     )
 
 
@@ -104,6 +151,10 @@ def request_create(request, pk=None):
         )
         if entry.author_id != request.user.pk:
             raise PermissionDenied
+        if entry.year < timezone.localdate().year:
+            return HttpResponse(
+                "Год закрыт: заявку можно только просматривать.", status=409
+            )
         latest = entry.events.order_by("-pk").first()
         if (
             entry.status not in (RequestStatus.DRAFT, RequestStatus.REWORK)

@@ -1,0 +1,29 @@
+<section id="dashboard-resources" class="bft-card ws-dashboard-section" data-dashboard-block="resources" data-year="{{ year|stringformat:'d' }}">
+  <h2 id="dashboard-resources-title" class="bft-card__title">Занятые ресурсы</h2>
+  {% if resources_error %}
+    {% include "workspace/db/dashboard_retry.html" with block="resources" message="Не удалось загрузить ресурсы." %}
+  {% elif resources %}
+    <p class="bft-caption">Показаны данные с датой за выбранный год. Полнота и актуальность по всему каталогу не подтверждены.</p>
+    <div class="bft-table-scroll ws-dashboard-scroll" tabindex="0" role="region" aria-labelledby="dashboard-resources-title">
+      <table class="bft-table">
+        <thead><tr><th scope="col">Отдел / ресурс</th><th scope="col">Категория</th><th scope="col">Занято</th><th scope="col">Единица</th><th scope="col">Источник и дата</th></tr></thead>
+        <tbody>
+          {% for row in resources %}
+            <tr>
+              <th scope="row">{{ department }}<br>{{ row.resource.name }}</th>
+              <td>{{ row.resource.category.name }}</td>
+              <td>{{ row.quantity }}</td>
+              <td>{{ row.resource.unit }}</td>
+              <td>
+                {% if row.state_import %}{{ row.state_import.source_ref }} · {{ row.state_import.snapshot_at|date:"d.m.Y" }}{% endif %}
+                {% if row.last_operation_at %}<br>Последняя операция: {{ row.last_operation_at|date:"d.m.Y" }}{% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p>Нет данных: подтверждённый физический срез за {{ year }} год недоступен.</p>
+  {% endif %}
+</section>

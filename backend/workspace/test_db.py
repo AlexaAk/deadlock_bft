@@ -361,8 +361,8 @@ class DatabaseWorkspaceTests(TestCase):
         entry.items.get().components.update(provided_estimate_amount=15000)
         self.client.post("/workspace/requests/new/", self.payload(action="draft"))
         response = self.client.get("/workspace/")
-        self.assertEqual([row.pk for row in response.context["entries"]], [entry.pk])
-        self.assertEqual(response.context["totals"][0].amount, 10000)
+        self.assertEqual(response.context["requests_block"].count, 2)
+        self.assertEqual(response.context["budget"].fact.totals[0].amount, 10000)
         snapshot = entry.events.get(action="submitted").after_data
         snapshot["components"][0]["provided_cost"] = "15000"
         RequestEvent.objects.create(
@@ -372,8 +372,8 @@ class DatabaseWorkspaceTests(TestCase):
             after_data=snapshot,
         )
         response = self.client.get("/workspace/")
-        self.assertEqual([row.pk for row in response.context["entries"]], [entry.pk])
-        self.assertEqual(response.context["totals"][0].amount, 15000)
+        self.assertEqual(response.context["requests_block"].count, 2)
+        self.assertEqual(response.context["budget"].fact.totals[0].amount, 15000)
 
     def test_returned_request_can_be_resubmitted_without_overwriting_old_components(
         self,

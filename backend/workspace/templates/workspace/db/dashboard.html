@@ -1,25 +1,33 @@
 {% extends "workspace/db/base.html" %}
-{% load l10n %}
+{% load static %}
 
 {% block title %}Сводка{% endblock %}
 {% block content %}
-  <h1>Сводка подразделения «{{ user.department.name }}»</h1>
-  <search>
-    <form method="get" action="{% url 'workspace-db:dashboard' %}" aria-label="Год сводки">
-      <label for="summary-year">Год</label>
-      <input class="bft-input" type="number" id="summary-year" name="year" min="2000" max="2100" value="{{ year|unlocalize }}" required>
-      <button class="bft-btn bft-btn--secondary" type="submit">Применить</button>
-    </form>
-  </search>
-  <section class="bft-card" aria-labelledby="summary-total">
-    <h2 id="summary-total">Бюджет поданных заявок за {{ year }} год</h2>
-    {% include "workspace/db/cost_totals.html" %}
-    <ul>
-      {% for entry in entries %}
-        <li><a href="{% url 'workspace-db:request-detail' entry.pk %}">БФТ-{{ entry.pk }}</a> · {{ entry.get_status_display }}{% if entry.submission.version %} · Версия {{ entry.submission.version }}{% endif %}</li>
-      {% empty %}
-        <li>Поданных заявок нет.</li>
-      {% endfor %}
-    </ul>
-  </section>
+  <div data-dashboard-year="{{ year|stringformat:'d' }}">
+    <header class="bft-page-head">
+      <h1>Сводка</h1>
+      <p>{{ department }} · В пределах доступа · {{ mode }}</p>
+      <p class="bft-caption">Сформировано: <time datetime="{{ loaded_at|date:'c' }}">{{ loaded_at|date:"d.m.Y H:i" }}</time></p>
+      <search>
+        <form class="ws-inline-form" method="get" action="{% url 'workspace-db:dashboard' %}" data-dashboard-filter>
+          <label for="summary-year">Бюджетный год</label>
+          <select class="bft-select" name="year" id="summary-year">
+            {% for option in years %}
+              <option value="{{ option|stringformat:'d' }}"{% if option == year %} selected{% endif %}>{{ option }}</option>
+            {% endfor %}
+          </select>
+          <button class="bft-btn bft-btn--secondary" type="submit">Применить</button>
+          <span role="status" data-dashboard-loading></span>
+        </form>
+      </search>
+      {% if future %}<p>Доступен только «Осенний бюджет»; фактического состояния за будущий год нет.</p>{% endif %}
+    </header>
+    {% include "workspace/db/dashboard_requests.html" %}
+    <div class="ws-dashboard-tables">
+      {% include "workspace/db/dashboard_budget.html" %}
+      {% include "workspace/db/dashboard_resources.html" %}
+    </div>
+  </div>
 {% endblock %}
+
+{% block scripts %}<script src="{% static 'workspace/dashboard.js' %}" defer></script>{% endblock %}

@@ -78,6 +78,62 @@ body.bft-app {
   grid-template-columns: minmax(0, 1fr);
   gap: var(--bft-space-16);
 }
+.ws-dashboard-section {
+  margin-block: var(--bft-space-16);
+}
+.ws-dashboard-counts,
+.ws-dashboard-budget,
+.ws-dashboard-budget-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bft-space-16);
+}
+.ws-dashboard-counts dd,
+.ws-dashboard-budget dd {
+  margin-inline-start: 0;
+  font-weight: 600;
+}
+.ws-dashboard-budget-group > div + div {
+  border-inline-start: 1px solid var(--bft-border-strong);
+  padding-inline-start: var(--bft-space-16);
+}
+.ws-dashboard-budget-group ul,
+.ws-dashboard-budget-table ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ws-dashboard-status-bar {
+  display: flex;
+  gap: 2px;
+  overflow: hidden;
+  min-block-size: 1rem;
+  border-radius: 0.5rem;
+}
+.ws-dashboard-status-bar span,
+#dashboard-requests .ws-status-legend__dot {
+  background-color: var(--bft-navy, #153557);
+}
+.ws-dashboard-status-bar span:nth-child(3n + 2),
+#dashboard-requests .ws-status-legend li:nth-child(3n + 2) .ws-status-legend__dot {
+  background-color: var(--bft-red, #b92535);
+}
+.ws-dashboard-status-bar span:nth-child(3n),
+#dashboard-requests .ws-status-legend li:nth-child(3n) .ws-status-legend__dot {
+  background-color: var(--bft-text-secondary);
+}
+.ws-dashboard-scroll {
+  overflow: auto;
+  max-inline-size: 100%;
+}
+.ws-dashboard-scroll table {
+  min-inline-size: 34rem;
+}
+.ws-dashboard-scroll tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  background: var(--bft-white);
+}
 .ws-dashboard-grid > *,
 .ws-dashboard-tables > *,
 .ws-detail-grid > *,
