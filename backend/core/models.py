@@ -23,6 +23,7 @@ class RequestStatus(models.TextChoices):
     AWAITING_CONFIRMATION = "awaiting_confirmation", "Ожидает подтверждения"
     CLOSED = "closed", "Закрыта"
     REJECTED = "rejected", "Отклонена"
+    OBSOLETE = "obsolete", "Утратила актуальность"
     CANCELLED = "cancelled", "Отменена"
 
 
@@ -70,6 +71,9 @@ class RequestAction(models.TextChoices):
     RELEASED = "released", "Освобождена"
     ITEM_APPROVED = "item_approved", "Позиция согласована"
     PRICE_ESTIMATED = "price_estimated", "Стоимость уточнена ДИТ"
+    CANCELLATION_REQUESTED = "cancellation_requested", "Запрошена отмена"
+    ITEM_NOTE = "item_note", "Замечание к позиции"
+    ITEM_EXCLUDED = "item_excluded", "Позиция исключена автором"
 
 
 class Department(models.Model):
@@ -174,6 +178,24 @@ class UserRole(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user} — {self.role}"
+
+
+class Employee(models.Model):
+    full_name = models.CharField("ФИО", max_length=255)
+    department = models.ForeignKey(Department, on_delete=models.PROTECT)
+    account = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        verbose_name="Логин",
+    )
+
+    class Meta:
+        ordering = ["full_name", "pk"]
+
+    def __str__(self):
+        return self.full_name
 
 
 class Category(models.Model):

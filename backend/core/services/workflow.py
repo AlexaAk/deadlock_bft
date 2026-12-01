@@ -3,7 +3,6 @@ from decimal import Decimal
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Max
-from django.http import Http404
 
 from core.access import APPLICANT, DIT, IT_DIRECTOR, has_role, workflow_visible_requests
 from core.models import (
@@ -27,6 +26,7 @@ from core.services.requests import target_year
 
 S = RequestStatus
 A = RequestAction
+ZERO = Decimal(0)
 STAGES = {
     "return": (S.ON_REVIEW, S.ON_APPROVAL),
     "review": (S.ON_REVIEW,),
@@ -36,6 +36,9 @@ STAGES = {
     "start": (S.APPROVED,),
     "fulfill": (S.IN_PROGRESS,),
     "close": (S.AWAITING_CONFIRMATION,),
+    "note": (S.ON_REVIEW, S.ON_APPROVAL),
+    "request_cancel": (S.ON_REVIEW, S.REWORK, S.ON_APPROVAL, S.APPROVED),
+    "cancel": (S.OBSOLETE, S.ON_REVIEW, S.IN_PROGRESS),
 }
 
 
@@ -43,29 +46,134 @@ class WorkflowConflict(Exception):
     pass
 
 
+def _year_allows_workflow(entry):
+    current_year = target_year(RequestKind.OPERATIONAL)
+    if entry.kind == RequestKind.ANNUAL:
+        return entry.year in (current_year, target_year(RequestKind.ANNUAL))
+    return (
+        entry.kind in (RequestKind.OPERATIONAL, RequestKind.RELEASE)
+        and entry.year == current_year
+    )
+
+
 def _permitted(actor, entry, action):
-    if action == "close":
+    if action == "request_cancel" or (
+        action == "close" and entry.kind != RequestKind.RELEASE
+    ):
         return actor.pk == entry.author_id and has_role(actor, APPLICANT)
     if actor.pk == entry.author_id:
         return False
     if action in ("approve", "approve_item") or (
-        action == "return" and entry.status == S.ON_APPROVAL
+        action in ("return", "note") and entry.status == S.ON_APPROVAL
     ):
         return actor.pk == entry.approver_id and has_role(actor, IT_DIRECTOR)
+    if action == "cancel" and entry.status == S.OBSOLETE:
+        return actor.pk in (entry.reviewer_id, entry.executor_id) and has_role(
+            actor, DIT
+        )
     assigned_id = (
-        entry.executor_id if action in ("start", "fulfill") else entry.reviewer_id
+        entry.executor_id
+        if (
+            action in ("start", "fulfill", "close")
+            or (action == "cancel" and entry.status == S.IN_PROGRESS)
+        )
+        else entry.reviewer_id
     )
     return actor.pk == assigned_id and has_role(actor, DIT)
 
 
 def available_actions(actor, entry):
-    if entry.kind != RequestKind.OPERATIONAL or entry.year != target_year(entry.kind):
+    if not _year_allows_workflow(entry) or not entry.version:
         return set()
     return {
         action
         for action, stages in STAGES.items()
-        if entry.status in stages and _permitted(actor, entry, action)
+        if entry.status in stages
+        and not (action == "estimate" and entry.kind == RequestKind.RELEASE)
+        and not (action == "close" and entry.kind == RequestKind.RELEASE)
+        and _permitted(actor, entry, action)
     }
+
+
+def status_choices(entry, actions, approved_items):
+    targets = {
+        S.REWORK: "return",
+        S.APPROVED: "approve",
+        S.IN_PROGRESS: "start",
+        S.CLOSED: "fulfill" if entry.kind == RequestKind.RELEASE else "close",
+        S.OBSOLETE: "request_cancel",
+        S.CANCELLED: "cancel",
+    }
+    if entry.kind != RequestKind.RELEASE:
+        targets[S.AWAITING_CONFIRMATION] = "fulfill"
+    blockers = {}
+    if actions.intersection({"review", "approve", "start", "fulfill"}):
+        guarded = actions.intersection({"review", "approve", "start", "fulfill"})
+        try:
+            components = _components(entry)
+            states = _resource_state(entry, components, lock=False)
+            if entry.kind != RequestKind.RELEASE:
+                _check_price(entry, states)
+            if "review" in guarded:
+                financial = entry.kind == RequestKind.ANNUAL or any(
+                    s[-1] for s in states
+                )
+                targets[S.ON_APPROVAL if financial else S.APPROVED] = "review"
+                if financial and (
+                    not entry.approver_id or not has_role(entry.approver, IT_DIRECTOR)
+                ):
+                    blockers["review"] = "Не назначен ИТ-директор."
+            if "approve" in guarded:
+                if {row.item_id for row in components} != approved_items:
+                    blockers["approve"] = (
+                        "Сначала согласуйте все позиции текущей версии."
+                    )
+                review = _version_events(entry, A.SENT_TO_APPROVAL).last()
+                if review is None or review.after_data.get(
+                    "checked"
+                ) != _scope_snapshot(states):
+                    blockers["approve"] = (
+                        "Состав или объём требует повторной проверки ДИТ."
+                    )
+                if entry.kind == RequestKind.ANNUAL and any(
+                    limit and row.requested_qty < limit.approved_qty
+                    for row, _, limit, _, _ in states
+                ):
+                    blockers["approve"] = (
+                        "Не согласовано уменьшение годового основания."
+                    )
+            if guarded.intersection({"start", "fulfill"}):
+                if not _version_events(entry, A.APPROVED).exists():
+                    raise WorkflowConflict("Нет решения по актуальной версии.")
+                _check_execution(entry, states)
+        except WorkflowConflict as error:
+            blockers.update(dict.fromkeys(guarded, str(error)))
+            if "review" in guarded:
+                if entry.kind != RequestKind.RELEASE:
+                    targets[S.ON_APPROVAL] = "review"
+                targets[S.APPROVED] = "review"
+    if "cancel" in actions:
+        try:
+            _check_cancellation(entry)
+        except WorkflowConflict as error:
+            blockers["cancel"] = str(error)
+    if "close" in actions and not _version_events(entry, A.FULFILLED).exists():
+        blockers["close"] = "Нет подтверждённого исполнения."
+    choices = []
+    for status, label in S.choices:
+        action = targets.get(status)
+        if status == entry.status:
+            reason = "Текущий статус"
+        elif action in actions:
+            reason = blockers.get(action, "")
+        elif status == S.REJECTED:
+            reason = "Право окончательного отказа не определено"
+        elif status == S.ON_REVIEW and entry.status in (S.DRAFT, S.REWORK):
+            reason = "Отправка выполняется из формы заявки"
+        else:
+            reason = "Недоступно для вашей роли, вида или текущего этапа"
+        choices.append((label, action, reason))
+    return choices, blockers
 
 
 def _event(entry, actor, action, *, status=None, item=None, comment="", **data):
@@ -86,6 +194,18 @@ def _event(entry, actor, action, *, status=None, item=None, comment="", **data):
 
 def _version_events(entry, action):
     return entry.events.filter(action=action, after_data__version=entry.version)
+
+
+def _check_cancellation(entry):
+    if entry.status == S.ON_REVIEW:
+        if entry.items.filter(submission_version=entry.version).exists():
+            raise WorkflowConflict(
+                "Для заявки с позициями нужен запрос автора на отмену."
+            )
+        if not _version_events(entry, A.ITEM_EXCLUDED).exists():
+            raise WorkflowConflict("В истории нет исключения позиций автором.")
+    if ResourceOperation.objects.filter(component__item__request=entry).exists():
+        raise WorkflowConflict("Есть проведённые операции; нужна отдельная процедура.")
 
 
 def _components(entry):
@@ -125,12 +245,13 @@ def _components(entry):
     return components
 
 
-def _resource_state(entry, components):
-    list(
-        Resource.objects.select_for_update()
-        .filter(pk__in=[row.resource_id for row in components])
-        .order_by("pk"),
-    )
+def _resource_state(entry, components, *, lock=True):
+    if lock:
+        list(
+            Resource.objects.select_for_update()
+            .filter(pk__in=[row.resource_id for row in components])
+            .order_by("pk"),
+        )
     result = []
     for row in components:
         allocation = Allocation.objects.filter(
@@ -144,17 +265,46 @@ def _resource_state(entry, components):
             resource_id=row.resource_id,
             year=entry.year,
         ).first()
-        held = limit.approved_qty if limit else Decimal(0)
+        held = limit.approved_qty if limit else ZERO
         if row.quantity_basis not in QuantityBasis.values:
             raise WorkflowConflict("Не указан смысл количества ресурса.")
-        requested = (
-            row.requested_qty - allocation.quantity
-            if row.quantity_basis == QuantityBasis.TOTAL
-            else row.requested_qty
-        )
-        if requested <= 0:
-            raise WorkflowConflict("К выдаче должен быть указан положительный объём.")
-        extra = requested - min(requested, max(Decimal(0), held - allocation.quantity))
+        if entry.kind == RequestKind.RELEASE:
+            if (
+                not row.resource.release_allowed
+                or not ZERO < row.requested_qty <= allocation.quantity
+            ):
+                raise WorkflowConflict("Нет подтверждённого объёма для освобождения.")
+            if (
+                row.item.category.code.casefold() == "vm"
+                or row.item.category.name.casefold().startswith("виртуал")
+                or row.resource.unit.casefold() == "vcpu"
+                or row.resource.name.casefold()
+                in {"vcpu", "cpu", "ram", "hdd", "виртуальная машина"}
+            ):
+                raise WorkflowConflict(
+                    "Для освобождения ВМ нужен её ID и конечная конфигурация."
+                )
+            requested, extra = row.requested_qty, ZERO
+        else:
+            if (
+                entry.kind == RequestKind.ANNUAL
+                and row.quantity_basis != QuantityBasis.TOTAL
+            ):
+                raise WorkflowConflict("Для годового бюджета нужен общий объём.")
+            requested = (
+                row.requested_qty - allocation.quantity
+                if row.quantity_basis == QuantityBasis.TOTAL
+                else row.requested_qty
+            )
+            if requested < 0 or (
+                not requested and entry.kind == RequestKind.OPERATIONAL
+            ):
+                raise WorkflowConflict(
+                    "Уточните объём к выдаче; уменьшение оформляется освобождением."
+                )
+            if allocation.quantity + requested >= Decimal("1e14"):
+                raise WorkflowConflict("Суммарный объём превышает допустимый диапазон.")
+            extra = requested - min(requested, max(ZERO, held - allocation.quantity))
         result.append((row, allocation, limit, requested, extra))
     return result
 
@@ -177,7 +327,8 @@ def _check_price(entry, states):
             or recorded.get("tariff_period") != row.provided_estimate_period
             or recorded.get("tariff_source") != row.provided_estimate_source
             or (
-                row.quantity_basis == QuantityBasis.TOTAL
+                entry.kind == RequestKind.OPERATIONAL
+                and row.quantity_basis == QuantityBasis.TOTAL
                 and row.base_allocated_qty != allocation.quantity
             )
         ):
@@ -207,10 +358,14 @@ def _approval(entry, actor, states, comment, *, financial):
     )
     if financial:
         for row, allocation, limit, quantity, extra in states:
-            if not extra:
+            if not extra and entry.kind != RequestKind.ANNUAL:
                 continue
-            before = limit.approved_qty if limit else Decimal(0)
+            before = limit.approved_qty if limit else ZERO
             after = allocation.quantity + quantity
+            if entry.kind == RequestKind.ANNUAL and after < before:
+                raise WorkflowConflict(
+                    "Сначала согласуйте уменьшение действующего годового основания."
+                )
             if limit is None:
                 limit = AnnualLimit.objects.create(
                     department_id=entry.department_id,
@@ -230,22 +385,35 @@ def _approval(entry, actor, states, comment, *, financial):
             )
 
 
-def _check_execution(states):
+def _check_execution(entry, states):
     pools = {}
     for row, _, _, quantity, extra in states:
         if extra or row.approved_qty != quantity:
             raise WorkflowConflict("Объём изменился. Нужно актуальное согласование.")
+        if not quantity:
+            continue
+        release = entry.kind == RequestKind.RELEASE
         if not row.resource.check_free_balance:
             continue
         pool = ResourceBalance.objects.filter(resource_id=row.resource_id).first()
-        if pool is None or pool.quantity < quantity:
+        if pool is None or (not release and pool.quantity < quantity):
             raise WorkflowConflict("Свободный остаток неизвестен или недостаточен.")
+        if release and pool.quantity + quantity >= Decimal("1e14"):
+            raise WorkflowConflict(
+                "Остаток после освобождения превышает допустимый диапазон."
+            )
         pools[row.pk] = pool
     return pools
 
 
 def _fulfill(entry, actor, states, pools, comment):
-    decision = _version_events(entry, A.APPROVED).latest("pk")
+    decision = _version_events(entry, A.APPROVED).order_by("-pk").first()
+    if decision is None or not _version_events(entry, A.STARTED).exists():
+        raise WorkflowConflict(
+            "Нет решения и допуска к исполнению по актуальной версии."
+        )
+    release = entry.kind == RequestKind.RELEASE
+    execution_prefix = "release" if release else "provide"
     # Одна точка сериализации нумерации на СУБД с блокировками строк.
     # SQLite сериализует записи через BEGIN IMMEDIATE в настройках.
     Role.objects.select_for_update().get(code=DIT)
@@ -254,29 +422,31 @@ def _fulfill(entry, actor, states, pools, comment):
     )
     operations = []
     for row, allocation, _, quantity, _ in states:
+        if not quantity:
+            continue
         sequence += 1
         operation = ResourceOperation.objects.create(
             component=row,
             actor=actor,
             decision_event=decision,
-            kind=OperationKind.ALLOCATE,
-            execution_key=f"provide:{entry.pk}:{entry.version}:{row.pk}",
+            kind=OperationKind.RELEASE if release else OperationKind.ALLOCATE,
+            execution_key=f"{execution_prefix}:{entry.pk}:{entry.version}:{row.pk}",
             operation_seq=sequence,
             quantity=quantity,
         )
         operations.append(operation.pk)
-        allocation.quantity += quantity
+        allocation.quantity += -quantity if release else quantity
         allocation.save(update_fields=["quantity"])
         if pool := pools.get(row.pk):
-            pool.quantity -= quantity
+            pool.quantity += quantity if release else -quantity
             pool.save(update_fields=["quantity"])
         row.fulfillment_qty = quantity
         row.save(update_fields=["fulfillment_qty"])
     _event(
         entry,
         actor,
-        A.FULFILLED,
-        status=S.AWAITING_CONFIRMATION,
+        A.RELEASED if release else A.FULFILLED,
+        status=S.CLOSED if release else S.AWAITING_CONFIRMATION,
         comment=comment,
         operations=operations,
     )
@@ -288,9 +458,17 @@ def _price(entry, actor, states, fields):
         (None,) * 5,
     )
     rate, period, source = (fields.get(key) for key in ("rate", "period", "source"))
-    if row is None or rate is None or not source or period not in ("year", "once"):
+    if (
+        row is None
+        or rate is None
+        or rate < 0
+        or not source
+        or period not in ("year", "once")
+    ):
         raise ValidationError("Укажите компонент, ставку, источник и период оценки.")
-    amount = rate * quantity
+    amount = rate * (
+        row.requested_qty if entry.kind == RequestKind.ANNUAL else quantity
+    )
     if amount >= Decimal("1e16") or amount != amount.quantize(Decimal("0.01")):
         raise ValidationError("Сумма должна помещаться в поле и быть точной до копеек.")
     previous = row.provided_estimate_amount
@@ -330,18 +508,19 @@ def _price(entry, actor, states, fields):
 @transaction.atomic
 def apply_workflow(actor, pk, fields):
     scope = workflow_visible_requests(actor).values("pk")
-    entry = Request.objects.select_for_update().filter(pk=pk, pk__in=scope).first()
-    if entry is None:
-        raise Http404("Заявка не найдена или недоступна.")
+    entry = Request.objects.select_for_update().get(pk=pk, pk__in=scope)
     action = fields["action"]
+    if action not in STAGES:
+        raise ValidationError("Неизвестное действие.")
     if not _permitted(actor, entry, action):
         raise PermissionDenied
-    if entry.kind != RequestKind.OPERATIONAL or entry.year != target_year(entry.kind):
-        raise WorkflowConflict("Действие доступно для предоставления текущего года.")
+    if not _year_allows_workflow(entry):
+        raise WorkflowConflict("Маршрут недоступен для этого вида заявки и года.")
     if fields["version"] != entry.version:
         raise WorkflowConflict("Версия изменилась. Откройте актуальную карточку.")
     if action == "fulfill":
-        fulfilled = _version_events(entry, A.FULFILLED).order_by("-pk").first()
+        fact = A.RELEASED if entry.kind == RequestKind.RELEASE else A.FULFILLED
+        fulfilled = _version_events(entry, fact).order_by("-pk").first()
         if fulfilled is not None:
             if fulfilled.comment != fields.get("comment", ""):
                 raise WorkflowConflict("Выдача уже зафиксирована с другим результатом.")
@@ -354,12 +533,34 @@ def apply_workflow(actor, pk, fields):
     ):
         raise WorkflowConflict("Этап уже изменился или действие не разрешено.")
     comment = fields.get("comment", "")
-    if action in ("return", "fulfill", "estimate") and not comment:
+    if (
+        action in ("return", "fulfill", "estimate", "note", "cancel", "request_cancel")
+        and not comment
+    ):
         raise ValidationError("Укажите причину или результат действия.")
+    if action == "request_cancel":
+        _event(
+            entry, actor, A.CANCELLATION_REQUESTED, status=S.OBSOLETE, comment=comment
+        )
+        return entry
+    if action == "cancel":
+        _check_cancellation(entry)
+        _event(entry, actor, A.CANCELLED, status=S.CANCELLED, comment=comment)
+        return entry
     if action == "return":
         _event(entry, actor, A.RETURNED, status=S.REWORK, comment=comment)
         return entry
+    if action == "note":
+        item = entry.items.filter(
+            pk=fields.get("item"), submission_version=entry.version
+        ).first()
+        if item is None:
+            raise ValidationError("Выберите позицию текущей версии.")
+        _event(entry, actor, A.ITEM_NOTE, item=item, comment=comment)
+        return entry
     if action == "close":
+        if entry.kind == RequestKind.RELEASE:
+            raise WorkflowConflict("Освобождение закрывается при фиксации факта ДИТ.")
         fulfillment = _version_events(entry, A.FULFILLED).last()
         if fulfillment is None:
             raise WorkflowConflict("Подтверждённое исполнение отсутствует.")
@@ -368,12 +569,14 @@ def apply_workflow(actor, pk, fields):
 
     components = _components(entry)
     states = _resource_state(entry, components)
-    if action != "estimate":
+    if entry.kind != RequestKind.RELEASE and action != "estimate":
         _check_price(entry, states)
     if action == "estimate":
+        if entry.kind == RequestKind.RELEASE:
+            raise WorkflowConflict("Для освобождения денежная оценка не требуется.")
         _price(entry, actor, states, fields)
     elif action == "review":
-        if any(state[-1] for state in states):
+        if entry.kind == RequestKind.ANNUAL or any(state[-1] for state in states):
             if entry.approver_id is None or not has_role(entry.approver, IT_DIRECTOR):
                 raise WorkflowConflict("Не назначен ИТ-директор.")
             _event(
@@ -385,6 +588,8 @@ def apply_workflow(actor, pk, fields):
                 checked=_scope_snapshot(states),
             )
         else:
+            for item in {row.item_id: row.item for row in components}.values():
+                _event(entry, actor, A.ITEM_APPROVED, item=item, comment=comment)
             _approval(entry, actor, states, comment, financial=False)
     elif action in ("approve", "approve_item"):
         review = _version_events(entry, A.SENT_TO_APPROVAL).last()
@@ -411,7 +616,7 @@ def apply_workflow(actor, pk, fields):
                 raise WorkflowConflict("Сначала согласуйте каждую позицию.")
             _approval(entry, actor, states, comment, financial=True)
     else:
-        pools = _check_execution(states)
+        pools = _check_execution(entry, states)
         if action == "start":
             if not _version_events(entry, A.APPROVED).exists():
                 raise WorkflowConflict("Нет решения по актуальной версии.")

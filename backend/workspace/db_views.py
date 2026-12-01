@@ -2,7 +2,7 @@ import logging
 
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import DatabaseError
+from django.db import DatabaseError, IntegrityError, transaction
 from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -15,12 +15,23 @@ from django.views.decorators.http import (
 
 from core.access import (
     APPLICANT,
+    DEPARTMENT_MANAGER,
+    DIT,
     has_role,
     require_applicant,
     visible_requests,
     workflow_visible_requests,
 )
-from core.models import RequestAction, RequestKind, RequestStatus
+from core.models import (
+    Allocation,
+    AnnualLimit,
+    Employee,
+    Request,
+    RequestAction,
+    RequestKind,
+    RequestStatus,
+    ResourceBalance,
+)
 from core.queries import (
     catalog_tariffs,
     dashboard_allocations,
@@ -40,9 +51,14 @@ from core.services.requests import (
     save_request,
     target_year,
 )
-from core.services.workflow import WorkflowConflict, apply_workflow, available_actions
+from core.services.workflow import (
+    WorkflowConflict,
+    apply_workflow,
+    available_actions,
+    status_choices,
+)
 
-from workspace.db_forms import Components, RequestForm, WorkflowForm
+from workspace.db_forms import Components, EmployeeForm, RequestForm, WorkflowForm
 
 logger = logging.getLogger(__name__)
 DASHBOARD_YEARS = (2025, 2026, 2027)
@@ -52,7 +68,8 @@ DASHBOARD_BLOCKS = ("requests", "budget", "resources")
 @login_required(login_url="workspace-db:login")
 @require_safe
 def dashboard(request):
-    require_applicant(request.user)
+    request_scope = workflow_visible_requests(request.user)
+    is_applicant = has_role(request.user, APPLICANT)
     current_year = timezone.localdate().year
     requested_year = request.GET.get("year", str(current_year))
     if "year" not in request.GET and current_year not in DASHBOARD_YEARS:
@@ -65,7 +82,9 @@ def dashboard(request):
         return HttpResponseBadRequest("Неизвестный раздел сводки.")
     future = year > current_year
     context = {
-        "department": request.user.department.name,
+        "department": request.user.department.name
+        if is_applicant
+        else "Назначенные заявки",
         "years": DASHBOARD_YEARS,
         "year": year,
         "mode": "Будущий год"
@@ -78,7 +97,7 @@ def dashboard(request):
     }
 
     def request_data():
-        return dashboard_requests(request.user, year, future=future)
+        return dashboard_requests(request_scope, year, future=future)
 
     readers = {
         "requests": lambda: request_counts(list(request_data())),
@@ -99,6 +118,45 @@ def dashboard(request):
         else "workspace/db/dashboard.html"
     )
     return render(request, template, context)
+
+
+@login_required(login_url="workspace-db:login")
+@require_http_methods(["GET", "POST"])
+def employees(request, pk=None):
+    actor = request.user
+    if not (has_role(actor, DEPARTMENT_MANAGER) or has_role(actor, DIT)):
+        raise PermissionDenied
+    scope = Employee.objects.filter(department_id=actor.department_id).select_related(
+        "account"
+    )
+    employee = get_object_or_404(scope, pk=pk) if pk is not None else Employee()
+    form = EmployeeForm(
+        request.POST if request.method == "POST" else None,
+        instance=employee,
+        department_id=actor.department_id,
+    )
+    if form.is_valid():
+        try:
+            with transaction.atomic():
+                employee = form.save(commit=False)
+                employee.department_id = actor.department_id
+                employee.save()
+        except IntegrityError:
+            form.add_error(
+                "account", "Логин уже занят или недоступен. Выберите другой."
+            )
+        else:
+            return redirect("workspace-db:employees")
+    return render(
+        request,
+        "workspace/db/employees.html",
+        {
+            "employees": scope,
+            "form": form,
+            "employee": employee,
+        },
+        status=400 if request.method == "POST" else 200,
+    )
 
 
 @login_required(login_url="workspace-db:login")
@@ -176,6 +234,45 @@ def _request_detail(request, pk, *, error=None, form=None, status=200):
     components = [
         component for item in entry.current_items for component in item.components.all()
     ]
+    actions = available_actions(request.user, entry)
+    choices, blockers = status_choices(entry, actions, approved_items)
+    resource_rows = []
+    if actions.intersection({"review", "start", "fulfill"}):
+        resource_ids = {row.resource_id for row in components}
+        allocations = {
+            row.resource_id: row.quantity
+            for row in Allocation.objects.filter(
+                department=entry.department,
+                resource_id__in=resource_ids,
+            )
+        }
+        limits = {
+            row.resource_id: row.approved_qty
+            for row in AnnualLimit.objects.filter(
+                department=entry.department,
+                year=entry.year,
+                resource_id__in=resource_ids,
+            )
+        }
+        pools = {
+            row.resource_id: row
+            for row in ResourceBalance.objects.filter(
+                resource_id__in={
+                    row.resource_id
+                    for row in components
+                    if row.resource.check_free_balance
+                }
+            ).select_related("state_import")
+        }
+        resource_rows = [
+            (
+                row.resource,
+                allocations.get(row.resource_id),
+                limits.get(row.resource_id),
+                pools.get(row.resource_id),
+            )
+            for row in components
+        ]
     return render(
         request,
         "workspace/db/detail.html",
@@ -183,7 +280,11 @@ def _request_detail(request, pk, *, error=None, form=None, status=200):
             "entry": entry,
             "totals": totals,
             "closed_year": entry.year < timezone.localdate().year,
-            "actions": available_actions(request.user, entry),
+            "actions": actions,
+            "status_choices": choices,
+            "can_change_status": any(not reason for _, _, reason in choices),
+            "action_blockers": blockers,
+            "resource_rows": resource_rows,
             "revision": max((event.pk for event in events), default=0),
             "approved_items": approved_items,
             "components": components,
@@ -204,7 +305,7 @@ def request_workflow(request, pk):
         )
     try:
         entry = apply_workflow(request.user, pk, form.cleaned_data)
-    except Http404:
+    except Request.DoesNotExist:
         return render(
             request, "workspace/db/list.html", {"detail_missing": True}, status=404
         )
@@ -265,6 +366,9 @@ def request_create(request, pk=None):
     data = request.POST if request.method == "POST" else None
     form = RequestForm(data, initial=initial)
     rows = Components(data, initial=initial_rows, prefix="rows")
+    is_rework = entry is not None and entry.status == RequestStatus.REWORK
+    if is_rework:
+        rows.min_num = 0
     estimates = []
     if data is not None:
         form_valid = form.is_valid()
@@ -281,7 +385,7 @@ def request_create(request, pk=None):
             components = [row.cleaned_data for row in active_rows]
             categories = {row["resource"].category_id for row in components}
             kind = form.cleaned_data["kind"]
-            if kind != RequestKind.ANNUAL and len(categories) != 1:
+            if components and kind != RequestKind.ANNUAL and len(categories) != 1:
                 form.add_error(
                     "kind", "Оперативная заявка должна содержать одну категорию."
                 )
@@ -309,6 +413,8 @@ def request_create(request, pk=None):
                         return _draft_conflict()
                     except InvalidRelease as error:
                         active_rows[error.row_index].add_error("quantity", str(error))
+                    except ValidationError as error:
+                        form.add_error("exclusion_reason", error)
                     except UnavailableResource as error:
                         active_rows[error.row_index].add_error("resource", str(error))
                     else:
@@ -359,7 +465,6 @@ def _valid_post_fields(data, form, rows):
 @login_required(login_url="workspace-db:login")
 @require_safe
 def resources(request):
-    require_applicant(request.user)
     year = _selected_year(request)
     return render(
         request,

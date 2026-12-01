@@ -2,9 +2,26 @@ from decimal import Decimal
 
 from django import template
 
+from core.access import APPLICANT, DEPARTMENT_MANAGER, DIT, IT_DIRECTOR
+
 from workspace.demo import STATUS_TONES
 
 register = template.Library()
+
+
+@register.simple_tag
+def workspace_access(actor):
+    roles = (
+        list(actor.roles.all()) if actor.is_authenticated and actor.is_active else []
+    )
+    codes = {role.code for role in roles}
+    return {
+        "names": [role.name for role in roles],
+        "applicant": APPLICANT in codes,
+        "requests": bool(codes & {APPLICANT, DIT, IT_DIRECTOR}),
+        "employees": bool(codes & {DEPARTMENT_MANAGER, DIT}),
+        "dit": DIT in codes,
+    }
 
 
 @register.filter

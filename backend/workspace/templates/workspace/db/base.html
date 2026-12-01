@@ -1,6 +1,7 @@
 {% extends "workspace/base.html" %}
+{% load workspace_ui %}
 
-{% block brand_url %}{% url 'workspace-db:dashboard' %}{% endblock %}
+{% block brand_url %}{% workspace_access user as access %}{% if access.requests %}{% url 'workspace-db:dashboard' %}{% elif access.employees %}{% url 'workspace-db:employees' %}{% else %}{% url 'workspace-db:login' %}{% endif %}{% endblock %}
 {% block brand_subtitle %}{% endblock %}
 {% block notice %}{% endblock %}
 
@@ -9,6 +10,8 @@
     <form method="post" action="{% url 'workspace-db:logout' %}" aria-label="Учётная запись">
       {% csrf_token %}
       {{ user.display_name }}
+      {% workspace_access user as access %}
+      {% if access.names %}<span class="bft-caption">{{ access.names|join:", " }}</span>{% endif %}
       <button class="bft-btn bft-btn--ghost bft-btn--sm" type="submit">Выйти</button>
     </form>
   {% endif %}
@@ -16,11 +19,14 @@
 
 {% block sidebar %}
   {% if user.is_authenticated %}
+    {% workspace_access user as access %}
     <nav class="bft-nav">
-      <a class="bft-nav__item" href="{% url 'workspace-db:dashboard' %}"{% if request.resolver_match.url_name == "dashboard" %} aria-current="page"{% endif %}>Сводка</a>
-      {% if not access_denied %}<a class="bft-nav__item" href="{% url 'workspace-db:request-create' %}"{% if request.resolver_match.url_name == "request-create" %} aria-current="page"{% endif %}>Создание обращения</a>{% endif %}
-      <a class="bft-nav__item" href="{% url 'workspace-db:request-list' %}"{% if request.resolver_match.url_name == "request-list" %} aria-current="page"{% endif %}>Список заявок</a>
-      <a class="bft-nav__item" href="{% url 'workspace-db:costs' %}"{% if request.resolver_match.url_name == "costs" %} aria-current="page"{% endif %}>Ресурсы</a>
+      {% if access.requests %}<a class="bft-nav__item" href="{% url 'workspace-db:dashboard' %}"{% if request.resolver_match.url_name == "dashboard" %} aria-current="page"{% endif %}>Сводка</a>{% endif %}
+      {% if access.applicant %}<a class="bft-nav__item" href="{% url 'workspace-db:request-create' %}"{% if request.resolver_match.url_name == "request-create" %} aria-current="page"{% endif %}>Создание обращения</a>{% endif %}
+      {% if access.requests %}<a class="bft-nav__item" href="{% url 'workspace-db:request-list' %}"{% if request.resolver_match.url_name == "request-list" %} aria-current="page"{% endif %}>Список заявок</a>{% endif %}
+      {% if access.dit %}<a class="bft-nav__item" href="{% url 'workspace-db:resources' %}"{% if request.resolver_match.url_name == "resources" %} aria-current="page"{% endif %}>Ресурсы</a>
+      {% elif access.applicant %}<a class="bft-nav__item" href="{% url 'workspace-db:costs' %}"{% if request.resolver_match.url_name == "costs" %} aria-current="page"{% endif %}>Ресурсы</a>{% endif %}
+      {% if access.employees %}<a class="bft-nav__item" href="{% url 'workspace-db:employees' %}"{% if request.resolver_match.url_name == "employees" or request.resolver_match.url_name == "employee-edit" %} aria-current="page"{% endif %}>Пользователи</a>{% endif %}
     </nav>
   {% endif %}
 {% endblock %}

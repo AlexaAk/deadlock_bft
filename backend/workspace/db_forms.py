@@ -1,6 +1,14 @@
 from django import forms
+from django.db.models import Q
 
-from core.models import QuantityBasis, QuantityBasisRule, RequestKind, Resource
+from core.models import (
+    AppUser,
+    Employee,
+    QuantityBasis,
+    QuantityBasisRule,
+    RequestKind,
+    Resource,
+)
 from core.services.requests import target_year
 from core.services.workflow import STAGES
 
@@ -27,6 +35,11 @@ class RequestForm(forms.Form):
         ],
     )
     revision = forms.IntegerField(required=False, min_value=1, widget=forms.HiddenInput)
+    exclusion_reason = forms.CharField(
+        label="Причина исключения позиций",
+        max_length=2500,
+        required=False,
+    )
 
     def clean_kind(self):
         kind = self.cleaned_data["kind"]
@@ -91,6 +104,10 @@ class ComponentForm(forms.Form):
 
 
 class ComponentFormSet(forms.BaseFormSet):
+    def add_fields(self, form, index):
+        super().add_fields(form, index)
+        form.fields["DELETE"].label = "Исключить позицию"
+
     def clean(self):
         super().clean()
         if any(self.errors):
@@ -135,3 +152,16 @@ class WorkflowForm(forms.Form):
         choices=[("year", "Год"), ("once", "Разово")], required=False
     )
     source = forms.CharField(max_length=255, required=False, strip=True)
+
+
+class EmployeeForm(forms.ModelForm):
+    class Meta:
+        model = Employee
+        fields = ("full_name", "account")
+
+    def __init__(self, *args, department_id, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["account"].queryset = AppUser.objects.filter(
+            department_id=department_id,
+        ).filter(Q(employee__isnull=True) | Q(pk=self.instance.account_id))
+        self.fields["account"].label_from_instance = lambda account: account.username

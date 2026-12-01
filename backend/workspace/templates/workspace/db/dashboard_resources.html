@@ -10,7 +10,7 @@
         <tbody>
           {% for row in resources %}
             <tr>
-              <th scope="row">{{ department }}<br>{{ row.resource.name }}</th>
+              <th scope="row">{{ row.department.name }}<br>{{ row.resource.name }}</th>
               <td>{{ row.resource.category.name }}</td>
               <td>{{ row.quantity }}</td>
               <td>{{ row.resource.unit }}</td>

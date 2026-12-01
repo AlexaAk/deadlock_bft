@@ -3,7 +3,8 @@
 
 {% block title %}Ресурсы отдела{% endblock %}
 {% block content %}
-  <h1>Ресурсы подразделения «{{ user.department.name }}»</h1>
+  <h1>Ресурсы подразделений</h1>
+  <p>В пределах доступа</p>
   <search>
     <form method="get" action="{% url 'workspace-db:resources' %}" aria-label="Год согласования">
       <label for="resource-year">Год согласования</label>
@@ -18,7 +19,7 @@
       <tbody>
       {% for row in resource_rows %}
         <tr>
-          <th scope="row">{{ row.resource.name }} ({{ row.resource.unit }})</th>
+          <th scope="row">{{ row.resource.name }} ({{ row.resource.unit }})<br>{{ row.department.name }}</th>
           <td>{% if row.allocation %}{{ row.allocation.quantity }}{% if row.allocation.state_import %}<br>Базовый срез: {{ row.allocation.state_import.snapshot_at }}{% endif %}{% else %}Нет данных{% endif %}</td>
           <td>{% if row.annual %}{{ row.annual.approved_qty }}{% else %}Нет основания{% endif %}</td>
           <td>{% if not row.resource.check_free_balance %}Не применяется{% elif row.balance %}{{ row.balance.quantity }}{% if row.balance.state_import %}<br>Базовый срез: {{ row.balance.state_import.snapshot_at }}{% endif %}{% else %}Неизвестен{% endif %}</td>

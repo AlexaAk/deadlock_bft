@@ -1,0 +1,24 @@
+{% extends "workspace/db/base.html" %}
+
+{% block title %}Пользователи{% endblock %}
+{% block content %}
+  <h1>Пользователи</h1>
+  <p>{{ user.department.name }} · В пределах доступа</p>
+  <section class="bft-card">
+    <h2 id="employee-form-title">{% if employee.pk %}Редактировать сотрудника{% else %}Добавить сотрудника{% endif %}</h2>
+    <form method="post" aria-labelledby="employee-form-title" action="{% if employee.pk %}{% url 'workspace-db:employee-edit' employee.pk %}{% else %}{% url 'workspace-db:employees' %}{% endif %}">
+      {% csrf_token %}
+      {{ form.as_div }}
+      <button class="bft-btn bft-btn--primary" type="submit">Сохранить</button>
+      {% if employee.pk %}<a href="{% url 'workspace-db:employees' %}">К списку</a>{% endif %}
+    </form>
+  </section>
+  <h2>Сотрудники</h2>
+  <ul>
+    {% for row in employees %}
+      <li><a href="{% url 'workspace-db:employee-edit' row.pk %}">{{ row.full_name }}</a> · {{ row.account.username|default:"Без логина" }}</li>
+    {% empty %}
+      <li>Записей пока нет.</li>
+    {% endfor %}
+  </ul>
+{% endblock %}

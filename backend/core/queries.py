@@ -1,10 +1,19 @@
-from django.db.models import F, OuterRef, Prefetch, Q, Subquery
+from django.core.exceptions import PermissionDenied
+from django.db.models import Exists, F, OuterRef, Prefetch, Q, Subquery
 
-from core.access import require_applicant, visible_requests
+from core.access import (
+    APPLICANT,
+    DIT,
+    has_role,
+    require_applicant,
+    workflow_visible_requests,
+)
 from core.models import (
     Allocation,
     AnnualLimit,
+    Department,
     RequestAction,
+    RequestComponent,
     RequestEvent,
     RequestItem,
     RequestKind,
@@ -16,25 +25,56 @@ from core.models import (
 
 
 def department_resources(actor, year):
-    require_applicant(actor)
-    allocations = {
-        row.resource_id: row
-        for row in Allocation.objects.filter(
-            department_id=actor.department_id
-        ).select_related("state_import")
-    }
-    annual_limits = {
-        row.resource_id: row
-        for row in AnnualLimit.objects.filter(
-            department_id=actor.department_id, year=year
+    applicant, dit = has_role(actor, APPLICANT), has_role(actor, DIT)
+    if not (applicant or dit):
+        raise PermissionDenied
+    result = _department_resources(actor.department, year) if applicant else []
+    if not dit:
+        return result
+    assigned = workflow_visible_requests(actor).filter(
+        Q(reviewer_id=actor.pk) | Q(executor_id=actor.pk),
+        year=year,
+    )
+    if applicant:
+        assigned = assigned.exclude(department_id=actor.department_id)
+    pairs = (
+        RequestComponent.objects.filter(
+            item__request__in=assigned,
+            item__submission_version=F("item__request__version"),
         )
+        .order_by()
+        .values_list("item__request__department_id", "resource_id")
+        .distinct()
+    )
+    by_department = {}
+    for department_id, resource_id in pairs:
+        by_department.setdefault(department_id, set()).add(resource_id)
+    for department in Department.objects.filter(pk__in=by_department):
+        result.extend(
+            _department_resources(department, year, by_department[department.pk])
+        )
+    return result
+
+
+def _department_resources(department, year, resource_ids=None):
+    allocations = Allocation.objects.filter(department=department)
+    annual_limits = AnnualLimit.objects.filter(department=department, year=year)
+    if resource_ids is not None:
+        allocations = allocations.filter(resource_id__in=resource_ids)
+        annual_limits = annual_limits.filter(resource_id__in=resource_ids)
+    allocations = {
+        row.resource_id: row for row in allocations.select_related("state_import")
     }
+    annual_limits = {row.resource_id: row for row in annual_limits}
     resources = Resource.objects.filter(
-        pk__in=allocations.keys() | annual_limits.keys()
+        pk__in=resource_ids
+        if resource_ids is not None
+        else allocations.keys() | annual_limits.keys(),
     )
     return [
         {
             "resource": resource,
+            "department": department,
             "allocation": allocations.get(resource.pk),
             "annual": annual_limits.get(resource.pk),
             "balance": getattr(resource, "balance", None)
@@ -85,8 +125,8 @@ def request_list_rows(entries):
     ]
 
 
-def dashboard_requests(actor, year, *, future):
-    entries = visible_requests(actor).filter(year=year, kind__in=RequestKind.values)
+def dashboard_requests(entries, year, *, future):
+    entries = entries.filter(year=year, kind__in=RequestKind.values)
     return entries.filter(kind=RequestKind.ANNUAL) if future else entries
 
 
@@ -121,14 +161,34 @@ def submitted_for_summary(entries):
 
 
 def dashboard_allocations(actor, year):
-    require_applicant(actor)
+    applicant, dit = has_role(actor, APPLICANT), has_role(actor, DIT)
+    if not (applicant or dit):
+        return []
+    scope = workflow_visible_requests(actor)
+    access = Q(department_id=actor.department_id) if applicant else Q(pk__in=())
+    if dit:
+        assigned = scope.filter(
+            Q(reviewer_id=actor.pk) | Q(executor_id=actor.pk),
+            year=year,
+        )
+        access |= Q(
+            Exists(
+                RequestComponent.objects.filter(
+                    item__request__in=assigned,
+                    item__request__department_id=OuterRef("department_id"),
+                    item__submission_version=F("item__request__version"),
+                    resource_id=OuterRef("resource_id"),
+                )
+            )
+        )
     last_operation = ResourceOperation.objects.filter(
-        component__item__request__department_id=actor.department_id,
+        component__item__request__in=scope,
+        component__item__request__department_id=OuterRef("department_id"),
         component__resource_id=OuterRef("resource_id"),
     ).order_by("-occurred_at", "-pk")
     return list(
-        Allocation.objects.filter(department_id=actor.department_id)
-        .select_related("resource__category", "state_import")
+        Allocation.objects.filter(access)
+        .select_related("department", "resource__category", "state_import")
         .annotate(last_operation_at=Subquery(last_operation.values("occurred_at")[:1]))
         .filter(
             Q(state_import__snapshot_at__year=year) | Q(last_operation_at__year=year)

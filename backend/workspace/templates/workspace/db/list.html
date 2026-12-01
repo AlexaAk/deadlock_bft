@@ -12,6 +12,7 @@
         </div>
       {% endif %}
     </header>
+    {% if not access_denied and not detail_missing %}<p class="bft-caption">В пределах доступа</p>{% endif %}
     {% if detail_missing %}
       <p class="bft-card">Заявка не найдена или недоступна. <a href="{% url 'workspace-db:request-list' %}">К списку заявок</a></p>
     {% elif access_denied %}

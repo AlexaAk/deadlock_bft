@@ -5,7 +5,7 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from core.access import APPLICANT, DIT, IT_DIRECTOR, has_role
+from core.access import APPLICANT, DEPARTMENT_MANAGER, DIT, IT_DIRECTOR, has_role
 from core.models import (
     AppUser,
     Department,
@@ -27,6 +27,10 @@ class Command(BaseCommand):
     @transaction.atomic
     def handle(self, *args, **options):
         call_command("seed_workspace_demo", stdout=self.stdout)
+        Role.objects.get_or_create(
+            code=DEPARTMENT_MANAGER,
+            defaults={"name": "Ответственный подразделения"},
+        )
         department, _ = Department.objects.get_or_create(name="Демо: ДИТ")
         author = AppUser.objects.get(username="workspace-demo-a")
         if author.department.name != "Демо: подразделение A" or not has_role(
@@ -97,5 +101,6 @@ class Command(BaseCommand):
             entry.save(update_fields=tuple(users))
         self.stdout.write(f"Карточка: /workspace/requests/{entry.pk}/")
         self.stdout.write(
-            "Задайте пароли для workspace-demo-a и workspace-demo-{reviewer,approver,executor}."
+            "Задайте пароли для workspace-demo-a и "
+            "workspace-demo-{reviewer,approver,executor}."
         )

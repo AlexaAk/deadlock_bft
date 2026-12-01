@@ -9,6 +9,7 @@ from core.models import (
     AppUser,
     Category,
     Department,
+    Employee,
     Request,
     Resource,
     ResourceBalance,
@@ -19,6 +20,19 @@ from core.models import (
 
 
 class ProvisionWorkflowTests(TestCase):
+    def test_author_requests_cancellation_and_assigned_dit_finalizes_it(self):
+        entry = self.submit()
+        self.assertEqual(len(entry._meta.get_field("status").choices), 11)
+        self.action(
+            entry, self.peer, "request_cancel", expected=403, comment="Не нужно"
+        )
+        self.action(entry, self.author, "request_cancel", comment="Не нужно")
+        self.assertEqual(entry.status, "obsolete")
+        self.action(entry, self.author, "cancel", expected=403, comment="Не нужно")
+        self.action(entry, self.reviewer, "cancel", comment="Проверено")
+        self.assertEqual(entry.status, "cancelled")
+        self.assertFalse(ResourceOperation.objects.exists())
+
     @classmethod
     def setUpTestData(cls):
         department = Department.objects.create(name="Заявители")
@@ -57,9 +71,11 @@ class ProvisionWorkflowTests(TestCase):
             source_ref="Синтетика",
         )
 
-    def submit(self):
+    def submit(self, **overrides):
         self.client.force_login(self.author)
-        response = self.client.post("/workspace/requests/new/", self.payload())
+        response = self.client.post(
+            "/workspace/requests/new/", self.payload(**overrides)
+        )
         self.assertEqual(response.status_code, 302)
         entry = Request.objects.latest("pk")
         entry.reviewer = self.reviewer
@@ -95,6 +111,148 @@ class ProvisionWorkflowTests(TestCase):
         )
         self.assertEqual(response.status_code, expected, response.content[:200])
         entry.refresh_from_db()
+
+    def test_budget_requires_director_and_author_closes_after_issue(self):
+        entry = self.submit(kind="annual", **{"rows-0-basis": "total"})
+        self.action(entry, self.reviewer, "review")
+        self.assertEqual(entry.status, "on_approval")
+        self.action(entry, self.director, "approve_item", item=entry.items.get().pk)
+        self.action(entry, self.director, "approve")
+        self.assertEqual(AnnualLimit.objects.get().approved_qty, 2)
+        self.assertEqual(ResourceBalance.objects.get().quantity, 10)
+        self.action(entry, self.executor, "start")
+        self.action(entry, self.executor, "fulfill", comment="Выдано")
+        self.action(entry, self.peer, "close", expected=403)
+        self.action(entry, self.author, "close")
+        self.assertEqual(entry.status, "closed")
+
+    def test_release_updates_fact_once_and_dit_closes(self):
+        Allocation.objects.update(quantity=4)
+        entry = self.submit(kind="release")
+        self.action(entry, self.reviewer, "review")
+        self.assertEqual(entry.status, "approved")
+        self.action(entry, self.executor, "start")
+        self.action(entry, self.author, "fulfill", expected=403, comment="Освобождено")
+        self.action(entry, self.executor, "fulfill", comment="Освобождено")
+        self.action(entry, self.executor, "fulfill", comment="Освобождено")
+        self.assertEqual(ResourceOperation.objects.get().kind, "release")
+        self.assertEqual(ResourceBalance.objects.get().quantity, 12)
+        self.assertEqual(Allocation.objects.get().quantity, 2)
+        self.assertEqual(entry.status, "closed")
+
+    def test_excluding_all_positions_preserves_history_and_needs_dit(self):
+        entry = self.submit()
+        item = entry.items.get()
+        self.action(
+            entry,
+            self.reviewer,
+            "note",
+            item=item.pk,
+            comment="Проверьте необходимость",
+        )
+        self.action(entry, self.reviewer, "return", comment="Уточните состав")
+        self.client.force_login(self.author)
+        url = f"/workspace/requests/{entry.pk}/"
+        data = self.payload(
+            **{
+                "rows-INITIAL_FORMS": 1,
+                "rows-0-DELETE": "on",
+                "revision": entry.events.latest("pk").pk,
+            }
+        )
+        self.assertContains(
+            self.client.post(f"{url}edit/", data), "Укажите причину исключения"
+        )
+        self.assertRedirects(
+            self.client.post(
+                f"{url}edit/", {**data, "exclusion_reason": "Не требуется"}
+            ),
+            url,
+        )
+        entry.refresh_from_db()
+        self.assertEqual(entry.status, "on_review")
+        self.assertEqual(entry.events.get(action="item_excluded").item_id, item.pk)
+        self.assertTrue(entry.items.filter(pk=item.pk, submission_version=1).exists())
+        self.action(entry, self.reviewer, "review", expected=409)
+        self.action(entry, self.reviewer, "cancel", comment="Проверено: нет позиций")
+        self.assertEqual(entry.status, "cancelled")
+
+    def test_employee_link_is_scoped_unique_and_does_not_grant_roles(self):
+        self.author.roles.add(
+            Role.objects.create(code="department_manager", name="Ответственный")
+        )
+        self.client.force_login(self.author)
+        url = "/workspace/users/"
+        self.assertEqual(
+            self.client.post(
+                url,
+                {
+                    "full_name": "Чужой сотрудник",
+                    "account": self.executor.pk,
+                },
+            ).status_code,
+            400,
+        )
+        self.assertRedirects(
+            self.client.post(
+                url,
+                {
+                    "full_name": "Свой сотрудник",
+                    "account": self.peer.pk,
+                    "department": self.executor.department_id,
+                    "roles": "dit",
+                },
+            ),
+            url,
+        )
+        self.assertEqual(
+            Employee.objects.get().department_id, self.author.department_id
+        )
+        self.assertEqual(
+            list(self.peer.roles.values_list("code", flat=True)), ["applicant"]
+        )
+        self.assertEqual(
+            self.client.post(
+                url,
+                {
+                    "full_name": "Дубликат",
+                    "account": self.peer.pk,
+                },
+            ).status_code,
+            400,
+        )
+        self.client.force_login(self.peer)
+        self.assertEqual(self.client.get(url).status_code, 403)
+
+    def test_staff_login_uses_database_role_and_aggregate_scope(self):
+        entry = self.submit()
+        Request.objects.create(
+            department=entry.department,
+            author=self.author,
+            kind=entry.kind,
+            year=entry.year,
+            status=entry.status,
+        )
+        self.client.logout()
+        self.reviewer.set_password("synthetic-login")
+        self.reviewer.save(update_fields=["password"])
+        self.assertRedirects(
+            self.client.post(
+                "/workspace/login/",
+                {
+                    "username": self.reviewer.username,
+                    "password": "synthetic-login",
+                },
+            ),
+            "/workspace/requests/",
+        )
+        self.assertContains(self.client.get("/workspace/requests/"), "Найдено: 1")
+        self.assertContains(
+            self.client.get("/workspace/resources/"), self.resource.name
+        )
+        dashboard = self.client.get(f"/workspace/?year={entry.year}")
+        self.assertEqual(dashboard.context["requests_block"].count, 1)
+        self.assertNotContains(dashboard, "Не удалось загрузить ресурсы.")
 
     def test_return_resubmit_approval_execution_and_author_closure(self):
         entry = self.submit()

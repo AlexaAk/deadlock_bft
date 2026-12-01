@@ -5,6 +5,7 @@
 {% block content %}
   <h1 id="request-title">{% if entry.status == "rework" %}Доработка БФТ-{{ entry.pk }}{% elif entry %}Черновик БФТ-{{ entry.pk }}{% else %}Новая заявка{% endif %}</h1>
   {% if return_reason %}<p>Причина возврата: {{ return_reason.comment }}</p>{% endif %}
+  {% if entry.status == "rework" %}<p>Последняя отправленная версия: {{ entry.version }}. Для исключения позиций отметьте их в форме и укажите причину. Если исключены все позиции, заявку проверит ДИТ.</p>{% endif %}
   <p>Подразделение: {{ user.department.name }}</p>
   <form method="post" action="{{ form_url }}" aria-labelledby="request-title" data-db-request>
     {% csrf_token %}
@@ -14,7 +15,9 @@
     {{ form.year.errors }}
     <p>Год заявки: <output for="id_kind" data-current-year="{{ current_year|stringformat:'d' }}" data-annual-year="{{ annual_year|stringformat:'d' }}">{% if form.kind.value == "annual" %}{{ annual_year }}{% else %}{{ current_year }}{% endif %}</output></p>
     {% for field in form.visible_fields %}
-      {% if field.name != "action" %}
+      {% if field.name == "exclusion_reason" %}
+        {% if entry.status == "rework" %}{{ field.as_field_group }}{% endif %}
+      {% elif field.name != "action" %}
         {{ field.as_field_group }}
       {% endif %}
     {% endfor %}

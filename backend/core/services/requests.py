@@ -1,4 +1,4 @@
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
@@ -43,6 +43,7 @@ def save_request(actor, data, rows, entry=None):
     existing = entry is not None
     before = {"status": RequestStatus.DRAFT, "version": 0}
     rework = False
+    excluded = []
     if existing:
         entry = Request.objects.select_for_update().get(pk=entry.pk)
         if entry.author_id != actor.pk or entry.department_id != actor.department_id:
@@ -66,10 +67,20 @@ def save_request(actor, data, rows, entry=None):
             if previous is None:
                 raise DraftConflict
             before = {**previous.after_data, "status": RequestStatus.REWORK}
+            new_resources = {row["resource"].pk for row in rows}
+            excluded = list(
+                entry.items.filter(submission_version=entry.version).exclude(
+                    components__resource_id__in=new_resources
+                )
+            )
+            if excluded and not data.get("exclusion_reason"):
+                raise ValidationError("Укажите причину исключения позиций.")
         else:
             before = latest.after_data
     else:
         entry = Request(department_id=actor.department_id, author=actor)
+    if not rows and not rework:
+        raise DraftConflict
 
     entry.kind = data["kind"]
     entry.year = target_year(entry.kind)
@@ -163,6 +174,19 @@ def save_request(actor, data, rows, entry=None):
             after_data=before if submitted else after,
         )
     if submitted or existing:
+        for item in excluded:
+            RequestEvent.objects.create(
+                request=entry,
+                item=item,
+                actor=actor,
+                action=RequestAction.ITEM_EXCLUDED,
+                comment=data["exclusion_reason"],
+                before_data={
+                    "status": before["status"],
+                    "version": item.submission_version,
+                },
+                after_data={"status": entry.status, "version": entry.version},
+            )
         RequestEvent.objects.create(
             request=entry,
             actor=actor,
