@@ -5,7 +5,7 @@ from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from core.access import APPLICANT, DEPARTMENT_MANAGER, DIT, IT_DIRECTOR, has_role
+from core.access import APPLICANT, DIT, IT_DIRECTOR, has_role
 from core.models import (
     AppUser,
     Department,
@@ -26,12 +26,10 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **options):
-        call_command("seed_workspace_demo", stdout=self.stdout)
-        Role.objects.get_or_create(
-            code=DEPARTMENT_MANAGER,
-            defaults={"name": "Ответственный подразделения"},
-        )
-        department, _ = Department.objects.get_or_create(name="Демо: ДИТ")
+        call_command("seed_workspace_catalog_demo", stdout=self.stdout)
+        department = Department.objects.get(name="Демо: Дирекция ИТ")
+        # Старые демо-базы могут содержать назначенных участников в «Демо: ДИТ».
+        legacy_department = Department.objects.filter(name="Демо: ДИТ").first()
         author = AppUser.objects.get(username="workspace-demo-a")
         if author.department.name != "Демо: подразделение A" or not has_role(
             author, APPLICANT
@@ -54,7 +52,9 @@ class Command(BaseCommand):
                 actor.set_unusable_password()
                 actor.save(update_fields=["password"])
                 actor.roles.add(role)
-            if actor.department_id != department.pk or not has_role(actor, role_code):
+            if actor.department not in (department, legacy_department) or not has_role(
+                actor, role_code
+            ):
                 raise CommandError(f"Демонстрационный логин занят: {actor.username}.")
             users[field] = actor
         year = target_year(RequestKind.OPERATIONAL)

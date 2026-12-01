@@ -31,7 +31,7 @@ class Command(BaseCommand):
         )
         category, _ = Category.objects.get_or_create(
             code="G",
-            defaults={"name": "Нейрошлюз"},
+            defaults={"name": "Лицензии"},
         )
         resource, _ = Resource.objects.get_or_create(
             category=category,

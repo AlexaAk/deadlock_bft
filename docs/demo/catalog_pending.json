@@ -1,0 +1,16 @@
+{
+  "description": "Синтетические контрольные данные для ещё не подключённых полей формы. Не загружаются в БД.",
+  "virtualMachines": [
+    {"id": "demo-dev-app", "directorate": "Дирекция заказных разработок", "vCPU": 2, "ramGB": 4, "hddGB": 40},
+    {"id": "demo-dev-data", "directorate": "Дирекция заказных разработок", "vCPU": 4, "ramGB": 8, "hddGB": 100},
+    {"id": "demo-it-app", "directorate": "Дирекция ИТ", "vCPU": 2, "ramGB": 4, "hddGB": 40},
+    {"id": "demo-it-data", "directorate": "Дирекция ИТ", "vCPU": 4, "ramGB": 8, "hddGB": 100},
+    {"id": "demo-marketing-app", "directorate": "Дирекция маркетинга", "vCPU": 2, "ramGB": 4, "hddGB": 40},
+    {"id": "demo-marketing-data", "directorate": "Дирекция маркетинга", "vCPU": 4, "ramGB": 8, "hddGB": 100}
+  ],
+  "wafHistory": [
+    {"directorate": "Дирекция заказных разработок", "year": 2025, "services": 3},
+    {"directorate": "Дирекция заказных разработок", "year": 2026, "services": 5}
+  ],
+  "llmExample": {"employees": 6, "tokensPerEmployeePerDay": 2000000}
+}

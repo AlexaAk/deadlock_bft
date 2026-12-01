@@ -34,7 +34,12 @@ def main():
 
     call_command("migrate", verbosity=0)
     call_command("seed_provision_workflow")
-    for user in get_user_model().objects.filter(username__startswith="workspace-demo-"):
+    login_users = (
+        get_user_model()
+        .objects.filter(username__startswith="workspace-demo-", roles__isnull=False)
+        .distinct()
+    )
+    for user in login_users:
         user.set_password(password)
         user.save(update_fields=["password"])
 
