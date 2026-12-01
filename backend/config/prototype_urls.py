@@ -15,6 +15,11 @@ urlpatterns = [
     ),
 
     # Повторная подача (UC-06).
+    path(
+        "requests/demo-1042/revise/",
+        TemplateView.as_view(template_name="prototypes/request_revision.html"),
+        name="prototype-revise",
+    ),
 
     # Фиксация исполнения (UC-07, UC-08).
 
