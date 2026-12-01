@@ -1,0 +1,449 @@
+from datetime import date
+from decimal import Decimal
+from io import StringIO
+
+from django.contrib.auth.models import Permission
+from django.core.management import call_command
+from django.test import Client, TestCase
+from django.utils import timezone
+
+from core.models import (
+    Allocation,
+    AnnualLimit,
+    AppUser,
+    Category,
+    Department,
+    Request,
+    RequestEvent,
+    Resource,
+    ResourceBalance,
+    Role,
+    Tariff,
+)
+
+
+class DatabaseWorkspaceTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        first = Department.objects.create(name="Первый отдел")
+        second = Department.objects.create(name="Второй отдел")
+        role = Role.objects.create(code="applicant", name="Заявитель")
+        cls.author = AppUser.objects.create_user(
+            username="author",
+            password="test-pass",
+            department=first,
+            display_name="Заявитель первого отдела",
+        )
+        cls.outsider = AppUser.objects.create_user(
+            username="outsider",
+            department=second,
+            display_name="Заявитель второго отдела",
+        )
+        cls.author.roles.add(role)
+        cls.outsider.roles.add(role)
+        category = Category.objects.create(code="A", name="Оборудование")
+        cls.resource = Resource.objects.create(
+            category=category,
+            name="Тестовый ресурс",
+            unit="шт.",
+            quantity_basis_rule="additional",
+        )
+
+    def payload(self, **overrides):
+        year = timezone.localdate().year
+        return {
+            "kind": "provide",
+            "year": str(year + (overrides.get("kind") == "annual")),
+            "contact": "Тестовый контакт",
+            "reason": "Причина закупки",
+            "action": "submit",
+            "rows-TOTAL_FORMS": "1",
+            "rows-INITIAL_FORMS": "0",
+            "rows-0-resource": str(self.resource.pk),
+            "rows-0-quantity": "2",
+            "rows-0-basis": "additional",
+            **overrides,
+        }
+
+    def test_login_submit_and_read_from_another_session(self):
+        self.assertRedirects(
+            self.client.get("/workspace/requests/"),
+            "/workspace/login/?next=/workspace/requests/",
+        )
+        self.client.post(
+            "/workspace/login/",
+            {"username": "author", "password": "test-pass"},
+        )
+        response = self.client.post("/workspace/requests/new/", self.payload())
+        self.assertEqual(response.status_code, 302)
+        entry = Request.objects.get()
+        self.assertEqual(entry.author, self.author)
+        self.assertEqual(entry.department, self.author.department)
+        self.assertEqual(entry.status, "on_review")
+        self.assertEqual(entry.items.get().components.get().requested_qty, 2)
+        self.assertEqual(
+            list(entry.events.values_list("action", flat=True)),
+            ["created", "submitted"],
+        )
+        other_session = Client()
+        other_session.force_login(self.author)
+        self.assertContains(
+            other_session.get("/workspace/requests/"), "Причина закупки"
+        )
+        self.assertContains(other_session.get(response.url), "Тестовый ресурс")
+        other_session.force_login(self.outsider)
+        self.assertEqual(other_session.get(response.url).status_code, 404)
+        self.assertNotContains(
+            other_session.get("/workspace/requests/"), "Причина закупки"
+        )
+
+    def test_invalid_quantity_does_not_save(self):
+        self.client.force_login(self.author)
+        response = self.client.post(
+            "/workspace/requests/new/",
+            self.payload(**{"rows-0-quantity": "1.5"}),
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("quantity", response.context["rows"].forms[0].errors)
+        self.assertFalse(Request.objects.exists())
+
+    def test_preview_calculates_cost_and_deficit_without_saving(self):
+        self.client.force_login(self.author)
+        Allocation.objects.create(
+            department=self.author.department,
+            resource=self.resource,
+            quantity=0,
+        )
+        AnnualLimit.objects.create(
+            department=self.author.department,
+            resource=self.resource,
+            year=timezone.localdate().year,
+            approved_qty=10,
+        )
+        ResourceBalance.objects.create(resource=self.resource, quantity=10)
+        Tariff.objects.create(
+            resource=self.resource,
+            rate=1500,
+            billing_period="year",
+            valid_from=date(timezone.localdate().year, 1, 1),
+            source_ref="Синтетическая ставка",
+        )
+        payload = self.payload(**{"rows-0-quantity": "20", "action": "preview"})
+        response = self.client.post("/workspace/requests/new/", payload)
+        self.assertContains(response, "Синтетическая ставка")
+        self.assertEqual(
+            response.context["estimates"][0].provided_cost, Decimal("30000")
+        )
+        self.assertEqual(
+            response.context["estimates"][0].additional_cost, Decimal("15000")
+        )
+        self.assertEqual(response.context["estimates"][0].deficit, 10)
+        self.assertFalse(Request.objects.exists())
+        payload["action"] = "submit"
+        response = self.client.post("/workspace/requests/new/", payload)
+        self.assertEqual(response.status_code, 302)
+        component = Request.objects.get().items.get().components.get()
+        self.assertEqual(component.provided_estimate_amount, Decimal("30000"))
+        self.assertEqual(component.additional_approval_qty, 10)
+        self.assertEqual(component.tariff_rate, 1500)
+
+    def test_missing_tariff_is_not_saved_as_zero(self):
+        self.client.force_login(self.author)
+        response = self.client.post(
+            "/workspace/requests/new/", self.payload(kind="annual")
+        )
+        self.assertEqual(response.status_code, 302)
+        component = Request.objects.get().items.get().components.get()
+        self.assertIsNone(component.provided_estimate_amount)
+        self.assertEqual(component.provided_estimate_stage, "unknown")
+        self.assertContains(self.client.get(response.url), "Стоимость не рассчитана")
+
+    def test_submit_existing_draft_keeps_id_and_rejects_stale_post(self):
+        self.client.force_login(self.author)
+        draft = self.client.post(
+            "/workspace/requests/new/",
+            self.payload(action="draft"),
+        )
+        entry = Request.objects.get()
+        edit_url = f"{draft.url}edit/"
+        edit_page = self.client.get(edit_url)
+        self.assertContains(edit_page, "Тестовый ресурс")
+        payload = self.payload(
+            revision=str(entry.events.latest("pk").pk),
+            **{"rows-INITIAL_FORMS": edit_page.context["rows"].initial_form_count()},
+        )
+        submission = self.client.post(edit_url, payload)
+        self.assertRedirects(submission, draft.url)
+        self.assertEqual(self.client.post(edit_url, payload).status_code, 409)
+        entry.refresh_from_db()
+        self.assertEqual(entry.version, 1)
+        self.assertEqual(entry.status, "on_review")
+        self.assertEqual(Request.objects.count(), 1)
+
+    def test_release_cannot_exceed_department_allocation(self):
+        self.client.force_login(self.author)
+        Allocation.objects.create(
+            department=self.author.department,
+            resource=self.resource,
+            quantity=1,
+        )
+        response = self.client.post(
+            "/workspace/requests/new/", self.payload(kind="release")
+        )
+        self.assertIn("quantity", response.context["rows"].forms[0].errors)
+        self.assertFalse(Request.objects.exists())
+
+    def test_resources_distinguish_own_fact_annual_volume_and_zero_pool(self):
+        Allocation.objects.create(
+            department=self.author.department,
+            resource=self.resource,
+            quantity=7,
+        )
+        Allocation.objects.create(
+            department=self.outsider.department,
+            resource=self.resource,
+            quantity=115,
+        )
+        AnnualLimit.objects.create(
+            department=self.author.department,
+            resource=self.resource,
+            year=2027,
+            approved_qty=12,
+        )
+        ResourceBalance.objects.create(resource=self.resource, quantity=0)
+        self.client.force_login(self.author)
+        response = self.client.get(
+            "/workspace/resources/",
+            {"year": 2027, "dept": self.outsider.department_id},
+        )
+        self.assertContains(response, "Первый отдел")
+        self.assertNotContains(response, "Второй отдел")
+        row = response.context["resource_rows"][0]
+        self.assertEqual(row["allocation"].quantity, 7)
+        self.assertEqual(row["annual"].approved_qty, 12)
+        self.assertEqual(row["balance"].quantity, 0)
+
+    def test_catalog_lists_tariff_source(self):
+        Tariff.objects.create(
+            resource=self.resource,
+            rate=1500,
+            billing_period="year",
+            valid_from=date(2027, 1, 1),
+            source_ref="Ставка из каталога",
+        )
+        self.client.force_login(self.author)
+        self.assertContains(self.client.get("/workspace/costs/"), "Ставка из каталога")
+
+    def test_out_of_range_estimate_stays_unknown(self):
+        Tariff.objects.create(
+            resource=self.resource,
+            rate=Decimal("99999999999999"),
+            billing_period="year",
+            valid_from=date(2027, 1, 1),
+            source_ref="Ставка из каталога",
+        )
+        self.client.force_login(self.author)
+        response = self.client.post(
+            "/workspace/requests/new/",
+            self.payload(kind="annual", **{"rows-0-quantity": "99999999999999"}),
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertIsNone(
+            Request.objects.get().items.get().components.get().provided_estimate_amount
+        )
+
+    def test_year_is_derived_and_tampered_year_is_rejected(self):
+        self.client.force_login(self.author)
+        url = "/workspace/requests/new/"
+        year = timezone.localdate().year
+        for kind, expected in (
+            ("provide", year),
+            ("release", year),
+            ("annual", year + 1),
+        ):
+            with self.subTest(kind=kind):
+                result = self.client.post(url, self.payload(kind=kind, year=year - 1))
+                self.assertIn("year", result.context["form"].errors)
+            if kind != "release":
+                data = self.payload(kind=kind)
+                del data["year"]
+                result = self.client.post(url, data)
+                self.assertEqual(result.status_code, 302)
+                self.assertEqual(Request.objects.latest("pk").year, expected)
+
+    def test_zero_equipment_does_not_save(self):
+        self.client.force_login(self.author)
+        response = self.client.post(
+            "/workspace/requests/new/",
+            self.payload(**{"rows-0-quantity": 0}),
+        )
+        self.assertIn("quantity", response.context["rows"].forms[0].errors)
+        self.assertFalse(Request.objects.exists())
+
+    def test_server_owned_fields_are_rejected(self):
+        self.client.force_login(self.author)
+        for key in ("department_id", "author_id", "rows-0-price"):
+            with self.subTest(key=key):
+                response = self.client.post(
+                    "/workspace/requests/new/",
+                    self.payload(**{key: "999"}),
+                )
+                self.assertContains(response, "Поля, которые заполняет сервер")
+                self.assertFalse(Request.objects.exists())
+
+    def test_catalog_admin_requires_dit_role_even_with_change_permission(self):
+        self.author.is_staff = True
+        self.author.save(update_fields=["is_staff"])
+        self.author.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="core", codename="change_resource"
+            ),
+        )
+        self.client.force_login(self.author)
+        response = self.client.post(
+            f"/admin/core/resource/{self.resource.pk}/change/",
+            {
+                "category": self.resource.category_id,
+                "name": "Новое имя",
+                "unit": "шт.",
+                "cost_method": "tariff",
+                "_save": "1",
+            },
+        )
+        self.assertEqual(response.status_code, 403)
+        self.resource.refresh_from_db()
+        self.assertEqual(self.resource.name, "Тестовый ресурс")
+
+    def test_preview_labels_partial_total(self):
+        year = timezone.localdate().year
+        Tariff.objects.create(
+            resource=self.resource,
+            rate=5000,
+            billing_period="year",
+            valid_from=date(year, 1, 1),
+            source_ref="Ставка",
+        )
+        unknown = Resource.objects.create(
+            category=self.resource.category,
+            name="Без цены",
+            unit="шт.",
+        )
+        self.client.force_login(self.author)
+        response = self.client.post(
+            "/workspace/requests/new/",
+            self.payload(
+                action="preview",
+                **{
+                    "rows-TOTAL_FORMS": 2,
+                    "rows-1-resource": unknown.pk,
+                    "rows-1-quantity": 1,
+                    "rows-1-basis": "additional",
+                },
+            ),
+        )
+        self.assertContains(response, "от 10")
+        self.assertFalse(Request.objects.exists())
+
+    def test_summary_reads_latest_submission_and_skips_unsubmitted_changes(self):
+        year = timezone.localdate().year
+        Tariff.objects.create(
+            resource=self.resource,
+            rate=5000,
+            billing_period="year",
+            valid_from=date(year, 1, 1),
+            source_ref="Ставка",
+        )
+        self.client.force_login(self.author)
+        self.client.post("/workspace/requests/new/", self.payload())
+        entry = Request.objects.get()
+        entry.status = "rework"
+        entry.save(update_fields=["status"])
+        entry.items.get().components.update(provided_estimate_amount=15000)
+        self.client.post("/workspace/requests/new/", self.payload(action="draft"))
+        response = self.client.get("/workspace/")
+        self.assertEqual([row.pk for row in response.context["entries"]], [entry.pk])
+        self.assertEqual(response.context["totals"][0].amount, 10000)
+        snapshot = entry.events.get(action="submitted").after_data
+        snapshot["components"][0]["provided_cost"] = "15000"
+        RequestEvent.objects.create(
+            request=entry,
+            actor=self.author,
+            action="submitted",
+            after_data=snapshot,
+        )
+        response = self.client.get("/workspace/")
+        self.assertEqual([row.pk for row in response.context["entries"]], [entry.pk])
+        self.assertEqual(response.context["totals"][0].amount, 15000)
+
+    def test_returned_request_can_be_resubmitted_without_overwriting_old_components(
+        self,
+    ):
+        self.client.force_login(self.author)
+        first = self.client.post("/workspace/requests/new/", self.payload())
+        entry = Request.objects.get()
+        original_component = entry.items.get().components.get()
+        entry.status = "rework"
+        entry.save(update_fields=["status"])
+        returned = RequestEvent.objects.create(
+            request=entry,
+            actor=self.author,
+            action="returned",
+            comment="Уточнить объём",
+        )
+        edit_url = f"{first.url}edit/"
+        self.assertContains(self.client.get(edit_url), "Уточнить объём")
+        payload = self.payload(
+            revision=returned.pk,
+            **{
+                "rows-INITIAL_FORMS": 1,
+                "rows-0-quantity": 3,
+            },
+        )
+        self.assertRedirects(self.client.post(edit_url, payload), first.url)
+        original_component.refresh_from_db()
+        self.assertEqual(original_component.requested_qty, 2)
+        entry.refresh_from_db()
+        self.assertEqual(entry.version, 2)
+        current = entry.events.filter(action="submitted").latest("pk").after_data
+        self.assertEqual(Decimal(current["components"][0]["quantity"]), 3)
+        self.assertEqual(Request.objects.count(), 1)
+
+    def test_hidden_resource_cannot_be_submitted_but_history_is_visible(self):
+        self.client.force_login(self.author)
+        sent = self.client.post("/workspace/requests/new/", self.payload())
+        self.resource.is_active = False
+        self.resource.save()
+        self.assertContains(self.client.get(sent.url), "Тестовый ресурс")
+        self.assertNotContains(
+            self.client.get("/workspace/requests/new/"),
+            "Тестовый ресурс",
+        )
+        response = self.client.post("/workspace/requests/new/", self.payload())
+        self.assertIn("resource", response.context["rows"].forms[0].errors)
+        self.assertEqual(Request.objects.count(), 1)
+
+    def test_submitted_request_cannot_be_marked_approved_by_admin_form(self):
+        self.client.force_login(self.author)
+        self.client.post("/workspace/requests/new/", self.payload())
+        entry = Request.objects.get()
+        self.author.is_staff = True
+        self.author.is_superuser = True
+        self.author.save(update_fields=["is_staff", "is_superuser"])
+        change = self.client.get(f"/admin/core/request/{entry.pk}/change/")
+        self.assertNotContains(change, 'name="status" id="id_status"')
+        self.assertNotContains(change, 'id="id_status"')
+        event = entry.events.get(action="submitted")
+        event_url = f"/admin/core/requestevent/{event.pk}/change/"
+        self.assertEqual(self.client.get(event_url).status_code, 200)
+        self.assertEqual(
+            self.client.post(event_url, {"after_data": "{}", "_save": "1"}).status_code,
+            403,
+        )
+
+    def test_synthetic_catalog_seed_is_idempotent(self):
+        for _ in range(2):
+            call_command("seed_workspace_demo", stdout=StringIO())
+        resource = Resource.objects.get(name="Демо: лицензия Нейрошлюза")
+        self.assertEqual(resource.tariffs.get().rate, 1500)
+        self.assertEqual(resource.balance.quantity, 10)
+        self.assertFalse(Request.objects.exists())

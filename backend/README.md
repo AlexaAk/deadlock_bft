@@ -13,7 +13,7 @@ Python 3.11, Django 5.2 LTS, Django Templates и SQLite. `manage.py` — точ�
 
 ## Workspace
 
-`workspace/` — демонстрационное рабочее пространство на Django Templates: сводка, заявки, ресурсы, снимок, стоимость и годовой свод. Данные синтетические и живут в сессии, `core`-модели не пишутся. Стиль подключён из `docs/design-system` через `STATICFILES_DIRS`; в локальном режиме `DEBUG` включён по умолчанию. Маршруты и ограничения — в [workspace/README.md](workspace/README.md).
+`/workspace/` — рабочее пространство на Django Templates с входом через `AppUser`: заявки и черновики, предварительный расчёт, ресурсы подразделения и тарифы из `core`. Прежний интерфейс с данными в сессии доступен на `/workspace/demo/`. Маршруты, тестовый набор и границы текущего этапа — в [workspace/README.md](workspace/README.md).
 
 
 ## Локальный запуск

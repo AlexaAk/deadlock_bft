@@ -36,11 +36,12 @@
   </svg>
 
   <header class="bft-topbar">
-    <a class="bft-brand" href="{% url 'workspace:dashboard' %}">
+    <a class="bft-brand" href="{% block brand_url %}{% url 'workspace:dashboard' %}{% endblock %}">
       <span class="bft-brand__mark">БФТ</span>
-      <span class="bft-brand__text">Ресурсы бизнеса<span class="bft-brand__sub">workspace · демо</span></span>
+      <span class="bft-brand__text">Ресурсы бизнеса{% block brand_subtitle %}<span class="bft-brand__sub">workspace · демо</span>{% endblock %}</span>
     </a>
     <div class="bft-topbar__spacer"></div>
+    {% block account %}
     <form class="ws-role" method="post" action="{% url 'workspace:set-role' %}">
       {% csrf_token %}
       <input type="hidden" name="next" value="{{ request.path }}">
@@ -52,11 +53,13 @@
       </select>
       <noscript><button class="bft-btn bft-btn--sm bft-btn--secondary" type="submit">Сменить</button></noscript>
     </form>
+    {% endblock %}
     <a class="bft-btn bft-btn--ghost bft-btn--sm" href="{% url 'home' %}">На главную</a>
   </header>
 
   <div class="bft-shell">
     <aside class="bft-sidebar" id="workspace-nav" data-bft-sidebar aria-label="Разделы workspace">
+      {% block sidebar %}
       <nav class="bft-nav">
         <span class="bft-nav__label">Обзор</span>
         <a class="bft-nav__item" href="{% url 'workspace:dashboard' %}"{% if request.resolver_match.url_name == 'dashboard' %} aria-current="page"{% endif %}>
@@ -92,6 +95,7 @@
         </a>
       </nav>
       <p class="bft-caption ws-sidebar-note">deadlock · синтетические данные<br>Сессия браузера, не БД.</p>
+      {% endblock %}
     </aside>
     <div class="bft-sidebar-backdrop" data-bft-sidebar-backdrop></div>
 
@@ -102,10 +106,12 @@
           Меню
         </button>
 
+        {% block notice %}
         <div class="bft-alert bft-alert--info" role="note">
           <svg class="bft-alert__icon" aria-hidden="true"><use href="#i-info"></use></svg>
           <span><strong>Интерактивный макет.</strong> Данные и ставки синтетические. Роли и переходы — демонстрация, не утверждённые полномочия. Статус заявки не меняет снимок ресурсов автоматически.</span>
         </div>
+        {% endblock %}
 
         {% if messages %}
           <div class="ws-messages" aria-live="polite">
@@ -125,5 +131,6 @@
 
   <script src="{% static 'bft.js' %}"></script>
   <script src="{% static 'workspace/workspace.js' %}"></script>
+  {% block scripts %}{% endblock %}
 </body>
 </html>

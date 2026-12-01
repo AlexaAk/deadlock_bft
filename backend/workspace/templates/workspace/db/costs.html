@@ -1,0 +1,24 @@
+{% extends "workspace/db/base.html" %}
+
+{% block title %}Стоимость ресурсов{% endblock %}
+{% block content %}
+  <h1>Ставки из каталога</h1>
+  <div class="bft-table-wrap">
+    <table class="bft-table">
+      <thead><tr><th scope="col">Ресурс</th><th scope="col">Ставка за единицу</th><th scope="col">Период тарификации</th><th scope="col">Действие ставки</th><th scope="col">Источник</th></tr></thead>
+      <tbody>
+      {% for tariff in tariffs %}
+        <tr>
+          <th scope="row">{{ tariff.resource.name }} ({{ tariff.resource.unit }})</th>
+          <td>{{ tariff.rate }} {{ tariff.currency }}</td>
+          <td>{% if tariff.billing_period == "year" %}Год{% elif tariff.billing_period == "once" %}Разово{% else %}{{ tariff.billing_period }}{% endif %}</td>
+          <td>{{ tariff.valid_from }} — {{ tariff.valid_to|default_if_none:"без даты окончания" }}</td>
+          <td>{{ tariff.source_ref|default:"Не указан" }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="5">Ставок в каталоге пока нет.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

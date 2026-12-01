@@ -1,6 +1,8 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
+from core.access import DIT, has_role
+
 from .models import (
     Allocation,
     AnnualApprovalChange,
@@ -13,6 +15,7 @@ from .models import (
     RequestComponent,
     RequestEvent,
     RequestItem,
+    RequestStatus,
     Resource,
     ResourceBalance,
     ResourceOperation,
@@ -89,14 +92,29 @@ class UserRoleAdmin(admin.ModelAdmin):
     search_fields = ("user__username", "user__display_name", "role__code")
 
 
+class CatalogAdmin(admin.ModelAdmin):
+    def has_add_permission(self, request):
+        return has_role(request.user, DIT) and super().has_add_permission(request)
+
+    def has_change_permission(self, request, obj=None):
+        return has_role(request.user, DIT) and super().has_change_permission(
+            request, obj
+        )
+
+    def has_delete_permission(self, request, obj=None):
+        return has_role(request.user, DIT) and super().has_delete_permission(
+            request, obj
+        )
+
+
 @admin.register(Category)
-class CategoryAdmin(admin.ModelAdmin):
+class CategoryAdmin(CatalogAdmin):
     list_display = ("code", "name")
     search_fields = ("code", "name")
 
 
 @admin.register(Resource)
-class ResourceAdmin(admin.ModelAdmin):
+class ResourceAdmin(CatalogAdmin):
     list_display = (
         "name",
         "category",
@@ -104,13 +122,14 @@ class ResourceAdmin(admin.ModelAdmin):
         "cost_method",
         "check_free_balance",
         "release_allowed",
+        "is_active",
     )
     list_filter = ("category", "cost_method", "check_free_balance", "release_allowed")
     search_fields = ("name", "category__code", "category__name")
 
 
 @admin.register(Tariff)
-class TariffAdmin(admin.ModelAdmin):
+class TariffAdmin(CatalogAdmin):
     list_display = (
         "resource",
         "rate",
@@ -175,7 +194,18 @@ class RequestItemInline(admin.TabularInline):
     show_change_link = True
 
 
-class RequestEventInline(admin.TabularInline):
+class ReadOnlyRequestHistory:
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+class RequestEventInline(ReadOnlyRequestHistory, admin.TabularInline):
     model = RequestEvent
     extra = 0
     show_change_link = True
@@ -183,6 +213,7 @@ class RequestEventInline(admin.TabularInline):
 
 @admin.register(Request)
 class RequestAdmin(admin.ModelAdmin):
+    readonly_fields = ("status", "version")
     list_display = (
         "id",
         "department",
@@ -195,6 +226,14 @@ class RequestAdmin(admin.ModelAdmin):
     list_filter = ("status", "kind", "year", "department")
     search_fields = ("department__name", "author__display_name", "contact")
     inlines = [RequestItemInline, RequestEventInline]
+
+    def has_delete_permission(self, request, obj=None):
+        return (
+            obj is not None
+            and obj.status == RequestStatus.DRAFT
+            and obj.version == 0
+            and super().has_delete_permission(request, obj)
+        )
 
 
 @admin.register(RequestComponent)
@@ -211,7 +250,7 @@ class RequestComponentAdmin(admin.ModelAdmin):
 
 
 @admin.register(RequestEvent)
-class RequestEventAdmin(admin.ModelAdmin):
+class RequestEventAdmin(ReadOnlyRequestHistory, admin.ModelAdmin):
     list_display = ("request", "item", "actor", "action", "occurred_at")
     list_filter = ("action",)
     search_fields = ("request__department__name", "actor__display_name", "comment")

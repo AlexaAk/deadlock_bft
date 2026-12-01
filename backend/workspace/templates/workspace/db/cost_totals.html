@@ -1,0 +1,7 @@
+<ul aria-label="Итого по валюте и периоду">
+  {% for total in totals %}
+    <li>{% if total.partial %}от {% endif %}{{ total.amount|floatformat:"-2g" }} {% if total.currency == "RUB" %}₽{% else %}{{ total.currency }}{% endif %} · {% if total.period == "year" %}за год{% elif total.period == "once" %}разово{% else %}{{ total.period }}{% endif %}</li>
+  {% empty %}
+    <li>—</li>
+  {% endfor %}
+</ul>

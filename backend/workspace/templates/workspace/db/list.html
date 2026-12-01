@@ -1,0 +1,35 @@
+{% extends "workspace/db/base.html" %}
+
+{% block title %}Заявки{% endblock %}
+{% block content %}
+  <h1>Заявки подразделения «{{ user.department.name }}»</h1>
+  <search>
+    <form method="get" action="{% url 'workspace-db:request-list' %}" aria-label="Фильтр заявок">
+      <label for="request-status">Статус</label>
+      <select class="bft-select" name="status" id="request-status">
+        <option value="">Все статусы</option>
+        {% for value, label in statuses %}
+          <option value="{{ value }}"{% if status == value %} selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <button class="bft-btn bft-btn--secondary" type="submit">Применить</button>
+    </form>
+  </search>
+  <div class="bft-table-wrap">
+    <table class="bft-table">
+      <thead><tr><th scope="col">Заявка</th><th scope="col">Обоснование</th><th scope="col">Год</th><th scope="col">Статус</th></tr></thead>
+      <tbody>
+      {% for entry in entries %}
+        <tr>
+          <th scope="row"><a href="{% url 'workspace-db:request-detail' entry.pk %}">БФТ-{{ entry.pk }}</a></th>
+          <td>{% with item=entry.current_items|first %}{{ item.reason|default:"—" }}{% endwith %}</td>
+          <td>{{ entry.year }}</td>
+          <td>{{ entry.get_status_display }}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4">Заявок нет.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

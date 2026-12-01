@@ -1,0 +1,12 @@
+{% extends "workspace/db/base.html" %}
+
+{% block title %}Вход{% endblock %}
+{% block content %}
+  <h1 id="login-title">Вход в рабочее пространство</h1>
+  <form method="post" action="{% url 'workspace-db:login' %}" aria-labelledby="login-title">
+    {% csrf_token %}
+    {{ form.as_div }}
+    <input type="hidden" name="next" value="{{ next }}">
+    <button class="bft-btn bft-btn--primary" type="submit">Войти</button>
+  </form>
+{% endblock %}

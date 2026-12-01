@@ -5,6 +5,7 @@ from django.views.generic import TemplateView
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("", TemplateView.as_view(template_name="home.html"), name="home"),
-    path("workspace/", include("workspace.urls")),
+    path("workspace/demo/", include("workspace.urls")),
+    path("workspace/", include("workspace.db_urls")),
     path("", include("config.prototype_urls")),
 ]

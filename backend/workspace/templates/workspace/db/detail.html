@@ -1,0 +1,48 @@
+{% extends "workspace/db/base.html" %}
+
+{% block title %}БФТ-{{ entry.pk }}{% endblock %}
+{% block content %}
+  <h1>Заявка БФТ-{{ entry.pk }}</h1>
+  <p>{% if entry.kind == "annual" %}Осенний бюджет{% elif entry.kind == "operational" %}Предоставление{% else %}{{ entry.get_kind_display }}{% endif %} · {{ entry.get_status_display }} · {{ entry.year }}</p>
+  <p>{{ entry.department.name }} · {{ entry.author.display_name }}{% if entry.contact %} · {{ entry.contact }}{% endif %}</p>
+  {% if entry.status == "draft" and entry.author_id == user.pk %}
+    <a class="bft-btn bft-btn--primary" href="{% url 'workspace-db:request-edit' entry.pk %}">Открыть черновик</a>
+  {% endif %}
+  <h2>Позиции</h2>
+  {% if entry.status == "rework" and entry.author_id == user.pk %}
+    <a class="bft-btn bft-btn--primary" href="{% url 'workspace-db:request-edit' entry.pk %}">Исправить заявку</a>
+  {% endif %}
+  {% for item in entry.current_items %}
+    <section class="bft-card">
+      <h3>{{ item.category.name }}</h3>
+      <p>{{ item.reason }}</p>
+      <ul>
+        {% for component in item.components.all %}
+          <li>
+            {{ component.resource.name }}: {{ component.requested_qty }} {{ component.resource.unit }} ({{ component.get_quantity_basis_display }})
+            {% if component.provided_estimate_amount is not None %}
+              · Оценка: {{ component.provided_estimate_amount }} {{ component.provided_estimate_currency }}.
+              Ставка {{ component.tariff_rate }} за {{ component.tariff_unit }}
+              ({% if component.tariff_period == "year" %}за год{% else %}разово{% endif %}).
+              Источник: {{ component.provided_estimate_source }}.
+            {% elif entry.kind != "release" %}
+              · Стоимость не рассчитана.
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endfor %}
+  {% if entry.kind != "release" %}
+    <h2>Итоговая оценка</h2>
+    {% include "workspace/db/cost_totals.html" %}
+  {% endif %}
+  <h2>История</h2>
+  <ol>
+    {% for event in entry.events.all %}
+      <li><time datetime="{{ event.occurred_at|date:'c' }}">{{ event.occurred_at }}</time> · {{ event.actor.display_name }} · {{ event.get_action_display }}{% if event.comment %} · {{ event.comment }}{% endif %}</li>
+    {% empty %}
+      <li>Записей пока нет.</li>
+    {% endfor %}
+  </ol>
+{% endblock %}

@@ -29,6 +29,7 @@ class RequestStatus(models.TextChoices):
 class RequestKind(models.TextChoices):
     ANNUAL = "annual", "Годовая"
     OPERATIONAL = "operational", "Оперативная"
+    RELEASE = "release", "Освобождение"
 
 
 class QuantityBasis(models.TextChoices):
@@ -55,6 +56,7 @@ class OperationKind(models.TextChoices):
 
 class RequestAction(models.TextChoices):
     CREATED = "created", "Создана"
+    EDITED = "edited", "Черновик изменён"
     SUBMITTED = "submitted", "Подана"
     RETURNED = "returned", "Возвращена на доработку"
     SENT_TO_APPROVAL = "sent_to_approval", "Направлена на согласование"
@@ -207,6 +209,7 @@ class Resource(models.Model):
         default=True,
     )
     release_allowed = models.BooleanField("допускает освобождение", default=True)
+    is_active = models.BooleanField("доступен для новых заявок", default=True)
     cost_method = models.CharField(
         "метод стоимости",
         max_length=16,
@@ -428,6 +431,7 @@ class Request(models.Model):
     )
     created_at = models.DateTimeField("создана", auto_now_add=True)
     contact = models.CharField("контактное лицо", max_length=255, blank=True)
+    version = models.PositiveIntegerField("версия подачи", default=0)
 
     class Meta:
         db_table = "request"
@@ -463,6 +467,7 @@ class RequestItem(models.Model):
         default=RequestStatus.DRAFT,
     )
     reason = models.TextField("основание")
+    submission_version = models.PositiveIntegerField("версия подачи", default=0)
     form_data = models.JSONField(
         "поля формы по категории",
         default=dict,

@@ -1,0 +1,260 @@
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils import timezone
+from django.views.decorators.http import require_http_methods, require_safe
+
+from core.access import require_applicant, visible_requests
+from core.models import RequestKind, RequestStatus
+from core.queries import (
+    catalog_tariffs,
+    department_resources,
+    submitted_for_summary,
+    with_current_items,
+)
+from core.services.cost_totals import cost_totals
+from core.services.estimates import estimate_component
+from core.services.requests import (
+    DraftConflict,
+    InvalidRelease,
+    UnavailableResource,
+    save_request,
+    target_year,
+)
+
+from workspace.db_forms import Components, RequestForm
+
+
+@login_required(login_url="workspace-db:login")
+@require_safe
+def dashboard(request):
+    year = _selected_year(request)
+    entries = list(submitted_for_summary(request.user, year))
+    amounts = [
+        (row.get("provided_cost"), row.get("tariff_currency"), row.get("tariff_period"))
+        for entry in entries
+        for row in entry.submission.get("components", [{}])
+    ]
+    return render(
+        request,
+        "workspace/db/dashboard.html",
+        {
+            "entries": entries,
+            "year": year,
+            "totals": cost_totals(amounts),
+        },
+    )
+
+
+@login_required(login_url="workspace-db:login")
+@require_safe
+def request_list(request):
+    entries = with_current_items(
+        visible_requests(request.user).select_related("author")
+    )
+    status = request.GET.get("status", "")
+    if status in RequestStatus.values:
+        entries = entries.filter(status=status)
+    return render(
+        request,
+        "workspace/db/list.html",
+        {
+            "entries": entries,
+            "statuses": RequestStatus.choices,
+            "status": status,
+        },
+    )
+
+
+@login_required(login_url="workspace-db:login")
+@require_safe
+def request_detail(request, pk):
+    entries = visible_requests(request.user).select_related("department", "author")
+    entry = get_object_or_404(
+        with_current_items(entries).prefetch_related("events__actor"), pk=pk
+    )
+    totals = cost_totals(
+        (
+            component.provided_estimate_amount,
+            component.provided_estimate_currency,
+            component.provided_estimate_period,
+        )
+        for item in entry.current_items
+        for component in item.components.all()
+    )
+    return render(
+        request, "workspace/db/detail.html", {"entry": entry, "totals": totals}
+    )
+
+
+@login_required(login_url="workspace-db:login")
+@require_http_methods(["GET", "POST"])
+def request_create(request, pk=None):
+    require_applicant(request.user)
+    entry = None
+    initial = {"kind": "provide"}
+    initial_rows = []
+    return_reason = None
+    if pk is not None:
+        entry = get_object_or_404(
+            with_current_items(visible_requests(request.user)),
+            pk=pk,
+        )
+        if entry.author_id != request.user.pk:
+            raise PermissionDenied
+        latest = entry.events.order_by("-pk").first()
+        if (
+            entry.status not in (RequestStatus.DRAFT, RequestStatus.REWORK)
+            or latest is None
+        ):
+            return _draft_conflict()
+        if entry.status == RequestStatus.REWORK:
+            return_reason = (
+                entry.events.filter(action="returned").order_by("-pk").first()
+            )
+        items = entry.current_items
+        initial = {
+            "kind": "provide" if entry.kind == RequestKind.OPERATIONAL else entry.kind,
+            "contact": entry.contact,
+            "reason": items[0].reason if items else "",
+            "revision": latest.pk,
+        }
+        initial_rows = [
+            {
+                "resource": component.resource_id,
+                "quantity": component.requested_qty,
+                "basis": component.quantity_basis,
+            }
+            for item in items
+            for component in item.components.all()
+        ]
+    data = request.POST if request.method == "POST" else None
+    form = RequestForm(data, initial=initial)
+    rows = Components(data, initial=initial_rows, prefix="rows")
+    estimates = []
+    if data is not None:
+        form_valid = form.is_valid()
+        rows_valid = rows.is_valid()
+        if not _valid_post_fields(data, form, rows):
+            form.add_error(None, "Поля, которые заполняет сервер, нельзя передавать.")
+            form_valid = False
+        if form_valid and rows_valid:
+            active_rows = [
+                row
+                for row in rows
+                if row.cleaned_data and not row.cleaned_data.get("DELETE")
+            ]
+            components = [row.cleaned_data for row in active_rows]
+            categories = {row["resource"].category_id for row in components}
+            kind = form.cleaned_data["kind"]
+            if kind != RequestKind.ANNUAL and len(categories) != 1:
+                form.add_error(
+                    "kind", "Оперативная заявка должна содержать одну категорию."
+                )
+            if kind == RequestKind.RELEASE:
+                for row in active_rows:
+                    if not row.cleaned_data["resource"].release_allowed:
+                        row.add_error("resource", "Этот ресурс нельзя освободить.")
+            if not form.errors and not any(row.errors for row in active_rows):
+                if form.cleaned_data["action"] == "preview":
+                    estimates = [
+                        estimate_component(
+                            request.user.department_id,
+                            kind,
+                            form.cleaned_data["year"],
+                            row,
+                        )
+                        for row in components
+                    ]
+                else:
+                    try:
+                        saved = save_request(
+                            request.user, form.cleaned_data, components, entry
+                        )
+                    except DraftConflict:
+                        return _draft_conflict()
+                    except InvalidRelease as error:
+                        active_rows[error.row_index].add_error("quantity", str(error))
+                    except UnavailableResource as error:
+                        active_rows[error.row_index].add_error("resource", str(error))
+                    else:
+                        return redirect("workspace-db:request-detail", pk=saved.pk)
+    return render(
+        request,
+        "workspace/db/create.html",
+        {
+            "form": form,
+            "rows": rows,
+            "estimates": estimates,
+            "totals": cost_totals(
+                [
+                    (
+                        value.provided_cost,
+                        value.tariff.currency,
+                        value.tariff.billing_period,
+                    )
+                    if value.tariff
+                    else (None, None, None)
+                    for value in estimates
+                ]
+            ),
+            "current_year": target_year(RequestKind.OPERATIONAL),
+            "annual_year": target_year(RequestKind.ANNUAL),
+            "entry": entry,
+            "return_reason": return_reason,
+            "form_url": reverse("workspace-db:request-create")
+            if entry is None
+            else reverse("workspace-db:request-edit", args=[entry.pk]),
+        },
+    )
+
+
+def _draft_conflict():
+    return HttpResponse("Заявка изменилась. Откройте актуальную карточку.", status=409)
+
+
+def _valid_post_fields(data, form, rows):
+    allowed = {"csrfmiddlewaretoken"} | {
+        field.html_name
+        for source in (form, rows.management_form, *rows.forms)
+        for field in source
+    }
+    return all(key in allowed and len(values) == 1 for key, values in data.lists())
+
+
+@login_required(login_url="workspace-db:login")
+@require_safe
+def resources(request):
+    require_applicant(request.user)
+    year = _selected_year(request)
+    return render(
+        request,
+        "workspace/db/resources.html",
+        {"year": year, "resource_rows": department_resources(request.user, year)},
+    )
+
+
+def _selected_year(request):
+    year = timezone.localdate().year
+    requested_year = request.GET.get("year", "")
+    if (
+        len(requested_year) == 4
+        and requested_year.isascii()
+        and requested_year.isdigit()
+    ):
+        candidate = int(requested_year)
+        if 2000 <= candidate <= 2100:
+            year = candidate
+    return year
+
+
+@login_required(login_url="workspace-db:login")
+@require_safe
+def costs(request):
+    return render(
+        request,
+        "workspace/db/costs.html",
+        {"tariffs": catalog_tariffs(request.user)},
+    )
