@@ -1,0 +1,74 @@
+{% extends "workspace/db/base.html" %}
+{% load static %}
+
+{% block title %}Новая заявка{% endblock %}
+{% block content %}
+  <h1 id="request-title">{% if entry.status == "rework" %}Доработка БФТ-{{ entry.pk }}{% elif entry %}Черновик БФТ-{{ entry.pk }}{% else %}Новая заявка{% endif %}</h1>
+  {% if return_reason %}<p>Причина возврата: {{ return_reason.comment }}</p>{% endif %}
+  <p>Подразделение: {{ user.department.name }}</p>
+  <form method="post" action="{{ form_url }}" aria-labelledby="request-title" data-db-request>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {{ form.revision }}
+    {{ form.revision.errors }}
+    {{ form.year.errors }}
+    <p>Год заявки: <output for="id_kind" data-current-year="{{ current_year|stringformat:'d' }}" data-annual-year="{{ annual_year|stringformat:'d' }}">{% if form.kind.value == "annual" %}{{ annual_year }}{% else %}{{ current_year }}{% endif %}</output></p>
+    {% for field in form.visible_fields %}
+      {% if field.name != "action" %}
+        {{ field.as_field_group }}
+      {% endif %}
+    {% endfor %}
+    {{ form.action.errors }}
+    {{ rows.management_form }}
+    {{ rows.non_form_errors }}
+    <div data-db-rows>
+      {% for row in rows %}
+        <fieldset>
+          <legend>Позиция {{ forloop.counter }}</legend>
+          {{ row.as_div }}
+        </fieldset>
+      {% endfor %}
+    </div>
+    <template data-db-empty-row>
+      <fieldset><legend>Позиция</legend>{{ rows.empty_form.as_div }}</fieldset>
+    </template>
+    <button class="bft-btn bft-btn--secondary" type="button" data-db-add-row hidden>Добавить позицию</button>
+    <button class="bft-btn bft-btn--secondary" type="submit" name="action" value="preview">Рассчитать</button>
+    {% if entry.status != "rework" %}<button class="bft-btn bft-btn--secondary" type="submit" name="action" value="draft">Сохранить черновик</button>{% endif %}
+    <button class="bft-btn bft-btn--primary" type="submit" name="action" value="submit">{% if entry.status == "rework" %}Отправить повторно{% else %}Подать заявку{% endif %}</button>
+    {% if not entry %}<a class="bft-btn bft-btn--ghost" href="{% url 'workspace-db:request-create' %}">Очистить</a>{% endif %}
+  </form>
+  {% if estimates %}
+    <section aria-labelledby="estimates-title" class="bft-card">
+      <h2 id="estimates-title">Предварительный расчёт</h2>
+      {% if form.cleaned_data.kind != "release" %}
+        {% include "workspace/db/cost_totals.html" %}
+      {% endif %}
+      {% for estimate in estimates %}
+        <h3>{{ estimate.resource.name }} ({{ estimate.resource.unit }})</h3>
+        <p>Выделено: {{ estimate.allocated|default_if_none:"нет данных" }}.
+          Согласовано на год: {{ estimate.annual|default_if_none:"нет основания" }}.</p>
+        {% if form.cleaned_data.kind == "operational" %}
+          <p>К выдаче: {{ estimate.to_provide|default_if_none:"нет данных" }}.
+            На допсогласование: {{ estimate.additional|default_if_none:"не определено" }}.</p>
+          {% if estimate.resource.check_free_balance %}
+            <p>Свободный остаток: {{ estimate.balance|default_if_none:"неизвестен" }}.
+              Дефицит: {{ estimate.deficit|default_if_none:"не определён" }}.</p>
+          {% endif %}
+          <p>Стоимость дополнительной части: {{ estimate.additional_cost|default_if_none:"не рассчитана" }} {{ estimate.tariff.currency }}.</p>
+        {% endif %}
+        {% if estimate.below_current %}<p>Общий запрос меньше текущего выделения.</p>{% endif %}
+        {% if estimate.provided_cost is not None %}
+          <p>Оценка стоимости: {{ estimate.provided_cost }} {{ estimate.tariff.currency }}.
+            Ставка: {{ estimate.tariff.rate }} за {{ estimate.resource.unit }},
+            {% if estimate.tariff.billing_period == "year" %}за год{% else %}разово{% endif %}.
+            Источник: {{ estimate.tariff.source_ref }}.</p>
+        {% elif form.cleaned_data.kind != "release" %}
+          <p>Стоимость не рассчитана.</p>
+        {% endif %}
+      {% endfor %}
+    </section>
+  {% endif %}
+{% endblock %}
+
+{% block scripts %}<script src="{% static 'workspace/db_request.js' %}" defer></script>{% endblock %}

@@ -1,0 +1,27 @@
+{% extends "workspace/base.html" %}
+
+{% block brand_url %}{% url 'workspace-db:dashboard' %}{% endblock %}
+{% block brand_subtitle %}{% endblock %}
+{% block notice %}{% endblock %}
+
+{% block account %}
+  {% if user.is_authenticated %}
+    <form method="post" action="{% url 'workspace-db:logout' %}" aria-label="Учётная запись">
+      {% csrf_token %}
+      {{ user.display_name }}
+      <button class="bft-btn bft-btn--ghost bft-btn--sm" type="submit">Выйти</button>
+    </form>
+  {% endif %}
+{% endblock %}
+
+{% block sidebar %}
+  {% if user.is_authenticated %}
+    <nav class="bft-nav">
+      <a class="bft-nav__item" href="{% url 'workspace-db:dashboard' %}">Сводка</a>
+      <a class="bft-nav__item" href="{% url 'workspace-db:request-list' %}">Список заявок</a>
+      <a class="bft-nav__item" href="{% url 'workspace-db:request-create' %}">Создание обращения</a>
+      <a class="bft-nav__item" href="{% url 'workspace-db:resources' %}">Ресурсы отдела</a>
+      <a class="bft-nav__item" href="{% url 'workspace-db:costs' %}">Ресурсы</a>
+    </nav>
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "workspace/db/base.html" %}
+{% load l10n %}
+
+{% block title %}Ресурсы отдела{% endblock %}
+{% block content %}
+  <h1>Ресурсы подразделения «{{ user.department.name }}»</h1>
+  <search>
+    <form method="get" action="{% url 'workspace-db:resources' %}" aria-label="Год согласования">
+      <label for="resource-year">Год согласования</label>
+      <input class="bft-input" type="number" id="resource-year" name="year" min="2000" max="2100" value="{{ year|unlocalize }}" required>
+      <button class="bft-btn bft-btn--secondary" type="submit">Применить</button>
+    </form>
+  </search>
+  <p>Выделение и остаток показаны по последним доступным данным. Год относится к согласованию.</p>
+  <div class="bft-table-wrap">
+    <table class="bft-table">
+      <thead><tr><th scope="col">Ресурс</th><th scope="col">Текущее выделение</th><th scope="col">Согласовано на {{ year }} год</th><th scope="col">Свободный пул</th></tr></thead>
+      <tbody>
+      {% for row in resource_rows %}
+        <tr>
+          <th scope="row">{{ row.resource.name }} ({{ row.resource.unit }})</th>
+          <td>{% if row.allocation %}{{ row.allocation.quantity }}{% if row.allocation.state_import %}<br>Базовый срез: {{ row.allocation.state_import.snapshot_at }}{% endif %}{% else %}Нет данных{% endif %}</td>
+          <td>{% if row.annual %}{{ row.annual.approved_qty }}{% else %}Нет основания{% endif %}</td>
+          <td>{% if not row.resource.check_free_balance %}Не применяется{% elif row.balance %}{{ row.balance.quantity }}{% if row.balance.state_import %}<br>Базовый срез: {{ row.balance.state_import.snapshot_at }}{% endif %}{% else %}Неизвестен{% endif %}</td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4">Нет сведений по ресурсам подразделения.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

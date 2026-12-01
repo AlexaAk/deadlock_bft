@@ -1,19 +1,53 @@
 # Workspace БФТ
 
+## Рабочее пространство с БД
+
+`/workspace/` требует входа. На текущем этапе пользователю нужна явно назначенная роль `applicant`; список и карточка ограничены его подразделением. Черновик изменяет только автор. Подача сохраняет версию, компоненты, объяснение стоимости и запись истории. Предпросмотр считает без записи. Состояние из старой демосессии не переносится в БД.
+
+| Маршрут | Назначение |
+|---|---|
+| `/workspace/login/` | Вход через учётную запись `AppUser` |
+| `/workspace/` | Сводка отдела по последним отправленным версиям |
+| `/workspace/requests/` | Список заявок подразделения и фильтр |
+| `/workspace/requests/new/`, `/workspace/requests/<id>/edit/` | Предпросмотр, черновик, редактирование и подача |
+| `/workspace/requests/<id>/` | Позиции, сохранённый расчёт и история |
+| `/workspace/resources/?year=2027` | Текущее выделение, годовые основания и доступный пул |
+| `/workspace/costs/` | Каталог ставок и их происхождение |
+
+Локальная проверка на отдельной тестовой БД, после настройки `DJANGO_SECRET_KEY` по [инструкции backend](../README.md):
+
+```bash
+uv run --locked python backend/manage.py migrate
+uv run --locked python backend/manage.py seed_workspace_demo
+uv run --locked python backend/manage.py changepassword workspace-demo-a
+uv run --locked python backend/manage.py changepassword workspace-demo-b
+uv run --locked python backend/manage.py runserver 127.0.0.1:8000
+```
+
+Для контрольного расчёта выберите годовой план на 2027, «Демо: лицензия Нейрошлюза», общий объём 20 и нажмите «Рассчитать». Ожидание: 30 000 ₽ по синтетической ставке. Подайте заявку и войдите под `workspace-demo-b`: прямой адрес заявки должен вернуть 404.
+
+Год выдачи и освобождения определяется по серверному календарю; «Осенний бюджет» — на следующий год. Сводка исключает черновики без отправки, отклонённые/отменённые заявки и освобождения. Автор уже возвращённой заявки может повторно подать её с новой версией. Прежняя версия сохраняется.
+
+Поддерживаются разовый и полногодовой тарифы с указанным источником (`once`, `year`) и однозначной ставкой на весь год. Неизвестная, конфликтующая или требующая неподтверждённого округления оценка не подставляется как ноль. Подача не меняет объёмы. Для изменений объектов, категорий и тарифов через Django Admin нужны доменная роль `dit` и штатные права Django на соответствующее действие. Отключённый ресурс скрыт в форме, но сохраняется в истории.
+
+Уточнение цены ДИТ по версии, окончательное утверждение, варианты, получатели, конкретные ВМ, предзаполнение WAF, исполнение, импорт и общий свод для защиты бюджета в рабочем контуре пока не подключены. Границы и решения по новому ТЗ — в [задаче доработки](../../tasks/REQUEST-FORM-CONTRACT-001.md).
+
+## Прежний демонстрационный режим
+
 Демонстрационное рабочее пространство на Django Templates. Логика и состав экранов перенесены из `docs/prototypes/workspace-prototype.html`; оформление — из `docs/design-system` (BFT Sans, красно-синяя палитра, компоненты UI Kit).
 
 ## Что внутри
 
 | Маршрут | Экран |
 |---|---|
-| `/workspace/` | Сводка, `?year=2025|2026|2027&mode=normal|empty|unknown|zero` |
-| `/workspace/requests/` | Список заявок, `?status=...` |
-| `/workspace/requests/new/` | Демо-форма новой заявки |
-| `/workspace/requests/<id>/` | Карточка, комментарии, решения и история |
-| `/workspace/resources/` | Ресурсы отдела, `?dept=...` |
-| `/workspace/resources/snapshot/` | Снимок, правка строки/пула, CSV |
-| `/workspace/costs/` | Каталог стоимости, `?category=...` |
-| `/workspace/plans/summary/` | Годовой свод и экспорт CSV |
+| `/workspace/demo/` | Сводка, `?year=2025&mode=normal` |
+| `/workspace/demo/requests/` | Список заявок, `?status=...` |
+| `/workspace/demo/requests/new/` | Демо-форма новой заявки |
+| `/workspace/demo/requests/<id>/` | Карточка, комментарии, решения и история |
+| `/workspace/demo/resources/` | Ресурсы отдела, `?dept=...` |
+| `/workspace/demo/resources/snapshot/` | Снимок, правка строки/пула, CSV |
+| `/workspace/demo/costs/` | Каталог стоимости, `?category=...` |
+| `/workspace/demo/plans/summary/` | Годовой свод и экспорт CSV |
 
 Старые маршруты `/requests/...`, `/resources/import/` и `/plans/summary/` не изменялись.
 
@@ -33,7 +67,7 @@ export DJANGO_SECRET_KEY="$(uv run --locked python -c 'from django.core.manageme
 uv run --locked python backend/manage.py runserver 127.0.0.1:8000
 ```
 
-Откройте <http://127.0.0.1:8000/workspace/>. В локальном режиме `DEBUG` включён по умолчанию (`DJANGO_DEBUG=1`), поэтому `runserver` отдаёт CSS, шрифты и JS из `docs/design-system` и `workspace/static`.
+Откройте <http://127.0.0.1:8000/workspace/demo/>. В локальном режиме `DEBUG` включён по умолчанию (`DJANGO_DEBUG=1`), поэтому `runserver` отдаёт CSS, шрифты и JS из `docs/design-system` и `workspace/static`.
 
 ```bash
 uv run --locked python backend/manage.py test backend

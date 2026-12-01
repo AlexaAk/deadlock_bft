@@ -1,0 +1,25 @@
+{% extends "workspace/db/base.html" %}
+{% load l10n %}
+
+{% block title %}Сводка{% endblock %}
+{% block content %}
+  <h1>Сводка подразделения «{{ user.department.name }}»</h1>
+  <search>
+    <form method="get" action="{% url 'workspace-db:dashboard' %}" aria-label="Год сводки">
+      <label for="summary-year">Год</label>
+      <input class="bft-input" type="number" id="summary-year" name="year" min="2000" max="2100" value="{{ year|unlocalize }}" required>
+      <button class="bft-btn bft-btn--secondary" type="submit">Применить</button>
+    </form>
+  </search>
+  <section class="bft-card" aria-labelledby="summary-total">
+    <h2 id="summary-total">Бюджет поданных заявок за {{ year }} год</h2>
+    {% include "workspace/db/cost_totals.html" %}
+    <ul>
+      {% for entry in entries %}
+        <li><a href="{% url 'workspace-db:request-detail' entry.pk %}">БФТ-{{ entry.pk }}</a> · {{ entry.get_status_display }}{% if entry.submission.version %} · Версия {{ entry.submission.version }}{% endif %}</li>
+      {% empty %}
+        <li>Поданных заявок нет.</li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endblock %}
