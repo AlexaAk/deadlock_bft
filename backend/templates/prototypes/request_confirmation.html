@@ -1,0 +1,33 @@
+{% extends "prototypes/base.html" %}
+{% block title %}Подтверждение получения{% endblock %}
+{% block content %}
+  {% url 'prototype-detail' as detail_url %}
+  <a class="back" href="{% if detail_url %}{{ detail_url }}{% else %}{% url 'prototype-list' %}{% endif %}">← К заявкам</a>
+  <h1>Подтверждение получения</h1>
+  <p class="lead muted">DEMO-1042 · <span class="badge">Ожидает подтверждения</span></p>
+  <div class="grid">
+    <section class="panel">
+      <h2>Запрошено</h2>
+      <p>10 vCPU для среды тестирования.</p>
+    </section>
+    <section class="panel">
+      <h2>Предоставлено</h2>
+      <p>10 vCPU по учебному акту ДИТ.</p>
+    </section>
+  </div>
+  <section class="panel" aria-labelledby="confirmation-title">
+    <h2 id="confirmation-title">Ответ подразделения</h2>
+    <form class="fields" data-demo method="post" action="{% url 'prototype-confirm' %}" aria-labelledby="confirmation-title">
+      <div class="field">
+        <label for="confirmation-comment">Комментарий о получении</label>
+        <textarea id="confirmation-comment" name="comment" data-demo-reason maxlength="1000" rows="3" aria-describedby="confirmation-help"></textarea>
+        <small id="confirmation-help">Опишите, что не совпало с заявкой, если сообщаете о расхождении.</small>
+      </div>
+      <div class="actions">
+        <button class="button primary" type="submit" data-feedback="Демо: подтверждение показано. Заявка не закрыта автоматически." disabled>Подтвердить получение</button>
+        <button class="button" type="submit" data-needs-reason data-feedback="Демо: расхождение показано. Заявка не закрыта." disabled>Сообщить о расхождении</button>
+      </div>
+      <p class="feedback" role="status"></p>
+    </form>
+  </section>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "prototypes/base.html" %}
+{% block title %}Доработка заявки{% endblock %}
+{% block content %}
+  {% url 'prototype-detail' as detail_url %}
+  <a class="back" href="{% if detail_url %}{{ detail_url }}{% else %}{% url 'prototype-list' %}{% endif %}">← К заявкам</a>
+  <h1>Доработка заявки</h1>
+  <p class="lead muted">DEMO-1042 · <span class="badge">На доработке</span></p>
+  <section class="panel">
+    <h2>Замечание согласующего</h2>
+    <p>Уточните назначение мощностей и подтвердите запрошенный объём.</p>
+  </section>
+  <section class="panel" aria-labelledby="revision-title">
+    <h2 id="revision-title">Исправьте исходные данные</h2>
+    <form class="fields" data-demo method="post" action="{% url 'prototype-revise' %}" aria-labelledby="revision-title">
+      <div class="field">
+        <label for="revision-name">Название заявки (обязательно)</label>
+        <input id="revision-name" name="title" value="Расширение виртуальной машины" maxlength="160" required>
+      </div>
+      <div class="field">
+        <label for="revision-amount">Запрошено, vCPU (обязательно)</label>
+        <input id="revision-amount" name="quantity" type="number" min="1" step="1" value="10" required>
+      </div>
+      <div class="field">
+        <label for="revision-purpose">Обоснование (обязательно)</label>
+        <textarea id="revision-purpose" name="purpose" rows="3" maxlength="2500" required>Мощности для среды тестирования нового проекта</textarea>
+      </div>
+      <div class="actions">
+        <button class="button primary" type="submit" data-feedback="Демо: повторная подача показана. Новая версия не создана." disabled>Имитировать повторную подачу</button>
+      </div>
+      <p class="feedback" role="status"></p>
+    </form>
+  </section>
+{% endblock %}
