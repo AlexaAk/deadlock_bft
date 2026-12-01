@@ -17,7 +17,7 @@
       <h2 class="bft-h4" id="request-info">Основная информация</h2>
       <dl class="ws-request-grid ws-request-meta">
         <div><dt>Подразделение</dt><dd>{{ department.name }}</dd></div>
-        <div><dt>Год заявки</dt><dd><output for="id_kind" data-current-year="{{ current_year|stringformat:'d' }}" data-annual-year="{{ annual_year|stringformat:'d' }}">{% if form.kind.value == "annual" %}{{ annual_year }}{% else %}{{ current_year }}{% endif %}</output></dd></div>
+        <div><dt>Год заявки</dt><dd><output for="id_kind" data-current-year="{{ current_year|stringformat:'d' }}" data-annual-year="{{ annual_year|stringformat:'d' }}" data-current-quarter="{{ current_quarter|stringformat:'d' }}">{% if form.kind.value == "annual" %}{{ annual_year }}{% else %}{{ current_year }}{% endif %}</output></dd></div>
       </dl>
       <div class="ws-request-grid">
         <div class="bft-field">{{ form.kind.as_field_group }}</div>
@@ -51,39 +51,11 @@
       <button class="bft-btn bft-btn--secondary" type="button" data-db-add-row hidden>Добавить позицию</button>
       {% if entry.status == "rework" %}<div class="bft-field">{{ form.exclusion_reason.as_field_group }}</div>{% endif %}
     </section>
-  {% if checked %}
-    <section aria-labelledby="estimates-title" class="bft-card ws-request-section">
-      <h2 class="bft-h4" id="estimates-title" tabindex="-1" autofocus>Предварительный расчёт</h2>
-      <p>Поля прошли проверку. Заявка ещё не отправлена.</p>
-      {% for estimate in estimates %}
-        <h3>{{ estimate.resource.name }} ({{ estimate.resource.unit }})</h3>
-        <p>Выделено: {{ estimate.allocated|default_if_none:"нет данных" }}.
-          Согласовано на год: {{ estimate.annual|default_if_none:"нет основания" }}.</p>
-        {% if form.cleaned_data.kind == "operational" %}
-          <p>К выдаче: {{ estimate.to_provide|default_if_none:"нет данных" }}.
-            На допсогласование: {{ estimate.additional|default_if_none:"не определено" }}.</p>
-          {% if estimate.resource.check_free_balance %}
-            <p>Свободный остаток: {{ estimate.balance|default_if_none:"неизвестен" }}.
-              Дефицит: {{ estimate.deficit|default_if_none:"не определён" }}.</p>
-          {% endif %}
-          <p>Стоимость дополнительной части: {{ estimate.additional_cost|default_if_none:"не рассчитана" }} {{ estimate.tariff.currency }}.</p>
-        {% endif %}
-        {% if estimate.below_current %}<p>Общий запрос меньше текущего выделения.</p>{% endif %}
-        {% if estimate.provided_cost is not None %}
-          <p>Оценка стоимости: {{ estimate.provided_cost }} {{ estimate.tariff.currency }}.
-            Ставка: {{ estimate.tariff.rate }} за {{ estimate.resource.unit }},
-            {% if estimate.tariff.billing_period == "year" %}за год{% else %}разово{% endif %}.
-            Источник: {{ estimate.tariff.source_ref }}.</p>
-        {% elif form.cleaned_data.kind != "release" %}
-          <p>Стоимость не рассчитана.</p>
-        {% endif %}
-      {% endfor %}
-    </section>
-  {% endif %}
     </div>
     <aside class="bft-card ws-request-summary" aria-labelledby="request-summary">
       <h2 class="bft-h4" id="request-summary">Предварительный итог</h2>
-      <div role="status" data-request-totals>{% include "workspace/db/cost_totals.html" %}</div>
+      <div role="status" data-request-totals>{% include "workspace/db/request_summary.html" %}</div>
+      {% if checked %}<p id="request-checked" tabindex="-1" autofocus>Поля прошли проверку. Заявка ещё не отправлена.</p>{% endif %}
       <div class="ws-request-actions">
         <button class="bft-btn bft-btn--secondary" type="submit" name="action" value="preview" formnovalidate>Проверить перед отправкой</button>
         {% if entry.status != "rework" %}<button class="bft-btn bft-btn--secondary" type="submit" name="action" value="draft">Сохранить черновик</button>{% endif %}

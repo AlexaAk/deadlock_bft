@@ -2,6 +2,6 @@
   {% for total in totals %}
     <li>{% if total.partial %}от {% endif %}{{ total.amount|floatformat:"-2g" }} {% if total.currency == "RUB" %}₽{% else %}{{ total.currency }}{% endif %} · {% if total.period == "year" %}за год{% elif total.period == "once" %}разово{% else %}{{ total.period }}{% endif %}</li>
   {% empty %}
-    <li>{% if not_applicable %}Для освобождения стоимость не рассчитывается.{% else %}—{% endif %}</li>
+    <li>—</li>
   {% endfor %}
 </ul>

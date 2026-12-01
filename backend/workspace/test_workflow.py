@@ -128,6 +128,66 @@ class ProvisionWorkflowTests(TestCase):
         self.action(entry, self.author, "close")
         self.assertEqual(entry.status, "closed")
 
+    def test_repeated_total_resources_use_current_allocation_once(self):
+        Allocation.objects.filter(resource=self.resource).update(quantity=3)
+        entry = self.submit(
+            **{
+                "rows-TOTAL_FORMS": 2,
+                "rows-0-basis": "total",
+                "rows-1-resource": self.resource.pk,
+                "rows-1-basis": "total",
+                "rows-1-quantity": 4,
+            },
+        )
+        self.assertEqual(
+            sum(
+                item.components.get().provided_estimate_amount
+                for item in entry.items.all()
+            ),
+            4500,
+        )
+        self.action(entry, self.reviewer, "review")
+        for item in entry.items.all():
+            self.action(entry, self.director, "approve_item", item=item.pk)
+        self.action(entry, self.director, "approve")
+        self.action(entry, self.executor, "start")
+        self.action(entry, self.executor, "fulfill", comment="Выдано")
+        self.assertEqual(Allocation.objects.get(resource=self.resource).quantity, 6)
+        self.assertEqual(
+            ResourceBalance.objects.get(resource=self.resource).quantity, 7
+        )
+
+    def test_removing_first_of_two_identical_positions_records_the_exact_item(self):
+        entry = self.submit(
+            **{
+                "rows-TOTAL_FORMS": 2,
+                "rows-1-resource": self.resource.pk,
+                "rows-1-quantity": 2,
+            },
+        )
+        first, second = entry.items.order_by("pk")
+        self.action(entry, self.reviewer, "return", comment="Уберите первую позицию")
+        self.client.force_login(self.author)
+        url = f"/workspace/requests/{entry.pk}/edit/"
+        response = self.client.post(
+            url,
+            self.payload(
+                revision=entry.events.latest("pk").pk,
+                exclusion_reason="Первая позиция не нужна",
+                **{
+                    "rows-TOTAL_FORMS": 2,
+                    "rows-INITIAL_FORMS": 2,
+                    "rows-0-DELETE": "on",
+                    "rows-1-resource": self.resource.pk,
+                    "rows-1-quantity": 2,
+                },
+            ),
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(entry.events.get(action="item_excluded").item, first)
+        self.assertTrue(entry.items.filter(pk=second.pk, submission_version=1).exists())
+        self.assertEqual(entry.items.filter(submission_version=2).count(), 1)
+
     def test_administrator_processes_an_unassigned_request_without_changing_author(
         self,
     ):

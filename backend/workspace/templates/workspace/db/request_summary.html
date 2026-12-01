@@ -1,0 +1,15 @@
+<div data-request-preview>
+  <div class="ws-request-amount">
+    {% include "workspace/db/cost_totals.html" %}
+  </div>
+  {% if estimates %}
+    <ul class="ws-request-estimates" aria-label="Стоимость позиций" tabindex="0">
+      {% for estimate in estimates %}
+        <li>
+          <span>{{ estimate.resource.name|cut:"Демо: " }} × {{ estimate.requested_qty|floatformat:"-4g" }} {{ estimate.resource.unit }}</span>
+          <strong>{% if estimate.provided_cost is not None %}{{ estimate.provided_cost|floatformat:"-2g" }} {% if estimate.tariff.currency == "RUB" %}₽{% else %}{{ estimate.tariff.currency }}{% endif %}{% else %}—{% endif %}</strong>
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</div>

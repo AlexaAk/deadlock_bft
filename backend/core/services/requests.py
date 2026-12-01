@@ -1,4 +1,4 @@
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
@@ -72,29 +72,7 @@ def save_request(actor, data, rows, entry=None):
             if previous is None:
                 raise DraftConflict
             before = {**previous.after_data, "status": RequestStatus.REWORK}
-            identities = {
-                position_identity(
-                    row.get("virtual_machine"),
-                    row.get("form_data", {}),
-                    [
-                        component["resource"].pk
-                        for component in row.get("components", [row])
-                    ],
-                )
-                for row in rows
-            }
-            excluded = [
-                item
-                for item in entry.items.filter(
-                    submission_version=entry.version
-                ).prefetch_related("components")
-                if position_identity(
-                    item.virtual_machine,
-                    item.form_data,
-                    [component.resource_id for component in item.components.all()],
-                )
-                not in identities
-            ]
+            excluded = _excluded_positions(entry, rows, data.get("deleted_items", ()))
             if excluded and not data.get("exclusion_reason"):
                 raise ValidationError("Укажите причину исключения позиций.")
         else:
@@ -276,6 +254,47 @@ def save_request(actor, data, rows, entry=None):
             after_data=after,
         )
     return entry
+
+
+def _excluded_positions(entry, rows, deleted_items):
+    previous = list(
+        entry.items.filter(submission_version=entry.version)
+        .select_related("virtual_machine")
+        .prefetch_related("components")
+        .order_by("pk")
+    )
+    identities = {
+        item.pk: position_identity(
+            item.virtual_machine,
+            item.form_data,
+            [component.resource_id for component in item.components.all()],
+        )
+        for item in previous
+    }
+    retained = set()
+    unmatched = Counter()
+    for row in rows:
+        identity = position_identity(
+            row.get("virtual_machine"),
+            row.get("form_data", {}),
+            [component["resource"].pk for component in row.get("components", [row])],
+        )
+        source_id = row.get("source_item_id")
+        if source_id not in retained and identities.get(source_id) == identity:
+            retained.add(source_id)
+        else:
+            unmatched[identity] += 1
+    excluded = []
+    for item in previous:
+        if item.pk in deleted_items:
+            excluded.append(item)
+        elif item.pk not in retained:
+            identity = identities[item.pk]
+            if unmatched[identity]:
+                unmatched[identity] -= 1
+            else:
+                excluded.append(item)
+    return excluded
 
 
 def position_identity(machine, metadata, resources):

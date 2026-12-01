@@ -2,6 +2,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.forms.models import ModelChoiceIterator
+from django.utils import timezone
 
 from core.models import (
     AppUser,
@@ -135,7 +136,9 @@ class ComponentForm(forms.Form):
     quarter = forms.ChoiceField(
         label="Предполагаемый квартал закупки",
         required=False,
-        choices=[("", "Не указан"), *((str(q), str(q)) for q in range(1, 5))],
+        error_messages={
+            "invalid_choice": "Выберите квартал, который ещё не закончился."
+        },
     )
     virtual_machine = MachineChoiceField(
         label="Виртуальная машина",
@@ -183,6 +186,21 @@ class ComponentForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.department_id = department_id
         self.kind = kind
+        today = timezone.localdate()
+        year = today.year + (kind == RequestKind.ANNUAL)
+        first_quarter = (today.month - 1) // 3 + 1 if year == today.year else 1
+        quarter = self.fields["quarter"]
+        allowed = set(range(first_quarter, 5))
+        if self.initial.get("request_year") == year and self.initial.get("quarter"):
+            previous = int(self.initial["quarter"])
+            allowed.add(previous)
+            quarter.widget.attrs.update(
+                {"data-previous-year": year, "data-previous-quarter": previous}
+            )
+        quarter.choices = [("", "Не указан")] + [
+            (str(q), f"{q} квартал" + (" (ранее выбран)" if q < first_quarter else ""))
+            for q in sorted(allowed)
+        ]
         self.fields["recipients"].queryset = Employee.objects.filter(
             department_id=department_id
         )
@@ -392,15 +410,16 @@ class ComponentFormSet(forms.BaseFormSet):
             if form.errors or not form.cleaned_data or form.cleaned_data.get("DELETE"):
                 continue
             data = form.cleaned_data
-            resource = data["resource"]
             if machine := data.get("virtual_machine"):
                 identity = ("vm", machine.pk)
             elif name := data.get("form_data", {}).get("vm_name"):
                 identity = ("new_vm", name)
             else:
-                identity = ("resource", resource.pk)
+                continue
             if identity in seen:
-                form.add_error("resource", "Этот ресурс уже указан.")
+                form.add_error(
+                    "virtual_machine", "Для одной ВМ допустима одна позиция."
+                )
             seen.add(identity)
 
 

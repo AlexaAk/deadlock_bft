@@ -14,7 +14,7 @@ if (form) {
   const maximum = Number(form.elements["rows-MAX_NUM_FORMS"].value);
   const totals = form.querySelector("[data-request-totals]");
   const formUrl = form.getAttribute("action");
-  const checked = form.querySelector("#estimates-title")?.closest("section");
+  const checked = form.querySelector("#request-checked");
   const dialog = document.querySelector("[data-recipient-dialog]");
   const recipientForm = dialog?.querySelector("form");
   let recipientSelect;
@@ -36,8 +36,9 @@ if (form) {
       try {
         const response = await fetch(formUrl, { method: "POST", body: data, signal: request.signal });
         if (!response.ok || response.redirected) throw new Error();
-        const result = new DOMParser().parseFromString(await response.text(), "text/html").body.firstElementChild;
-        if (result?.localName !== "ul") throw new Error();
+        const result = new DOMParser().parseFromString(await response.text(), "text/html")
+          .querySelector("[data-request-preview]");
+        if (!result) throw new Error();
         if (!request.signal.aborted) totals.replaceChildren(result);
       } catch {
         if (!request.signal.aborted) totals.textContent = "Итог не обновился. Проверьте заявку перед отправкой.";
@@ -93,6 +94,7 @@ if (form) {
     const object = field("object");
     const resource = field("resource");
     const quantity = field("quantity");
+    const quarter = field("quarter");
     const basis = field("basis");
     const machine = field("virtual_machine");
     const recipients = field("recipients");
@@ -223,7 +225,15 @@ if (form) {
         ? `За ${selected.unit} · ${rate.period === "year" ? "за год" : "разово"}`
         : "";
       setGroup(group("alternative"), alternative);
-      setGroup(group("quarter"), standard && !release && (equipment || ["ПО", "Лицензии"].includes(categories.get(categoryId))));
+      setGroup(group("quarter"), standard && !release && (equipment || ["SW", "G"].includes(target?.categoryCode)));
+      const firstQuarter = Number(kind.value === "annual" ? 1 : year.dataset.currentQuarter);
+      const previousQuarter = Number(quarter.dataset.previousQuarter);
+      const options = [];
+      if (year.value === quarter.dataset.previousYear && previousQuarter < firstQuarter) {
+        options.push([previousQuarter, `${previousQuarter} квартал (ранее выбран)`]);
+      }
+      for (let q = firstQuarter; q <= 4; q++) options.push([q, `${q} квартал`]);
+      setOptions(quarter, "Не указан", options, quarter.value);
       group("vipnet").hidden = !isVipnet;
       group("waf").hidden = !isWaf;
       if (isWaf) {
@@ -346,7 +356,7 @@ if (form) {
       invalid.focus();
     }
   }
-  scheduleTotals();
+  if (!checked) scheduleTotals();
   if (recipientForm) {
     const submit = recipientForm.querySelector('button[type="submit"]');
     const cancel = dialog.querySelector("[data-recipient-cancel]");

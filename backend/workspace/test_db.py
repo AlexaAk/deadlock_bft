@@ -1,6 +1,7 @@
 from datetime import date
 from decimal import Decimal
 from io import StringIO
+from unittest.mock import patch
 
 from django.contrib.auth.models import Permission
 from django.core.management import call_command
@@ -89,6 +90,43 @@ class DatabaseWorkspaceTests(TestCase):
         self.assertContains(response, "от 250 ₽ · разово")
         self.assertFalse(Request.objects.exists())
 
+    def test_operational_draft_saves_mixed_categories_with_repeated_catalog_rows(self):
+        self.client.force_login(self.author)
+        other = Resource.objects.create(
+            category=Category.objects.create(code="G", name="Лицензии"),
+            name="Лицензия",
+            unit="лицензия",
+        )
+        response = self.client.post(
+            "/workspace/requests/new/",
+            self.payload(
+                action="draft",
+                **{
+                    "rows-TOTAL_FORMS": 3,
+                    "rows-1-resource": self.resource.pk,
+                    "rows-1-quantity": 3,
+                    "rows-2-resource": other.pk,
+                    "rows-2-quantity": 1,
+                },
+            ),
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(Request.objects.get().items.count(), 3)
+
+    @patch("django.utils.timezone.localdate", return_value=date(2026, 12, 2))
+    def test_quarter_is_restricted_only_for_current_year(self, _localdate):
+        self.client.force_login(self.author)
+        url = "/workspace/requests/new/"
+        past = {"rows-0-quarter": "2"}
+        invalid = self.client.post(url, self.payload(action="draft", **past))
+        self.assertEqual(invalid.status_code, 200)
+        self.assertTrue(invalid.context["rows"].forms[0].has_error("quarter"))
+        self.assertFalse(Request.objects.exists())
+        future = self.client.post(
+            url, self.payload(kind="annual", action="draft", **past)
+        )
+        self.assertEqual(future.status_code, 302)
+
     def test_request_for_a_missing_variant_has_no_price_even_with_a_parent_rate(self):
         self.client.force_login(self.author)
         self.resource.has_variants = True
@@ -140,7 +178,8 @@ class DatabaseWorkspaceTests(TestCase):
         self.assertContains(self.client.get(response.url), entry.title)
         self.assertContains(self.client.get("/workspace/requests/"), entry.title)
 
-    def test_variant_and_quarter_survive_a_draft_round_trip(self):
+    @patch("django.utils.timezone.localdate", return_value=date(2026, 4, 1))
+    def test_variant_and_quarter_survive_a_draft_round_trip(self, _localdate):
         self.client.force_login(self.author)
         url = "/workspace/requests/new/"
         parent = Resource.objects.create(
@@ -294,7 +333,8 @@ class DatabaseWorkspaceTests(TestCase):
         )
         payload = self.payload(**{"rows-0-quantity": "20", "action": "preview"})
         response = self.client.post("/workspace/requests/new/", payload)
-        self.assertContains(response, "Синтетическая ставка")
+        self.assertContains(response, "Тестовый ресурс × 20 шт.")
+        self.assertNotContains(response, "Синтетическая ставка")
         self.assertEqual(
             response.context["estimates"][0].provided_cost, Decimal("30000")
         )

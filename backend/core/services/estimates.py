@@ -22,6 +22,7 @@ ZERO = Decimal(0)
 @dataclass(frozen=True)
 class Estimate:
     resource: Resource
+    requested_qty: Decimal
     allocated: Decimal | None
     annual: Decimal | None
     to_provide: Decimal | None
@@ -31,7 +32,6 @@ class Estimate:
     tariff: Tariff | None
     provided_cost: Decimal | None
     additional_cost: Decimal | None
-    below_current: bool
 
     def component_fields(self):
         fields = {
@@ -112,7 +112,14 @@ def _cost(qty, tariff):
     return cents if amount == cents else None
 
 
-def estimate_component(department_id, kind, year, row, *, pending=ZERO):
+def quantity_above_allocation(quantity, allocated, previous_total):
+    remaining = max(ZERO, allocated - previous_total)
+    return max(ZERO, quantity - remaining)
+
+
+def estimate_component(
+    department_id, kind, year, row, *, pending=ZERO, previous_total=ZERO
+):
     resource = row["resource"]
     quantity = row["quantity"]
     total = row["basis"] == QuantityBasis.TOTAL
@@ -145,12 +152,15 @@ def estimate_component(department_id, kind, year, row, *, pending=ZERO):
         )
 
     to_provide = additional = deficit = None
-    below_current = total and allocated is not None and quantity < allocated
     if kind == RequestKind.OPERATIONAL:
         to_provide = (
             quantity
             if not total
-            else (max(ZERO, quantity - allocated) if allocated is not None else None)
+            else (
+                quantity_above_allocation(quantity, allocated, previous_total)
+                if allocated is not None
+                else None
+            )
         )
         if to_provide is not None:
             if balance is not None:
@@ -166,6 +176,7 @@ def estimate_component(department_id, kind, year, row, *, pending=ZERO):
     priced_qty = quantity if kind == RequestKind.ANNUAL else to_provide
     return Estimate(
         resource,
+        quantity,
         allocated,
         annual,
         to_provide,
@@ -175,19 +186,26 @@ def estimate_component(department_id, kind, year, row, *, pending=ZERO):
         tariff,
         _cost(priced_qty, tariff),
         _cost(additional, tariff),
-        below_current,
     )
 
 
 def estimate_positions(department_id, kind, year, positions):
     pending = defaultdict(lambda: ZERO)
+    previous_totals = defaultdict(lambda: ZERO)
     for position in positions:
         estimates = []
         for row in position.get("components", [position]):
             resource_id = row["resource"].pk
             estimate = estimate_component(
-                department_id, kind, year, row, pending=pending[resource_id]
+                department_id,
+                kind,
+                year,
+                row,
+                pending=pending[resource_id],
+                previous_total=previous_totals[resource_id],
             )
             estimates.append(estimate)
             pending[resource_id] += estimate.to_provide or ZERO
+            if row["basis"] == QuantityBasis.TOTAL:
+                previous_totals[resource_id] += row["quantity"]
         yield estimates

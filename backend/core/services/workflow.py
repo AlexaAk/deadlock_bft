@@ -31,6 +31,7 @@ from core.models import (
     Role,
     VirtualMachine,
 )
+from core.services.estimates import quantity_above_allocation
 from core.services.requests import target_year
 from core.services.virtual_machines import VM_FIELDS, configuration_after
 
@@ -239,14 +240,6 @@ def _components(entry):
         )
     ) or not components:
         raise WorkflowConflict("В текущей версии есть позиции без ресурсов.")
-    by_resource = defaultdict(list)
-    for row in components:
-        by_resource[row.resource_id].append(row)
-    if any(
-        len(rows) > 1 and not all(_has_vm(row.item) for row in rows)
-        for rows in by_resource.values()
-    ):
-        raise WorkflowConflict("Объедините повторяющиеся ресурсы в одной позиции.")
     if any(row.item.category_id != row.resource.category_id for row in components):
         raise WorkflowConflict("Ресурс и категория позиции не совпадают.")
     submission = _version_events(entry, A.SUBMITTED).order_by("-pk").first()
@@ -342,6 +335,14 @@ def _resource_state(entry, components, *, lock=True):
     result = []
     resource_state = {}
     previous = defaultdict(lambda: ZERO)
+    target_totals = defaultdict(lambda: ZERO)
+    previous_totals = defaultdict(lambda: ZERO)
+    for row in components:
+        if (
+            row.quantity_basis == QuantityBasis.TOTAL
+            and entry.kind != RequestKind.RELEASE
+        ):
+            target_totals[row.resource_id] += row.requested_qty
     for row in components:
         if row.resource_id not in resource_state:
             allocation = Allocation.objects.filter(
@@ -392,23 +393,30 @@ def _resource_state(entry, components, *, lock=True):
                 and not _has_vm(row.item)
             ):
                 raise WorkflowConflict("Для годового бюджета нужен общий объём.")
-            requested = (
-                row.requested_qty - allocation.quantity
-                if row.quantity_basis == QuantityBasis.TOTAL
-                else row.requested_qty
-            )
-            if requested < 0 or (
-                not requested and entry.kind == RequestKind.OPERATIONAL
-            ):
-                raise WorkflowConflict(
-                    "Уточните объём к выдаче; уменьшение оформляется освобождением."
+            requested = row.requested_qty
+            if row.quantity_basis == QuantityBasis.TOTAL:
+                if target_totals[row.resource_id] < allocation.quantity:
+                    raise WorkflowConflict(
+                        "Уточните объём к выдаче; уменьшение оформляется освобождением."
+                    )
+                requested = quantity_above_allocation(
+                    row.requested_qty,
+                    allocation.quantity,
+                    previous_totals[row.resource_id],
                 )
+                previous_totals[row.resource_id] += row.requested_qty
             projected = allocation.quantity + already_requested
             if projected + requested >= Decimal("1e14"):
                 raise WorkflowConflict("Суммарный объём превышает допустимый диапазон.")
             extra = requested - min(requested, max(ZERO, held - projected))
         result.append((row, allocation, limit, requested, extra))
         previous[row.resource_id] += requested
+    if entry.kind == RequestKind.OPERATIONAL and any(
+        not quantity for quantity in previous.values()
+    ):
+        raise WorkflowConflict(
+            "Уточните объём к выдаче; уменьшение оформляется освобождением."
+        )
     return result
 
 

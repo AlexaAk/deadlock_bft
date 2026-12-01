@@ -495,7 +495,7 @@ def request_create(request, pk=None):
             "reason": items[0].reason if items else "",
             "revision": latest.pk,
         }
-        initial_rows = [initial_position(item) for item in items]
+        initial_rows = [initial_position(item, entry.year) for item in items]
     department = entry.department if entry else request.user.department
     data = request.POST if request.method == "POST" else None
     form = RequestForm(data, initial=initial, department_id=department.pk)
@@ -521,10 +521,6 @@ def request_create(request, pk=None):
             if not (valid_fields and rows.management_form.is_valid()):
                 return HttpResponseBadRequest()
             year = form.cleaned_data.get("year")
-            if kind == RequestKind.RELEASE:
-                return render(
-                    request, "workspace/db/cost_totals.html", {"not_applicable": True}
-                )
             estimates = (
                 _request_estimates(department.pk, kind, year, rows)
                 if kind and year
@@ -532,8 +528,11 @@ def request_create(request, pk=None):
             )
             return render(
                 request,
-                "workspace/db/cost_totals.html",
-                {"totals": _estimate_totals(estimates, incomplete=not rows_valid)},
+                "workspace/db/request_summary.html",
+                {
+                    "estimates": estimates,
+                    "totals": _estimate_totals(estimates, incomplete=not rows_valid),
+                },
             )
         if not valid_fields:
             form.add_error(None, "Поля, которые заполняет сервер, нельзя передавать.")
@@ -544,13 +543,14 @@ def request_create(request, pk=None):
                 for row in rows
                 if row.cleaned_data and not row.cleaned_data.get("DELETE")
             ]
-            positions = [row.cleaned_data for row in active_rows]
-            categories = {row["resource"].category_id for row in positions}
+            positions = [
+                {
+                    **row.cleaned_data,
+                    "source_item_id": row.initial.get("source_item_id"),
+                }
+                for row in active_rows
+            ]
             kind = form.cleaned_data["kind"]
-            if positions and kind != RequestKind.ANNUAL and len(categories) != 1:
-                form.add_error(
-                    "kind", "Оперативная заявка должна содержать одну категорию."
-                )
             if kind == RequestKind.RELEASE:
                 for row in active_rows:
                     if any(
@@ -572,7 +572,17 @@ def request_create(request, pk=None):
                 else:
                     try:
                         saved = save_request(
-                            request.user, form.cleaned_data, positions, entry
+                            request.user,
+                            {
+                                **form.cleaned_data,
+                                "deleted_items": {
+                                    row.initial["source_item_id"]
+                                    for row in rows.deleted_forms
+                                    if "source_item_id" in row.initial
+                                },
+                            },
+                            positions,
+                            entry,
                         )
                     except DraftConflict:
                         return _draft_conflict()
@@ -597,9 +607,9 @@ def request_create(request, pk=None):
             "estimates": estimates,
             "totals": _estimate_totals(estimates),
             "checked": checked,
-            "not_applicable": kind == RequestKind.RELEASE,
             "current_year": target_year(RequestKind.OPERATIONAL),
             "annual_year": target_year(RequestKind.ANNUAL),
+            "current_quarter": (timezone.localdate().month - 1) // 3 + 1,
             "entry": entry,
             "return_reason": return_reason,
             "catalog": position_catalog(department.pk),
@@ -644,11 +654,13 @@ def _estimate_totals(estimates, *, incomplete=False):
     return cost_totals(amounts)
 
 
-def initial_position(item):
+def initial_position(item, year):
     components = list(item.components.all())
     primary = components[0]
     metadata = item.form_data
     fields = {
+        "request_year": year,
+        "source_item_id": item.pk,
         "resource": primary.resource_id,
         "quantity": primary.requested_qty,
         "basis": primary.quantity_basis,
