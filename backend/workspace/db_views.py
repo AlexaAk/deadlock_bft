@@ -1,16 +1,26 @@
 import logging
 
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import DatabaseError
 from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.views.decorators.http import require_http_methods, require_safe
+from django.views.decorators.http import (
+    require_http_methods,
+    require_POST,
+    require_safe,
+)
 
-from core.access import require_applicant, visible_requests
-from core.models import RequestKind, RequestStatus
+from core.access import (
+    APPLICANT,
+    has_role,
+    require_applicant,
+    visible_requests,
+    workflow_visible_requests,
+)
+from core.models import RequestAction, RequestKind, RequestStatus
 from core.queries import (
     catalog_tariffs,
     dashboard_allocations,
@@ -30,8 +40,9 @@ from core.services.requests import (
     save_request,
     target_year,
 )
+from core.services.workflow import WorkflowConflict, apply_workflow, available_actions
 
-from workspace.db_forms import Components, RequestForm
+from workspace.db_forms import Components, RequestForm, WorkflowForm
 
 logger = logging.getLogger(__name__)
 DASHBOARD_YEARS = (2025, 2026, 2027)
@@ -97,8 +108,8 @@ def request_list(request):
     context = {"statuses": RequestStatus.choices, "status": status}
     response_status = 200
     try:
-        entries = visible_requests(request.user)
-        context["can_create"] = True  # Та же политика заявителя, что в форме.
+        entries = workflow_visible_requests(request.user)
+        context["can_create"] = has_role(request.user, APPLICANT)
         if (status and status not in RequestStatus.values) or len(
             request.GET.getlist("status")
         ) > 1:
@@ -128,7 +139,13 @@ def request_list(request):
 @login_required(login_url="workspace-db:login")
 @require_safe
 def request_detail(request, pk):
-    entries = visible_requests(request.user).select_related("department", "author")
+    return _request_detail(request, pk)
+
+
+def _request_detail(request, pk, *, error=None, form=None, status=200):
+    entries = workflow_visible_requests(request.user).select_related(
+        "department", "author"
+    )
     try:
         entry = get_object_or_404(
             with_current_items(entries).prefetch_related("events__actor"), pk=pk
@@ -149,6 +166,16 @@ def request_detail(request, pk):
         for item in entry.current_items
         for component in item.components.all()
     )
+    events = list(entry.events.all())
+    approved_items = {
+        event.item_id
+        for event in events
+        if event.action == RequestAction.ITEM_APPROVED
+        and event.after_data.get("version") == entry.version
+    }
+    components = [
+        component for item in entry.current_items for component in item.components.all()
+    ]
     return render(
         request,
         "workspace/db/detail.html",
@@ -156,8 +183,38 @@ def request_detail(request, pk):
             "entry": entry,
             "totals": totals,
             "closed_year": entry.year < timezone.localdate().year,
+            "actions": available_actions(request.user, entry),
+            "revision": max((event.pk for event in events), default=0),
+            "approved_items": approved_items,
+            "components": components,
+            "workflow_error": error,
+            "workflow_form": form,
         },
+        status=status,
     )
+
+
+@login_required(login_url="workspace-db:login")
+@require_POST
+def request_workflow(request, pk):
+    form = WorkflowForm(request.POST)
+    if not form.is_valid():
+        return _request_detail(
+            request, pk, error="Проверьте поля действия.", form=form, status=400
+        )
+    try:
+        entry = apply_workflow(request.user, pk, form.cleaned_data)
+    except Http404:
+        return render(
+            request, "workspace/db/list.html", {"detail_missing": True}, status=404
+        )
+    except WorkflowConflict as error:
+        return _request_detail(request, pk, error=str(error), form=form, status=409)
+    except ValidationError as error:
+        return _request_detail(
+            request, pk, error=" ".join(error.messages), form=form, status=400
+        )
+    return redirect("workspace-db:request-detail", pk=entry.pk)
 
 
 @login_required(login_url="workspace-db:login")

@@ -2,6 +2,7 @@ from django import forms
 
 from core.models import QuantityBasis, QuantityBasisRule, RequestKind, Resource
 from core.services.requests import target_year
+from core.services.workflow import STAGES
 
 
 class RequestForm(forms.Form):
@@ -115,3 +116,22 @@ Components = forms.formset_factory(
     absolute_max=50,
     can_delete=True,
 )
+
+
+class WorkflowForm(forms.Form):
+    action = forms.ChoiceField(choices=[(action, action) for action in STAGES])
+    version = forms.IntegerField(min_value=1)
+    revision = forms.IntegerField(min_value=1)
+    comment = forms.CharField(max_length=2500, required=False, strip=True)
+    item = forms.IntegerField(min_value=1, required=False)
+    component = forms.IntegerField(min_value=1, required=False)
+    rate = forms.DecimalField(
+        min_value=0,
+        max_digits=18,
+        decimal_places=4,
+        required=False,
+    )
+    period = forms.ChoiceField(
+        choices=[("year", "Год"), ("once", "Разово")], required=False
+    )
+    source = forms.CharField(max_length=255, required=False, strip=True)

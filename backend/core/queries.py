@@ -99,13 +99,25 @@ def submitted_for_summary(entries):
         .order_by("-pk")
         .values("after_data")[:1]
     )
-    return entries.exclude(
-        status__in=(
-            RequestStatus.DRAFT,
-            RequestStatus.REJECTED,
-            RequestStatus.CANCELLED,
-        ),
-    ).annotate(submission=Subquery(latest))
+    return (
+        entries.exclude(
+            status__in=(
+                RequestStatus.DRAFT,
+                RequestStatus.REJECTED,
+                RequestStatus.CANCELLED,
+            ),
+        )
+        .annotate(submission=Subquery(latest))
+        .prefetch_related(
+            Prefetch(
+                "events",
+                queryset=RequestEvent.objects.filter(
+                    action=RequestAction.PRICE_ESTIMATED,
+                ).order_by("pk"),
+                to_attr="price_revisions",
+            ),
+        )
+    )
 
 
 def dashboard_allocations(actor, year):

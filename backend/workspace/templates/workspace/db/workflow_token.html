@@ -1,0 +1,3 @@
+{% csrf_token %}
+<input type="hidden" name="version" value="{{ entry.version|stringformat:'d' }}">
+<input type="hidden" name="revision" value="{{ revision|stringformat:'d' }}">

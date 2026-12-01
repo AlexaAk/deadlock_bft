@@ -65,17 +65,25 @@ class DepartmentBudget:
     fact: BudgetAmount
 
 
-def _submission_amounts(submission):
+def _submission_amounts(entry):
+    submission = entry.submission
     components = submission.get("components") if isinstance(submission, dict) else None
     if not isinstance(components, list) or not components:
         yield None, None, None
         return
+    version = submission.get("version")
+    updates = {
+        event.after_data.get("component_id"): event.after_data
+        for event in entry.price_revisions
+        if version is not None and event.after_data.get("version") == version
+    }
     for row in components:
         # Единственная базовая оценка в текущем снимке заявки — весь объём.
         # Дополнительное согласование не является второй суммой заявки.
         if not isinstance(row, dict):
             yield None, None, None
             continue
+        row = updates.get(row.get("component_id"), row)
         try:
             amount = Decimal(str(row.get("provided_cost")))
         except InvalidOperation:
@@ -93,7 +101,7 @@ def _submission_amounts(submission):
 def department_budget(entries):
     amounts = {kind: [] for kind, _ in KINDS}
     for entry in entries:
-        amounts[entry.kind].extend(_submission_amounts(entry.submission))
+        amounts[entry.kind].extend(_submission_amounts(entry))
     plan = amounts[RequestKind.ANNUAL]
     provided = amounts[RequestKind.OPERATIONAL]
     return DepartmentBudget(

@@ -1,9 +1,11 @@
 from django.core.exceptions import PermissionDenied
+from django.db.models import Q
 
-from core.models import Request
+from core.models import Request, RequestKind
 
 APPLICANT = "applicant"
 DIT = "dit"
+IT_DIRECTOR = "it_director"
 
 
 def has_role(actor, code):
@@ -22,3 +24,23 @@ def require_applicant(actor):
 def visible_requests(actor):
     require_applicant(actor)
     return Request.objects.filter(department_id=actor.department_id)
+
+
+def workflow_visible_requests(actor):
+    roles = (
+        set(actor.roles.values_list("code", flat=True))
+        if actor.is_authenticated and actor.is_active
+        else set()
+    )
+    scope = Q(pk__in=())
+    if APPLICANT in roles:
+        scope |= Q(department_id=actor.department_id)
+    if DIT in roles:
+        scope |= Q(kind=RequestKind.OPERATIONAL) & (
+            Q(reviewer_id=actor.pk) | Q(executor_id=actor.pk)
+        )
+    if IT_DIRECTOR in roles:
+        scope |= Q(kind=RequestKind.OPERATIONAL, approver_id=actor.pk)
+    if not roles.intersection({APPLICANT, DIT, IT_DIRECTOR}):
+        raise PermissionDenied
+    return Request.objects.filter(scope)

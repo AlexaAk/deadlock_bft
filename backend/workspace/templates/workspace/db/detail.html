@@ -5,6 +5,8 @@
   <h1>Заявка БФТ-{{ entry.pk }}</h1>
   <p>{% if entry.kind == "annual" %}Осенний бюджет{% elif entry.kind == "operational" %}Предоставление{% else %}{{ entry.get_kind_display }}{% endif %} · {{ entry.get_status_display }} · {{ entry.year }}</p>
   <p>{{ entry.department.name }} · {{ entry.author.display_name }}{% if entry.contact %} · {{ entry.contact }}{% endif %}</p>
+  {% if entry.version %}<p>Последняя отправленная версия: {{ entry.version }}.</p>{% endif %}
+  {% if workflow_error %}<p class="bft-alert bft-alert--danger" role="alert">{{ workflow_error }}{{ workflow_form.errors }}</p>{% endif %}
   {% if entry.status == "draft" and entry.author_id == user.pk and not closed_year %}
     <a class="bft-btn bft-btn--primary" href="{% url 'workspace-db:request-edit' entry.pk %}">Открыть черновик</a>
   {% endif %}
@@ -16,23 +18,75 @@
     <section class="bft-card">
       <h3>{{ item.category.name }}</h3>
       <p>{{ item.reason }}</p>
+      {% if item.pk in approved_items %}<p>Позиция согласована.</p>{% endif %}
       <ul>
         {% for component in item.components.all %}
           <li>
             {{ component.resource.name }}: {{ component.requested_qty }} {{ component.resource.unit }} ({{ component.get_quantity_basis_display }})
             {% if component.provided_estimate_amount is not None %}
               · Оценка: {{ component.provided_estimate_amount }} {{ component.provided_estimate_currency }}.
-              Ставка {{ component.tariff_rate }} за {{ component.tariff_unit }}
+              {% if component.provided_estimate_stage != "dit_estimated" %}Ставка {{ component.tariff_rate }} за {{ component.tariff_unit }}{% endif %}
               ({% if component.tariff_period == "year" %}за год{% else %}разово{% endif %}).
               Источник: {{ component.provided_estimate_source }}.
             {% elif entry.kind != "release" %}
               · Стоимость не рассчитана.
             {% endif %}
+            {% if component.approved_qty is not None %}· К выдаче: {{ component.approved_qty }} {{ component.resource.unit }}{% endif %}
+            {% if component.fulfillment_qty is not None %}· Выдано: {{ component.fulfillment_qty }} {{ component.resource.unit }}{% endif %}
           </li>
         {% endfor %}
       </ul>
+      {% if "approve_item" in actions and item.pk not in approved_items %}
+        <form method="post" action="{% url 'workspace-db:request-workflow' entry.pk %}">
+          {% include "workspace/db/workflow_token.html" %}
+          <input type="hidden" name="item" value="{{ item.pk|stringformat:'d' }}">
+          <button type="submit" class="bft-btn bft-btn--secondary" name="action" value="approve_item">Согласовать позицию {{ forloop.counter }}</button>
+        </form>
+      {% endif %}
     </section>
   {% endfor %}
+  {% if actions and revision %}
+    <section class="bft-card" aria-labelledby="workflow-title">
+      <h2 id="workflow-title">Действия по заявке</h2>
+      <form method="post" action="{% url 'workspace-db:request-workflow' entry.pk %}" aria-labelledby="workflow-title">
+        {% include "workspace/db/workflow_token.html" %}
+        {% if "return" in actions or "fulfill" in actions %}
+          <label for="workflow-comment">Причина возврата или результат исполнения</label>
+          <textarea class="bft-textarea" id="workflow-comment" name="comment" maxlength="2500">{{ workflow_form.comment.value|default_if_none:"" }}</textarea>
+        {% endif %}
+        <div class="ws-inline-form">
+          {% if "return" in actions %}<button type="submit" class="bft-btn bft-btn--secondary" name="action" value="return">Вернуть на доработку</button>{% endif %}
+          {% if "review" in actions %}<button type="submit" class="bft-btn bft-btn--primary" name="action" value="review">Завершить проверку ДИТ</button>{% endif %}
+          {% if "approve" in actions %}<button type="submit" class="bft-btn bft-btn--primary" name="action" value="approve"{% if approved_items|length != entry.current_items|length %} disabled aria-describedby="approval-unready"{% endif %}>Утвердить заявку</button>{% endif %}
+          {% if "start" in actions %}<button type="submit" class="bft-btn bft-btn--primary" name="action" value="start">Принять в исполнение</button>{% endif %}
+          {% if "fulfill" in actions %}<button type="submit" class="bft-btn bft-btn--primary" name="action" value="fulfill">Зафиксировать полную выдачу</button>{% endif %}
+          {% if "close" in actions %}<button type="submit" class="bft-btn bft-btn--primary" name="action" value="close">Подтвердить получение и закрыть</button>{% endif %}
+        </div>
+        {% if "approve" in actions and approved_items|length != entry.current_items|length %}<p id="approval-unready">Сначала согласуйте все позиции текущей версии.</p>{% endif %}
+      </form>
+      {% if "estimate" in actions and components %}
+        <h3 id="workflow-price">Уточнить стоимость в ₽</h3>
+        <form method="post" action="{% url 'workspace-db:request-workflow' entry.pk %}" aria-labelledby="workflow-price">
+          {% include "workspace/db/workflow_token.html" %}
+          <label for="estimate-component">Ресурс</label>
+          <select class="bft-select" id="estimate-component" name="component" required>
+            {% for component in components %}<option value="{{ component.pk|stringformat:'d' }}"{% if workflow_form.component.value == component.pk|stringformat:'d' %} selected{% endif %}>{{ component.resource }}</option>{% endfor %}
+          </select>
+          <label for="estimate-rate">Ставка за единицу</label>
+          <input class="bft-input" id="estimate-rate" name="rate" type="number" step="0.0001" min="0" value="{{ workflow_form.rate.value|default_if_none:'' }}" required>
+          <label for="estimate-period">Период оценки</label>
+          <select class="bft-select" id="estimate-period" name="period" required>
+            <option value="year">Год</option><option value="once"{% if workflow_form.period.value == "once" %} selected{% endif %}>Разово</option>
+          </select>
+          <label for="estimate-source">Источник</label>
+          <input class="bft-input" id="estimate-source" name="source" maxlength="255" value="{{ workflow_form.source.value|default_if_none:'' }}" required>
+          <label for="estimate-comment">Основание оценки</label>
+          <textarea class="bft-textarea" id="estimate-comment" name="comment" maxlength="2500" required>{{ workflow_form.comment.value|default_if_none:"" }}</textarea>
+          <button type="submit" class="bft-btn bft-btn--secondary" name="action" value="estimate">Сохранить оценку</button>
+        </form>
+      {% endif %}
+    </section>
+  {% endif %}
   {% if entry.kind != "release" %}
     <h2>Итоговая оценка</h2>
     {% include "workspace/db/cost_totals.html" %}

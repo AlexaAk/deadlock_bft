@@ -221,11 +221,22 @@ class RequestAdmin(admin.ModelAdmin):
         "kind",
         "year",
         "status",
+        "reviewer",
+        "approver",
+        "executor",
         "created_at",
     )
     list_filter = ("status", "kind", "year", "department")
     search_fields = ("department__name", "author__display_name", "contact")
     inlines = [RequestItemInline, RequestEventInline]
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = self.readonly_fields
+        if obj and obj.version:
+            fields = (*fields, "department", "author", "kind", "year", "contact")
+        if not request.user.is_superuser:
+            return (*fields, "reviewer", "approver", "executor")
+        return fields
 
     def has_delete_permission(self, request, obj=None):
         return (

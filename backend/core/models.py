@@ -68,6 +68,8 @@ class RequestAction(models.TextChoices):
     CLOSED = "closed", "Закрыта"
     CANCELLED = "cancelled", "Отменена"
     RELEASED = "released", "Освобождена"
+    ITEM_APPROVED = "item_approved", "Позиция согласована"
+    PRICE_ESTIMATED = "price_estimated", "Стоимость уточнена ДИТ"
 
 
 class Department(models.Model):
@@ -432,6 +434,30 @@ class Request(models.Model):
     created_at = models.DateTimeField("создана", auto_now_add=True)
     contact = models.CharField("контактное лицо", max_length=255, blank=True)
     version = models.PositiveIntegerField("версия подачи", default=0)
+    reviewer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="Проверяющий ДИТ",
+    )
+    approver = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="Согласующий ИТ-директор",
+    )
+    executor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name="Исполнитель ДИТ",
+    )
 
     class Meta:
         db_table = "request"
