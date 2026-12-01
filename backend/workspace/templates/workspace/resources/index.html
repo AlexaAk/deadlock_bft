@@ -1,0 +1,81 @@
+{% extends "workspace/base.html" %}
+{% block title %}Ресурсы подразделений{% endblock %}
+{% block page_header %}
+  <div class="bft-page-header">
+    <div>
+      <h1 class="bft-page-header__title">Ресурсы подразделений</h1>
+      <p class="bft-page-header__descr">Текущий факт, годовое основание и общий свободный пул.</p>
+    </div>
+    <div class="bft-page-header__actions">
+      <a class="bft-btn bft-btn--primary" href="{% url 'workspace:resources-snapshot' %}">Актуализировать</a>
+    </div>
+  </div>
+{% endblock %}
+{% block content %}
+  <section class="bft-card">
+    <div class="bft-card__header">
+      <div>
+        <h2 class="bft-card__title">Выделение на 2027 год</h2>
+        <p class="bft-card__subtitle">Снимок: {{ updated }}</p>
+      </div>
+      <form class="ws-inline-form" method="get">
+        <label class="bft-field__label" for="resources-dept">Подразделение</label>
+        <select class="bft-select" id="resources-dept" name="dept" data-workspace-dept>
+          {% for dept in departments %}
+            <option value="{{ dept }}"{% if dept == selected_dept %} selected{% endif %}>{{ dept }}</option>
+          {% endfor %}
+        </select>
+        <noscript><button class="bft-btn bft-btn--secondary bft-btn--sm" type="submit">Показать</button></noscript>
+      </form>
+    </div>
+    <div class="bft-table-scroll">
+      <table class="bft-table">
+        <caption class="bft-visually-hidden">Выделение ресурсов подразделения {{ selected_dept }}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Ресурс</th>
+            <th scope="col" class="bft-table__num">Выделено сейчас</th>
+            <th scope="col" class="bft-table__num">Согласовано на год</th>
+            <th scope="col" class="bft-table__num">Не выбрано из согласованного</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in allocations %}
+            <tr>
+              <td><strong>{{ item.resource }}</strong></td>
+              <td class="bft-table__num">{{ item.current }}</td>
+              <td class="bft-table__num">{{ item.approved }}</td>
+              <td class="bft-table__num">
+                {{ item.unselected }}
+                {% if item.over %}<span class="bft-badge bft-badge--danger">Выше согласования</span>{% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="bft-caption">Годовое согласование сохраняется после освобождения, но не является физической бронью.</p>
+  </section>
+
+  <section class="bft-card">
+    <div class="bft-card__header">
+      <div>
+        <h2 class="bft-card__title">Свободно в общем пуле компании</h2>
+        <p class="bft-card__subtitle">Общий остаток, не остаток выбранного отдела.</p>
+      </div>
+    </div>
+    <div class="ws-tiles">
+      {% for item in pool %}
+        <div class="bft-stat ws-tile">
+          <span class="bft-stat__label">{{ item.resource }}</span>
+          <span class="bft-stat__value bft-stat__value--ink">{{ item.value }}</span>
+        </div>
+      {% endfor %}
+    </div>
+    <p class="bft-caption">Для остальных категорий данные доступности не определены. * Gb сохранено из источника; GB/GiB уточняются.</p>
+  </section>
+
+  <div class="bft-alert bft-alert--warning">
+    <span>Снимок — демонстрационный. Он не связан с фактическим складским учётом и не меняется от статуса заявки.</span>
+  </div>
+{% endblock %}

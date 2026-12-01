@@ -1,0 +1,117 @@
+{% extends "workspace/base.html" %}
+{% load workspace_ui %}
+{% block title %}Стоимость ресурсов{% endblock %}
+{% block page_header %}
+  <div class="bft-page-header">
+    <div>
+      <h1 class="bft-page-header__title">Стоимость ресурсов</h1>
+      <p class="bft-page-header__descr">Варианты объектов и цены за единицу. Демонстрационные цены, период не задан.</p>
+    </div>
+  </div>
+{% endblock %}
+{% block content %}
+  <div class="bft-alert bft-alert--info">
+    <svg class="bft-alert__icon" aria-hidden="true"><use href="#i-info"></use></svg>
+    <span>Цены сохраняются только в сессии браузера. Заявки не пересчитываются. Каталог — реестр объектов, не утверждённый прайс.</span>
+  </div>
+
+  <form class="bft-filters" method="get" aria-label="Категория каталога">
+    <div class="bft-field">
+      <label class="bft-field__label" for="cost-category">Категория</label>
+      <select class="bft-select" id="cost-category" name="category" data-workspace-category>
+        {% for category in categories %}
+          <option value="{{ category }}"{% if category == selected_category %} selected{% endif %}>{{ category }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="bft-filters__actions">
+      <button class="bft-btn bft-btn--secondary" type="submit">Показать</button>
+    </div>
+  </form>
+
+  <div class="ws-cost-list">
+    {% for object in objects %}
+      <details class="bft-card bft-card--flat ws-cost-item"{% if forloop.first %} open{% endif %}>
+        <summary class="ws-cost-summary">
+          <span class="ws-cost-summary__name">O{{ object.index|add:1 }} · {{ object.name }}</span>
+          <span class="bft-caption">{{ object.unit }} · {{ object.count }} {{ object.count|ru_plural:"вариант,варианта,вариантов" }}</span>
+          <span class="ws-cost-summary__price">{{ object.price_range }}</span>
+        </summary>
+        <div class="ws-cost-body">
+          {% if object.variants %}
+            <div class="bft-table-scroll">
+              <table class="bft-table">
+                <caption class="bft-visually-hidden">Варианты цены для {{ object.name }}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Вариант</th>
+                    <th scope="col">Единица / период</th>
+                    <th scope="col" class="bft-table__num">Стоимость</th>
+                    <th scope="col">Действие</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for variant in object.variants %}
+                    <tr>
+                      <td>
+                        <form class="ws-inline-edit" method="post" action="{% url 'workspace:cost-variant-save' %}">
+                          {% csrf_token %}
+                          <input type="hidden" name="category" value="{{ selected_category }}">
+                          <input type="hidden" name="object_index" value="{{ object.index }}">
+                          <input type="hidden" name="variant_index" value="{{ variant.index }}">
+                          <input class="bft-input" name="name" maxlength="120" value="{{ variant.name }}" aria-label="Название варианта {{ forloop.counter }}">
+                          <span class="bft-caption">{{ object.unit }} · ₽</span>
+                          <span class="bft-caption">Период не задан</span>
+                          <div class="ws-inline-actions">
+                            <input class="bft-input ws-price-input" name="price" inputmode="decimal" value="{{ variant.price }}" aria-label="Цена варианта {{ forloop.counter }}" placeholder="Не задана">
+                            <button class="bft-btn bft-btn--secondary bft-btn--sm" type="submit">Изменить</button>
+                          </div>
+                        </form>
+                      </td>
+                      <td class="bft-caption">{{ object.unit }}</td>
+                      <td class="bft-table__num">{% if variant.price == "" %}Не задана{% else %}{{ variant.price }} ₽{% endif %}</td>
+                      <td>
+                        <form method="post" action="{% url 'workspace:cost-variant-delete' variant.index %}">
+                          {% csrf_token %}
+                          <input type="hidden" name="category" value="{{ selected_category }}">
+                          <button class="bft-btn bft-btn--ghost bft-btn--sm" type="submit">Удалить</button>
+                        </form>
+                      </td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <div class="bft-empty">
+              <p class="bft-empty__title">Вариантов пока нет</p>
+              <p class="bft-empty__text">Добавьте первый вариант кнопкой ниже.</p>
+            </div>
+          {% endif %}
+
+          <form class="ws-variant-add" method="post" action="{% url 'workspace:cost-variant-save' %}">
+            {% csrf_token %}
+            <input type="hidden" name="category" value="{{ selected_category }}">
+            <input type="hidden" name="object_index" value="{{ object.index }}">
+            <div class="ws-form-grid">
+              <div class="bft-field">
+                <label class="bft-field__label" for="variant-name-{{ object.index }}">Название варианта</label>
+                <input class="bft-input" id="variant-name-{{ object.index }}" name="name" maxlength="120" placeholder="Например, модель или тариф">
+              </div>
+              <div class="bft-field">
+                <label class="bft-field__label" for="variant-price-{{ object.index }}">Цена, ₽ / {{ object.unit }}</label>
+                <input class="bft-input" id="variant-price-{{ object.index }}" name="price" inputmode="decimal" placeholder="Пусто = не задана">
+                <span class="bft-field__hint">Пусто — «не задана», не ноль. Не более 2 знаков после запятой.</span>
+              </div>
+            </div>
+            <button class="bft-btn bft-btn--primary bft-btn--sm" type="submit">Добавить вариант</button>
+          </form>
+        </div>
+      </details>
+    {% empty %}
+      <div class="bft-empty">
+        <p class="bft-empty__title">В этой категории нет объектов</p>
+      </div>
+    {% endfor %}
+  </div>
+{% endblock %}

@@ -1,0 +1,179 @@
+{% extends "workspace/base.html" %}
+{% block title %}Новая заявка{% endblock %}
+{% block page_header %}
+  <div class="bft-page-header">
+    <div>
+      <h1 class="bft-page-header__title">Новая заявка</h1>
+      <p class="bft-page-header__descr">Демо-форма workspace: основные поля и позиции. Полный набор категорийных полей формы v2 — следующий этап.</p>
+    </div>
+    <div class="bft-page-header__actions">
+      <a class="bft-btn bft-btn--ghost" href="{% url 'workspace:request-list' %}">К списку</a>
+    </div>
+  </div>
+{% endblock %}
+{% block content %}
+  <form class="ws-create-form" method="post" data-workspace-form data-annual="{% if form.request_type.value == 'annual' %}true{% else %}false{% endif %}" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="bft-alert bft-alert--danger" role="alert">
+        <div>{% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}</div>
+      </div>
+    {% endif %}
+
+    <div class="ws-create-grid">
+      <div class="ws-create-main">
+        <section class="bft-card">
+          <div class="bft-card__header">
+            <div>
+              <h2 class="bft-card__title">1. Основная информация</h2>
+              <p class="bft-card__subtitle">Тип обращения и подразделение.</p>
+            </div>
+          </div>
+          <div class="ws-type-options" role="group" aria-label="Тип обращения">
+            <label class="ws-type-option">
+              <input type="radio" name="request_type" value="provide"{% if form.request_type.value == "provide" %} checked{% endif %}>
+              <span><strong>Предоставление</strong><small>Получить дополнительные ресурсы</small></span>
+            </label>
+            <label class="ws-type-option">
+              <input type="radio" name="request_type" value="release"{% if form.request_type.value == "release" %} checked{% endif %}>
+              <span><strong>Освобождение</strong><small>Вернуть ненужные мощности</small></span>
+            </label>
+            <label class="ws-type-option">
+              <input type="radio" name="request_type" value="annual"{% if form.request_type.value == "annual" %} checked{% endif %}>
+              <span><strong>Годовой план</strong><small>Собрать потребности на год</small></span>
+            </label>
+          </div>
+          {% if form.request_type.errors %}<div class="bft-field__error">{{ form.request_type.errors }}</div>{% endif %}
+
+          <div class="ws-form-grid">
+            <div class="bft-field ws-form-full">
+              <label class="bft-field__label" for="id_title">Название заявки <span class="bft-field__req">*</span></label>
+              <input class="bft-input" id="id_title" name="title" maxlength="160" value="{{ form.title.value|default:'' }}" required placeholder="Например, ресурсы для нового проекта">
+              {% if form.title.errors %}<div class="bft-field__error">{{ form.title.errors }}</div>{% endif %}
+            </div>
+            <div class="bft-field">
+              <label class="bft-field__label" for="id_dept">Подразделение <span class="bft-field__req">*</span></label>
+              <select class="bft-select" id="id_dept" name="dept">
+                {% for value, label in form.fields.dept.choices %}
+                  <option value="{{ value }}"{% if form.dept.value == value %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+              {% if form.dept.errors %}<div class="bft-field__error">{{ form.dept.errors }}</div>{% endif %}
+            </div>
+            <div class="bft-field">
+              <label class="bft-field__label" for="id_contact">Контактное лицо <span class="bft-field__req">*</span></label>
+              <input class="bft-input" id="id_contact" name="contact" maxlength="120" value="{{ form.contact.value|default:'' }}" required>
+              {% if form.contact.errors %}<div class="bft-field__error">{{ form.contact.errors }}</div>{% endif %}
+            </div>
+            <div class="bft-field">
+              <label class="bft-field__label" for="id_year">Год планирования</label>
+              <input class="bft-input" id="id_year" name="year" type="number" min="2026" max="2100" value="{{ form.year.value|default:'2027' }}" required>
+              {% if form.year.errors %}<div class="bft-field__error">{{ form.year.errors }}</div>{% endif %}
+            </div>
+            <div class="bft-field">
+              <label class="bft-field__label" for="id_desired_date">Желаемая дата исполнения</label>
+              <input class="bft-input" id="id_desired_date" name="desired_date" type="date" value="{{ form.desired_date.value|default:'' }}">
+              <span class="bft-field__hint">Плановая дата. Период оплаты ею не определяется.</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="bft-card" id="resources">
+          <div class="bft-card__header">
+            <div>
+              <h2 class="bft-card__title">2. Ресурсы и объём</h2>
+              <p class="bft-card__subtitle">Все 21 позиция реестра доступны в списке.</p>
+            </div>
+          </div>
+          <div id="workspace-rows" data-workspace-rows>
+            {% for row in rows %}
+              <article class="ws-resource-row" data-workspace-row data-row-index="{{ row.index }}">
+                <div class="ws-resource-row__head">
+                  <strong>Позиция <span data-row-number>{{ forloop.counter }}</span></strong>
+                  <button class="bft-btn bft-btn--ghost bft-btn--sm" type="button" data-remove-row>Удалить</button>
+                </div>
+                <div class="ws-resource-row__fields">
+                  <div class="bft-field">
+                    <label class="bft-field__label" for="object_{{ row.index }}">Объект / ресурс</label>
+                    <select class="bft-select" id="object_{{ row.index }}" name="object_{{ row.index }}" data-row-object>
+                      {% for group in object_groups %}
+                        <optgroup label="{{ group.name }}">
+                          {% for option in group.objects %}
+                            <option value="{{ option.index }}"{% if option.index == row.object %} selected{% endif %}>O{{ option.index|add:1 }} · {{ option.name }}</option>
+                          {% endfor %}
+                        </optgroup>
+                      {% endfor %}
+                    </select>
+                  </div>
+                  <div class="bft-field">
+                    <label class="bft-field__label" for="qty_{{ row.index }}">Количество</label>
+                    <input class="bft-input" id="qty_{{ row.index }}" name="qty_{{ row.index }}" type="number" min="0" step="1" value="{{ row.qty }}" data-row-qty>
+                  </div>
+                  <div class="bft-field">
+                    <label class="bft-field__label" for="price_{{ row.index }}">Демо-ставка, ₽/ед.</label>
+                    <input class="bft-input" id="price_{{ row.index }}" name="price_{{ row.index }}" type="number" min="0" step="0.01" value="{{ row.price }}" data-row-price{% if row.pending %} disabled{% endif %}>
+                  </div>
+                  <div class="bft-field ws-form-full">
+                    <label class="bft-check">
+                      <input type="checkbox" name="pending_{{ row.index }}"{% if row.pending %} checked{% endif %} data-row-pending>
+                      <span class="bft-check__box" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m5 12 4 4L19 6"/></svg></span>
+                      <span class="bft-check__text">Стоимость определит специалист</span>
+                    </label>
+                    <span class="bft-field__hint">Пустая цена — «не определена», а не ноль. Демо-ставки не являются рабочими тарифами.</span>
+                  </div>
+                  <div class="bft-field ws-basis-field" data-row-basis>
+                    <label class="bft-field__label" for="basis_{{ row.index }}">Смысл количества</label>
+                    <select class="bft-select" id="basis_{{ row.index }}" name="basis_{{ row.index }}">
+                      <option value="add"{% if row.basis == "add" %} selected{% endif %}>Дополнительная потребность</option>
+                      <option value="total"{% if row.basis == "total" %} selected{% endif %}>Общий объём с учётом текущего</option>
+                    </select>
+                  </div>
+                </div>
+                <p class="ws-row-total" data-row-total></p>
+              </article>
+            {% endfor %}
+          </div>
+          <button class="bft-btn bft-btn--secondary bft-btn--block ws-add-row" type="button" data-add-row>
+            <svg aria-hidden="true" style="width:1rem;height:1rem"><use href="#i-plus"></use></svg>
+            Добавить позицию
+          </button>
+          <p class="bft-caption">Для годового плана можно выбрать общий или дополнительный смысл объёма. Для остальных типов — дополнительный/освобождение.</p>
+        </section>
+
+        <section class="bft-card">
+          <div class="bft-card__header">
+            <h2 class="bft-card__title">3. Обоснование и комментарий</h2>
+          </div>
+          <div class="bft-field">
+            <label class="bft-field__label" for="id_why">Зачем нужны ресурсы / почему освобождаются? <span class="bft-field__req">*</span></label>
+            <textarea class="bft-textarea" id="id_why" name="why" maxlength="2500" rows="4" required placeholder="Проект, задача команды и ожидаемое использование">{{ form.why.value|default:'' }}</textarea>
+            {% if form.why.errors %}<div class="bft-field__error">{{ form.why.errors }}</div>{% endif %}
+          </div>
+          <div class="bft-field ws-form-gap">
+            <label class="bft-field__label" for="id_comment">Комментарий согласующему</label>
+            <textarea class="bft-textarea" id="id_comment" name="comment" maxlength="1500" rows="3" placeholder="Что важно учесть при рассмотрении">{{ form.comment.value|default:'' }}</textarea>
+          </div>
+        </section>
+
+        <div class="ws-form-actions">
+          <a class="bft-btn bft-btn--secondary" href="{% url 'workspace:request-list' %}">Отмена</a>
+          <button class="bft-btn bft-btn--primary" type="submit">Сохранить демо-заявку</button>
+        </div>
+      </div>
+
+      <aside class="ws-create-side">
+        <section class="bft-card ws-summary-card">
+          <h2 class="bft-card__title">Итог заявки</h2>
+          <div class="ws-amount" data-summary-total>0 ₽</div>
+          <p class="bft-caption">Предварительный демо-расчёт. Не утверждённый бюджет.</p>
+          <hr class="bft-divider">
+          <div class="ws-summary-line"><span>Позиций</span><strong data-summary-count>{{ rows|length }}</strong></div>
+          <div class="ws-summary-line"><span>С неизвестной ценой</span><strong data-summary-unknown>0</strong></div>
+          <div class="bft-alert bft-alert--info ws-summary-note">
+            <span>Подача не меняет остатки. Неизвестная стоимость не считается нулём. Период и правила начисления требуют согласования.</span>
+          </div>
+        </section>
+      </aside>
+    </div>
+  </form>
+{% endblock %}
