@@ -5,3 +5,10 @@ Scope: только3.2 Google Doc 1N5UYr6WgGCACNSApWb1s68Kiy_gvSXGeq21lyKETsMY �
 Выход: компактные абзацы с жирным названием роли; guarded update/readback, сохранность соседей. Неясности уже отражены3.4; убрать служебные оговорки не означает подтвердить неизвестные права.
 Локальные записи в выделенном worktree: tasks/ROLES-EDIT-001.md, docs/reviews/ROLES-EDIT-001.md, tasks/history/2026-11-30-roles-edit.md, local/context/roles-edit-001/**. Без INDEX/основного checkout/коммитов/новых агентов.
 Базовый SHA dfe163c751f5b5c9ad62f77ff5a56f5ceb6af4ba; оценка один редакционный проход. Проверка native readback, жирное выделение, сохранность соседних разделов; Review до принятия.
+
+## Передача исполнителя, сохранённая при сведении 01.12.2026
+Исторический отчёт прохода 30.11.2026; не подтверждение текущего состояния документа и не принятие пользователем.
+Статус: Review. Владелец: агент roles_edit; reviewer: координатор; принятие: пользователь.
+## Итог 30.11.2026
+Статус: Review. Изменён только3.2:2799→1545символов,6названий жирным, R-коды/«уточнить» убраны. Неизвестные права не назначены. Guarded batchUpdate успешен, readback exact_text/all_six_bold/no_clarify/no_R_codes=true; prefix_unchanged/suffix_unchanged=true. Передача docs/reviews/ROLES-EDIT-001.md, проверки local/context/roles-edit-001/verification.json. PDF/нативная пагинация не проверены; приложение не тестировалось. Следующий шаг: ревью координатора и приёмка пользователя.
+check_kit.py из корня выделенного worktree — OK. Первая попытка была из родительской Хакатон и не нашла tools/check_kit.py; повтор выполнен с правильным workdir, исходники не затронуты.
