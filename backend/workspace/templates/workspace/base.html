@@ -54,10 +54,13 @@
       <noscript><button class="bft-btn bft-btn--sm bft-btn--secondary" type="submit">Сменить</button></noscript>
     </form>
     {% endblock %}
-    <a class="bft-btn bft-btn--ghost bft-btn--sm" href="{% url 'home' %}">На главную</a>
+    {% if not workspace_login_page %}
+      <a class="bft-btn bft-btn--ghost bft-btn--sm" href="{% url 'home' %}">На главную</a>
+    {% endif %}
   </header>
 
-  <div class="bft-shell">
+  <div class="bft-shell{% if workspace_login_page %} ws-shell--single-column{% endif %}">
+    {% if not workspace_login_page %}
     <aside class="bft-sidebar" id="workspace-nav" data-bft-sidebar aria-label="Разделы workspace">
       {% block sidebar %}
       <nav class="bft-nav">
@@ -98,13 +101,16 @@
       {% endblock %}
     </aside>
     <div class="bft-sidebar-backdrop" data-bft-sidebar-backdrop></div>
+    {% endif %}
 
     <main class="bft-main">
       <div class="bft-page">
+        {% if not workspace_login_page %}
         <button class="bft-btn bft-btn--secondary bft-btn--sm bft-sidebar-toggle" type="button" data-bft-sidebar-toggle aria-expanded="false" aria-controls="workspace-nav">
           <svg aria-hidden="true" style="width:1rem;height:1rem"><use href="#i-menu"></use></svg>
           Меню
         </button>
+        {% endif %}
 
         {% block notice %}
         <div class="bft-alert bft-alert--info" role="note">

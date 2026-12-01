@@ -61,6 +61,9 @@ body.bft-app {
   gap: var(--bft-space-12);
   justify-items: start;
 }
+.ws-shell--single-column {
+  grid-template-columns: minmax(0, 1fr);
+}
 .ws-login-form {
   max-inline-size: 28rem;
 }

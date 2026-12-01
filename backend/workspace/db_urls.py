@@ -28,6 +28,7 @@ urlpatterns = [
         "login/",
         WorkspaceLogin.as_view(
             template_name="workspace/db/login.html",
+            extra_context={"workspace_login_page": True},
         ),
         name="login",
     ),
