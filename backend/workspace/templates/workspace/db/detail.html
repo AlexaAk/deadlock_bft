@@ -23,7 +23,13 @@
       <div><dt>Проверяющий ДИТ</dt><dd>{{ entry.reviewer.display_name|default:"Не назначен" }}</dd></div>
       <div><dt>Согласующий</dt><dd>{{ entry.approver.display_name|default:"Не назначен" }}</dd></div>
       <div><dt>Исполнитель</dt><dd>{{ entry.executor.display_name|default:"Не назначен" }}</dd></div>
+      {% if quarters %}
+        <div><dt>Квартал закупки</dt><dd>
+          {% for quarter, positions in quarters %}{{ quarter }} квартал · поз. {{ positions }}{% if not forloop.last %}; {% endif %}{% endfor %}
+        </dd></div>
+      {% endif %}
     </dl>
+    {% if request_reason %}<div><strong>Обоснование</strong><p class="ws-card-text">{{ request_reason }}</p></div>{% endif %}
     {% if can_edit and not closed_year %}
       {% if entry.status == "draft" or entry.status == "rework" %}
         <div><a class="bft-btn bft-btn--primary" href="{% url 'workspace-db:request-edit' entry.pk %}">{% if entry.status == "draft" %}Открыть черновик{% else %}Исправить заявку{% endif %}</a></div>
@@ -50,14 +56,14 @@
         <section class="bft-card ws-card-stack">
           <div class="ws-card-line">
             <p class="ws-card-eyebrow">Позиция {{ forloop.counter }}</p>
-            {% if item.pk in approved_items %}<span class="bft-badge bft-badge--success">Согласована</span>{% endif %}
+            {% if item.decision.action == "item_approved" %}<span class="bft-badge bft-badge--success">Одобрено</span>
+            {% elif item.decision.action == "item_rejected" %}<span class="bft-badge bft-badge--danger">Отклонено</span>{% endif %}
           </div>
           <h3 class="bft-card__title">{{ item.category.name }}</h3>
-          <p class="ws-card-text">{{ item.reason }}</p>
+          {% if not request_reason and item.reason %}<p class="ws-card-text">{{ item.reason }}</p>{% endif %}
           {% if item.virtual_machine %}<p>Виртуальная машина: {{ item.virtual_machine.name }}</p>
           {% elif item.form_data.vm_name %}<p>Новая виртуальная машина: {{ item.form_data.vm_name }}</p>{% endif %}
           {% if item.form_data.alternative %}<p>Запрошен новый вариант: {{ item.form_data.alternative }}</p>{% endif %}
-          {% if item.form_data.quarter %}<p>Предполагаемый квартал закупки: {{ item.form_data.quarter }}</p>{% endif %}
           {% if item.form_data.scenario %}<p>Сценарий использования: {{ item.form_data.scenario }}</p>{% endif %}
           {% if item.form_data.waf_history %}<p>История WAF за {{ item.form_data.waf_history.year|stringformat:"d" }} год: {{ item.form_data.waf_history.quantity }}</p>{% endif %}
           {% with recipients=item.recipients.all %}
@@ -70,7 +76,8 @@
                 <p>{{ component.requested_qty|floatformat:"-4g" }} {{ component.resource.unit }} · {{ component.get_quantity_basis_display }}</p>
                 {% if component.provided_estimate_amount is not None %}
                   <p>Оценка: {{ component.provided_estimate_amount|floatformat:"-2g" }} {% if component.provided_estimate_currency == "RUB" %}₽{% else %}{{ component.provided_estimate_currency }}{% endif %} · {% if component.provided_estimate_period == "year" %}за год{% else %}разово{% endif %}</p>
-                  {% if component.provided_estimate_stage != "dit_estimated" %}<p>Ставка: {{ component.tariff_rate|floatformat:"-4g" }} за {{ component.tariff_unit }}</p>{% endif %}
+                  {% if component.provided_estimate_stage == "dit_estimated" %}<p class="bft-caption">Ставка уточнена ДИТ.</p>
+                  {% elif component.tariff_rate is not None %}<p>Ставка: {{ component.tariff_rate|floatformat:"-4g" }} за {{ component.tariff_unit }}</p>{% endif %}
                   <p class="bft-caption">Источник: {{ component.provided_estimate_source }}.</p>
                 {% elif entry.kind != "release" %}
                   <p>Стоимость не рассчитана.</p>
@@ -96,14 +103,9 @@
               </ul>
             </section>
           {% endif %}
-          {% if "approve_item" in actions and item.pk not in approved_items %}
-            <form method="post" action="{% url 'workspace-db:request-workflow' entry.pk %}">
-              {% include "workspace/db/workflow_token.html" %}
-              <input type="hidden" name="item" value="{{ item.pk|stringformat:'d' }}">
-              <button type="submit" class="bft-btn bft-btn--secondary" name="action" value="approve_item">Согласовать позицию {{ forloop.counter }}</button>
-            </form>
-          {% endif %}
-          {% if "note" in actions %}
+          {% if "approve_item" in actions %}
+            {% include "workspace/db/detail_decision.html" with number=forloop.counter %}
+          {% elif "note" in actions %}
             <form class="ws-card-form" method="post" action="{% url 'workspace-db:request-workflow' entry.pk %}" aria-label="Замечание к позиции {{ forloop.counter }}">
               {% include "workspace/db/workflow_token.html" %}
               <input type="hidden" name="item" value="{{ item.pk|stringformat:'d' }}">
@@ -116,16 +118,6 @@
       {% empty %}
         <p>В текущей версии нет позиций.</p>
       {% endfor %}
-      {% if resource_rows %}
-        <section class="bft-card ws-card-stack">
-          <h2 class="bft-h4">Проверка ДИТ: ресурсы заявки</h2>
-          <ul class="ws-card-resource-list">
-            {% for resource, allocation, limit, pool in resource_rows %}
-              <li>{{ resource.name }} ({{ resource.unit }}) · Выделено: {{ allocation|default_if_none:"нет данных" }} · Годовое основание: {{ limit|default_if_none:"нет данных" }} · Пул: {% if pool %}{{ pool.quantity }}{% if pool.state_import %}, срез {{ pool.state_import.snapshot_at }}{% endif %}{% elif resource.check_free_balance %}неизвестен{% else %}не применяется{% endif %}</li>
-            {% endfor %}
-          </ul>
-        </section>
-      {% endif %}
     </section>
 
     {% if entry.kind != "release" or show_status_panel and revision %}
@@ -135,11 +127,19 @@
             <p>{% if entry.version %}Последняя отправленная версия{% else %}Черновик{% endif %}</p>
             <h2 class="bft-h4">Итоговая оценка</h2>
             {% include "workspace/db/cost_totals.html" %}
+            {% if cost_items %}
+              <ul class="ws-card-cost-items" aria-label="Стоимость позиций">
+                {% for component in cost_items %}
+                  <li>{{ component.resource.name|cut:"Демо: " }} × {{ component.requested_qty|floatformat:"-4g" }} {{ component.resource.unit }} — {% if component.provided_estimate_amount is not None %}{{ component.provided_estimate_amount|floatformat:"-2g" }} {% if component.provided_estimate_currency == "RUB" %}₽{% else %}{{ component.provided_estimate_currency }}{% endif %}{% else %}—{% endif %}</li>
+                {% endfor %}
+              </ul>
+            {% endif %}
           </section>
         {% endif %}
         {% if show_status_panel and revision %}
           <section class="bft-card ws-card-stack" aria-labelledby="workflow-title">
             <h2 class="bft-h4" id="workflow-title" tabindex="-1">Действия по заявке</h2>
+            {% if "approve_item" in actions %}<p><a href="#positions-title">Решения по позициям</a>: одобрено {{ approved_items|length }} из {{ entry.current_items|length }}.</p>{% endif %}
             <form class="ws-card-form" method="post" action="{% url 'workspace-db:request-workflow' entry.pk %}" aria-labelledby="workflow-title">
               {% include "workspace/db/workflow_token.html" %}
               <label for="workflow-status">Изменить статус</label>
@@ -158,6 +158,16 @@
             </form>
           </section>
         {% endif %}
+        {% if resource_rows %}
+          <details class="bft-card ws-card-history">
+            <summary>Проверка ДИТ: ресурсы заявки</summary>
+            <ul class="ws-card-resource-list">
+              {% for resource, allocation, limit, pool in resource_rows %}
+                <li>{{ resource.name }} · Выделено: {{ allocation|floatformat:"-4g"|default:"—" }} · Годовое основание: {{ limit|floatformat:"-4g"|default:"—" }} · Пул: {% if pool %}{{ pool.quantity|floatformat:"-4g" }}{% elif resource.check_free_balance %}неизвестен{% else %}не применяется{% endif %}</li>
+              {% endfor %}
+            </ul>
+          </details>
+        {% endif %}
       </aside>
     {% endif %}
   </div>
@@ -166,7 +176,7 @@
     <summary>История заявки и решений</summary>
     <ol>
       {% for event in entry.events.all %}
-        <li><time datetime="{{ event.occurred_at|date:'c' }}">{{ event.occurred_at }}</time> · {{ event.actor.display_name }} · {{ event.get_action_display }}{% if event.after_data.version %} · версия {{ event.after_data.version }}{% endif %}{% if event.item_id %} · позиция №{{ event.item_id }}{% endif %}{% if event.comment %} · {{ event.comment }}{% endif %}</li>
+        <li><time datetime="{{ event.occurred_at|date:'c' }}">{{ event.occurred_at }}</time> · {{ event.actor.display_name }} · {{ event.get_action_display }}{% if event.after_data.version %} · версия {{ event.after_data.version }}{% endif %}{% if event.item_id %} · позиция №{{ event.item_id }}{% endif %}{% if event.comment %} · {{ event.comment }}{% endif %}{% if event.action == "price_estimated" %} · {% if event.after_data.previous_cost is not None %}{{ event.after_data.previous_cost|floatformat:"-2g" }}{% if event.after_data.previous_currency %} {{ event.after_data.previous_currency }}{% endif %}{% else %}—{% endif %} → {{ event.after_data.provided_cost|floatformat:"-2g" }} ₽{% endif %}</li>
       {% empty %}
         <li>Записей пока нет.</li>
       {% endfor %}

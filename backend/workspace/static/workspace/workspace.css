@@ -158,6 +158,15 @@ body.bft-app:has(.ws-request-form, .ws-request-detail) {
   font-size: var(--bft-fs-20);
   font-weight: 600;
 }
+.ws-card-total .ws-card-cost-items {
+  border-block-start: 1px solid currentColor;
+  padding-block-start: var(--bft-space-8);
+  font-size: var(--bft-fs-14);
+  font-weight: 400;
+}
+.ws-card-cost-items li + li {
+  margin-block-start: var(--bft-space-8);
+}
 .ws-card-components,
 .ws-card-feedback ul {
   list-style: none;

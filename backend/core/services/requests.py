@@ -1,4 +1,5 @@
 from collections import Counter, defaultdict
+from decimal import Decimal
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
@@ -17,7 +18,7 @@ from core.models import (
     Resource,
     VirtualMachine,
 )
-from core.services.estimates import estimate_positions
+from core.services.estimates import ManualPrice, estimate_positions
 from core.services.virtual_machines import configuration_after
 
 
@@ -125,11 +126,15 @@ def save_request(actor, data, rows, entry=None):
             raise UnavailableResource(index)
         normalized[index].append({**component, "resource": resource})
     estimates = list(
-        estimate_positions(
+        estimate_request_positions(
             entry.department_id,
             entry.kind,
             entry.year,
-            [{"components": group} for group in normalized],
+            [
+                {**row, "components": group}
+                for row, group in zip(rows, normalized, strict=True)
+            ],
+            manual_prices=previous_manual_prices(entry) if rework else {},
         )
     )
     if submitted and entry.kind == RequestKind.RELEASE:
@@ -305,6 +310,64 @@ def position_identity(machine, metadata, resources):
     return "resources", tuple(sorted(resources))
 
 
+def previous_manual_prices(entry):
+    events = entry.events.filter(after_data__version=entry.version).order_by("pk")
+    prices = {}
+    for event in events:
+        if event.action == RequestAction.SUBMITTED:
+            prices.update(
+                (saved["component_id"], {**saved, "rate": saved["tariff_rate"]})
+                for saved in event.after_data.get("components", ())
+                if saved.get("manual_price")
+            )
+        elif event.action == RequestAction.PRICE_ESTIMATED:
+            prices[event.after_data["component_id"]] = event.after_data
+    if not prices:
+        return {}
+    components = RequestComponent.objects.filter(
+        pk__in=prices, item__request=entry, item__submission_version=entry.version
+    ).select_related("item")
+    return {
+        (component.item_id, component.resource_id): (
+            component,
+            ManualPrice(
+                Decimal(prices[component.pk]["rate"]),
+                prices[component.pk]["tariff_currency"],
+                prices[component.pk]["tariff_period"],
+                prices[component.pk]["tariff_source"],
+            ),
+        )
+        for component in components
+    }
+
+
+def estimate_request_positions(department_id, kind, year, rows, *, manual_prices):
+    positions = []
+    for row in rows:
+        components = []
+        metadata = row.get("form_data", {})
+        machine = row.get("virtual_machine")
+        for component in row.get("components", [row]):
+            prior = manual_prices.get(
+                (row.get("source_item_id"), component["resource"].pk)
+            )
+            if prior:
+                previous, price = prior
+                if (
+                    previous.quantity_basis == component["basis"]
+                    and previous.item.virtual_machine_id
+                    == (machine.pk if machine else None)
+                    and all(
+                        previous.item.form_data.get(key) == metadata.get(key)
+                        for key in ("alternative", "vm_name")
+                    )
+                ):
+                    component = {**component, "manual_price": price}
+            components.append(component)
+        positions.append({"components": components})
+    return estimate_positions(department_id, kind, year, positions)
+
+
 def save_component(item, row, estimate, recipients):
     resource = row["resource"]
     component = RequestComponent.objects.create(
@@ -337,6 +400,7 @@ def save_component(item, row, estimate, recipients):
         "tariff_currency": component.tariff_currency,
         "tariff_period": component.tariff_period,
         "tariff_source": estimate.tariff.source_ref if estimate.tariff else "",
+        "manual_price": isinstance(estimate.tariff, ManualPrice),
         "provided_cost": _decimal_snapshot(estimate.provided_cost),
         "additional_cost": _decimal_snapshot(estimate.additional_cost),
     }

@@ -15,6 +15,7 @@ if (form) {
   const totals = form.querySelector("[data-request-totals]");
   const formUrl = form.getAttribute("action");
   const checked = form.querySelector("#request-checked");
+  const exclusion = form.querySelector("[data-exclusion-reason]");
   const dialog = document.querySelector("[data-recipient-dialog]");
   const recipientForm = dialog?.querySelector("form");
   let recipientSelect;
@@ -74,6 +75,11 @@ if (form) {
       row.querySelector("[data-position-remove]").ariaLabel = `Убрать позицию ${index + 1}`;
     }
     addButton.disabled = Number(total.value) >= maximum && active.length >= maximum;
+    if (exclusion) {
+      const deleted = container.querySelector('[data-source-item] input[name$="-DELETE"]:checked');
+      exclusion.hidden = !deleted && !exclusion.querySelector(".errorlist");
+      exclusion.querySelector("input").disabled = exclusion.hidden;
+    }
   }
 
   function updateIndex(row, from, to) {
@@ -176,6 +182,25 @@ if (form) {
       else help.textContent = "";
     }
 
+    function updateRate() {
+      const selected = resources.get(resource.value);
+      const target = resources.get(object.value);
+      const alternative = target?.variants && resource.value === object.value;
+      const prior = catalog.manualPrices?.[`${row.dataset.sourceItem}:${resource.value}`];
+      const requestKind = kind.value === "provide" ? "operational" : kind.value;
+      const quantityBasis = basis.value || (["total", "additional"].includes(selected?.basis)
+        ? selected.basis : requestKind === "annual" ? "total" : "additional");
+      const manual = prior?.kind === requestKind && prior.basis === quantityBasis
+        && prior.alternative === field("alternative").value.trim();
+      const price = manual ? prior : (!alternative && selected?.rates[year.value]);
+      group("budget").querySelector("input").value = price
+        ? `${format.format(Number(price.rate))} ${price.currency === "RUB" ? "₽" : price.currency}`
+        : "—";
+      row.querySelector("[data-rate-unit]").textContent = price
+        ? `За ${selected.unit} · ${price.period === "year" ? "за год" : "разово"}${manual ? " · уточнено ДИТ" : ""}`
+        : "";
+    }
+
     function update({ prefill = false } = {}) {
       const release = kind.value === "release";
       const available = catalog.resources.filter(item => !release || item.release);
@@ -204,7 +229,6 @@ if (form) {
       if (target?.variants) setOptions(resource, "Выберите вариант", variants, resourceId);
       else setOptions(resource, "Выберите объект", target ? [[target.id, target.name]] : [], target?.id);
       resourceId = resource.value;
-      const selected = resources.get(resourceId);
       const alternative = Boolean(target?.variants && resourceId === objectId);
       group("resource").querySelector("label").textContent = "Вариант";
       group("resource").hidden = !target?.variants && !group("resource").querySelector(".errorlist");
@@ -216,14 +240,7 @@ if (form) {
           : `Количество${target?.unit ? ` · ${target.unit}` : ""}`;
       quantity.inputMode = equipment || isWaf ? "numeric" : "decimal";
       group("budget").hidden = !standard || release;
-      const rate = selected?.rates[year.value];
-      const price = rate && !alternative;
-      group("budget").querySelector("input").value = price
-        ? `${format.format(Number(rate.rate))} ${rate.currency === "RUB" ? "₽" : rate.currency}`
-        : "—";
-      row.querySelector("[data-rate-unit]").textContent = price
-        ? `За ${selected.unit} · ${rate.period === "year" ? "за год" : "разово"}`
-        : "";
+      updateRate();
       setGroup(group("alternative"), alternative);
       setGroup(group("quarter"), standard && !release && (equipment || ["SW", "G"].includes(target?.categoryCode)));
       const firstQuarter = Number(kind.value === "annual" ? 1 : year.dataset.currentQuarter);
@@ -313,6 +330,7 @@ if (form) {
       field("alternative").value = "";
       update();
     });
+    field("alternative").addEventListener("input", updateRate);
     machine.addEventListener("change", () => {
       for (const key of ["vm_name", "vcpu", "ram", "hdd"]) field(key).value = "";
       updateVm();

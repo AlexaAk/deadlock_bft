@@ -54,11 +54,13 @@ from core.queries import (
 )
 from core.services.cost_totals import cost_totals
 from core.services.dashboard import department_budget, request_counts
-from core.services.estimates import estimate_positions, resource_prices
+from core.services.estimates import resource_prices
 from core.services.requests import (
     DraftConflict,
     InvalidRelease,
     UnavailableResource,
+    estimate_request_positions,
+    previous_manual_prices,
     save_request,
     target_year,
 )
@@ -67,6 +69,7 @@ from core.services.workflow import (
     WorkflowConflict,
     apply_workflow,
     available_actions,
+    item_decisions,
     status_choices,
 )
 
@@ -329,36 +332,51 @@ def _request_detail(request, pk, *, error=None, form=None, status=200):
             {"detail_missing": True},
             status=404,
         )
+    components = [
+        component for item in entry.current_items for component in item.components.all()
+    ]
     totals = cost_totals(
         (
             component.provided_estimate_amount,
             component.provided_estimate_currency,
             component.provided_estimate_period,
         )
-        for item in entry.current_items
-        for component in item.components.all()
+        for component in components
     )
     events = list(entry.events.all())
-    position_notes = defaultdict(list)
-    for event in events:
-        if event.action == RequestAction.ITEM_NOTE and event.item_id:
-            position_notes[event.item_id].append(event)
+    decisions = item_decisions(entry, events)
+    position_notes = _position_feedback(events, decisions)
+    submitted_action = form["action"].value() if form is not None else None
+    submitted_item = form["item"].value() if submitted_action else None
     for item in entry.current_items:
         item.feedback = position_notes.get(item.pk, ())
+        item.decision = decisions.get(item.pk)
+        item.decision_value = {
+            RequestAction.ITEM_APPROVED: "approve_item",
+            RequestAction.ITEM_REJECTED: "reject_item",
+        }.get(item.decision.action if item.decision else None, "")
+        if str(item.pk) == submitted_item and submitted_action in (
+            "approve_item",
+            "reject_item",
+            "note",
+        ):
+            item.decision_value = submitted_action
+            item.decision_comment = form["comment"].value() or ""
     approved_items = {
-        event.item_id
-        for event in events
-        if event.action == RequestAction.ITEM_APPROVED
-        and event.after_data.get("version") == entry.version
+        item_id
+        for item_id, decision in decisions.items()
+        if decision.action == RequestAction.ITEM_APPROVED
     }
-    components = [
-        component for item in entry.current_items for component in item.components.all()
-    ]
+    reasons = {item.reason for item in entry.current_items}
+    request_reason = next(iter(reasons)) if len(reasons) == 1 else ""
+    quarters = defaultdict(list)
+    for number, item in enumerate(entry.current_items, 1):
+        if quarter := item.form_data.get("quarter"):
+            quarters[quarter].append(str(number))
     actions = available_actions(request.user, entry)
     choices, blockers = status_choices(
         entry, actions, approved_items, actor=request.user
     )
-    submitted_action = form["action"].value() if form is not None else None
     failed_estimate_component = None
     if submitted_action == "estimate":
         submitted_component = form["component"].value()
@@ -373,7 +391,7 @@ def _request_detail(request, pk, *, error=None, form=None, status=200):
         None,
     )
     resource_rows = []
-    if actions.intersection({"review", "start", "fulfill"}):
+    if actions.intersection({"review", "approve", "start", "fulfill"}):
         resource_ids = {row.resource_id for row in components}
         allocations = {
             row.resource_id: row.quantity
@@ -415,6 +433,12 @@ def _request_detail(request, pk, *, error=None, form=None, status=200):
         {
             "entry": entry,
             "totals": totals,
+            "cost_items": components,
+            "request_reason": request_reason,
+            "quarters": [
+                (quarter, ", ".join(positions))
+                for quarter, positions in quarters.items()
+            ],
             "closed_year": entry.year < timezone.localdate().year,
             "can_edit": may_edit_request(request.user, entry),
             "actions": actions,
@@ -432,6 +456,24 @@ def _request_detail(request, pk, *, error=None, form=None, status=200):
         },
         status=status,
     )
+
+
+def _position_feedback(events, decisions):
+    feedback = defaultdict(list)
+    for event in events:
+        if (
+            event.item_id
+            and event.comment
+            and (
+                event.action == RequestAction.ITEM_NOTE
+                or (
+                    event.action == RequestAction.ITEM_REJECTED
+                    and decisions.get(event.item_id) == event
+                )
+            )
+        ):
+            feedback[event.item_id].append(event)
+    return feedback
 
 
 @login_required(login_url="workspace-db:login")
@@ -465,6 +507,7 @@ def request_create(request, pk=None):
     initial = {"kind": "provide"}
     initial_rows = []
     return_reason = None
+    manual_prices = {}
     if pk is not None:
         entry = get_object_or_404(
             with_current_items(visible_requests(request.user)),
@@ -486,6 +529,7 @@ def request_create(request, pk=None):
             return_reason = (
                 entry.events.filter(action="returned").order_by("-pk").first()
             )
+            manual_prices = previous_manual_prices(entry)
         items = entry.current_items
         initial = {
             "kind": "provide" if entry.kind == RequestKind.OPERATIONAL else entry.kind,
@@ -496,6 +540,19 @@ def request_create(request, pk=None):
             "revision": latest.pk,
         }
         initial_rows = [initial_position(item, entry.year) for item in items]
+        if entry.status == RequestStatus.REWORK:
+            events = list(
+                entry.events.filter(after_data__version=entry.version).select_related(
+                    "actor"
+                )
+            )
+            decisions = item_decisions(entry, events)
+            feedback = _position_feedback(events, decisions)
+            for position in initial_rows:
+                item_id = position["source_item_id"]
+                decision = decisions.get(item_id)
+                if decision is None or decision.action != RequestAction.ITEM_APPROVED:
+                    position["feedback"] = feedback.get(item_id, ())
     department = entry.department if entry else request.user.department
     data = request.POST if request.method == "POST" else None
     form = RequestForm(data, initial=initial, department_id=department.pk)
@@ -522,7 +579,7 @@ def request_create(request, pk=None):
                 return HttpResponseBadRequest()
             year = form.cleaned_data.get("year")
             estimates = (
-                _request_estimates(department.pk, kind, year, rows)
+                _request_estimates(department.pk, kind, year, rows, manual_prices)
                 if kind and year
                 else []
             )
@@ -543,13 +600,7 @@ def request_create(request, pk=None):
                 for row in rows
                 if row.cleaned_data and not row.cleaned_data.get("DELETE")
             ]
-            positions = [
-                {
-                    **row.cleaned_data,
-                    "source_item_id": row.initial.get("source_item_id"),
-                }
-                for row in active_rows
-            ]
+            positions = [_position_data(row) for row in active_rows]
             kind = form.cleaned_data["kind"]
             if kind == RequestKind.RELEASE:
                 for row in active_rows:
@@ -568,6 +619,7 @@ def request_create(request, pk=None):
                         kind,
                         form.cleaned_data["year"],
                         rows,
+                        manual_prices,
                     )
                 else:
                     try:
@@ -612,7 +664,23 @@ def request_create(request, pk=None):
             "current_quarter": (timezone.localdate().month - 1) // 3 + 1,
             "entry": entry,
             "return_reason": return_reason,
-            "catalog": position_catalog(department.pk),
+            "catalog": {
+                **position_catalog(department.pk),
+                "manualPrices": {
+                    f"{item_id}:{resource_id}": {
+                        "rate": str(price.rate),
+                        "currency": price.currency,
+                        "period": price.billing_period,
+                        "basis": previous.quantity_basis,
+                        "alternative": previous.item.form_data.get("alternative", ""),
+                        "kind": entry.kind,
+                    }
+                    for (item_id, resource_id), (
+                        previous,
+                        price,
+                    ) in manual_prices.items()
+                },
+            },
             "department": department,
             "recipient_create_url": reverse("workspace-db:employee-create")
             + f"?department={department.pk}",
@@ -629,15 +697,21 @@ def request_create(request, pk=None):
     )
 
 
-def _request_estimates(department_id, kind, year, rows):
+def _position_data(row):
+    return {**row.cleaned_data, "source_item_id": row.initial.get("source_item_id")}
+
+
+def _request_estimates(department_id, kind, year, rows, manual_prices):
     positions = [
-        row.cleaned_data
+        _position_data(row)
         for row in rows
         if row.cleaned_data and not row.cleaned_data.get("DELETE") and not row.errors
     ]
     return [
         estimate
-        for group in estimate_positions(department_id, kind, year, positions)
+        for group in estimate_request_positions(
+            department_id, kind, year, positions, manual_prices=manual_prices
+        )
         for estimate in group
     ]
 
@@ -662,7 +736,7 @@ def initial_position(item, year):
         "request_year": year,
         "source_item_id": item.pk,
         "resource": primary.resource_id,
-        "quantity": primary.requested_qty,
+        "quantity": format(primary.requested_qty.normalize(), "f"),
         "basis": primary.quantity_basis,
         "recipients": [recipient.pk for recipient in item.recipients.all()],
         **{
@@ -680,7 +754,9 @@ def initial_position(item, year):
             vm_name=metadata.get("vm_name"),
         )
         for component in components:
-            fields[VM_FIELDS[component.resource.form_role]] = component.requested_qty
+            fields[VM_FIELDS[component.resource.form_role]] = format(
+                component.requested_qty.normalize(), "f"
+            )
     elif primary.resource.form_role in (
         ResourceFormRole.LLM_USERS,
         ResourceFormRole.LLM_TOKENS,

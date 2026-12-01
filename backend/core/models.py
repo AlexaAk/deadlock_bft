@@ -71,6 +71,7 @@ class RequestAction(models.TextChoices):
     CANCELLED = "cancelled", "Отменена"
     RELEASED = "released", "Освобождена"
     ITEM_APPROVED = "item_approved", "Позиция согласована"
+    ITEM_REJECTED = "item_rejected", "Позиция отклонена"
     PRICE_ESTIMATED = "price_estimated", "Стоимость уточнена ДИТ"
     CANCELLATION_REQUESTED = "cancellation_requested", "Запрошена отмена"
     ITEM_NOTE = "item_note", "Замечание к позиции"

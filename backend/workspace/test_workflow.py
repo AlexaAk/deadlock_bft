@@ -128,6 +128,78 @@ class ProvisionWorkflowTests(TestCase):
         self.action(entry, self.author, "close")
         self.assertEqual(entry.status, "closed")
 
+    def test_latest_item_decision_controls_approval_and_return_feedback(self):
+        entry = self.submit(kind="annual", **{"rows-0-basis": "total"})
+        item = entry.items.get()
+        self.action(entry, self.reviewer, "review")
+        self.action(entry, self.director, "approve_item", item=item.pk)
+        self.action(
+            entry,
+            self.director,
+            "reject_item",
+            item=item.pk,
+            comment="Уточните вариант",
+        )
+        self.action(entry, self.director, "approve", expected=409)
+        self.action(entry, self.director, "return")
+        self.client.force_login(self.author)
+        self.assertContains(
+            self.client.get(f"/workspace/requests/{entry.pk}/edit/"), "Уточните вариант"
+        )
+
+    def test_manual_rate_survives_resubmission_and_uses_the_new_quantity(self):
+        entry = self.submit()
+        old = entry.items.get().components.get()
+        self.action(
+            entry,
+            self.reviewer,
+            "estimate",
+            component=old.pk,
+            rate="125",
+            period="once",
+            source="Коммерческое предложение",
+            comment="Уточнена ставка",
+        )
+        self.action(entry, self.reviewer, "return", comment="Уточните количество")
+        self.client.force_login(self.author)
+        self.assertRedirects(
+            self.client.post(
+                f"/workspace/requests/{entry.pk}/edit/",
+                self.payload(
+                    revision=entry.events.latest("pk").pk,
+                    **{"rows-0-quantity": 3, "rows-INITIAL_FORMS": 1},
+                ),
+            ),
+            f"/workspace/requests/{entry.pk}/",
+        )
+        current = entry.items.get(submission_version=2).components.get()
+        self.assertEqual(current.provided_estimate_amount, 375)
+        self.assertEqual(current.provided_estimate_source, "Коммерческое предложение")
+        self.assertEqual(current.provided_estimate_stage, "dit_estimated")
+        old.refresh_from_db()
+        self.assertEqual(old.provided_estimate_amount, 250)
+        self.action(entry, self.reviewer, "review")
+        self.action(
+            entry, self.director, "return", comment="Уточните количество ещё раз"
+        )
+        self.client.force_login(self.author)
+        self.assertRedirects(
+            self.client.post(
+                f"/workspace/requests/{entry.pk}/edit/",
+                self.payload(
+                    revision=entry.events.latest("pk").pk,
+                    **{"rows-0-quantity": 4, "rows-INITIAL_FORMS": 1},
+                ),
+            ),
+            f"/workspace/requests/{entry.pk}/",
+        )
+        self.assertEqual(
+            entry.items.get(submission_version=3)
+            .components.get()
+            .provided_estimate_amount,
+            500,
+        )
+
     def test_repeated_total_resources_use_current_allocation_once(self):
         Allocation.objects.filter(resource=self.resource).update(quantity=3)
         entry = self.submit(

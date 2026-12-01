@@ -20,6 +20,14 @@ ZERO = Decimal(0)
 
 
 @dataclass(frozen=True)
+class ManualPrice:
+    rate: Decimal
+    currency: str
+    billing_period: str
+    source_ref: str
+
+
+@dataclass(frozen=True)
 class Estimate:
     resource: Resource
     requested_qty: Decimal
@@ -29,7 +37,7 @@ class Estimate:
     additional: Decimal | None
     balance: Decimal | None
     deficit: Decimal | None
-    tariff: Tariff | None
+    tariff: Tariff | ManualPrice | None
     provided_cost: Decimal | None
     additional_cost: Decimal | None
 
@@ -48,8 +56,9 @@ class Estimate:
             else "unknown",
         }
         if self.tariff:
+            if isinstance(self.tariff, Tariff):
+                fields["tariff"] = self.tariff
             fields.update(
-                tariff=self.tariff,
                 tariff_rate=self.tariff.rate,
                 tariff_unit=self.resource.unit,
                 tariff_currency=self.tariff.currency,
@@ -60,6 +69,8 @@ class Estimate:
                     fields[f"{prefix}_estimate_currency"] = self.tariff.currency
                     fields[f"{prefix}_estimate_period"] = self.tariff.billing_period
                     fields[f"{prefix}_estimate_source"] = self.tariff.source_ref
+                    if isinstance(self.tariff, ManualPrice):
+                        fields[f"{prefix}_estimate_stage"] = "dit_estimated"
         return fields
 
 
@@ -168,11 +179,11 @@ def estimate_component(
             if allocated is not None and annual is not None:
                 covered = min(to_provide, max(ZERO, annual - allocated - pending))
                 additional = to_provide - covered
-    tariff = (
-        resource_tariff(resource, year)
-        if kind != RequestKind.RELEASE and not resource.has_variants
-        else None
-    )
+    tariff = None
+    if kind != RequestKind.RELEASE:
+        tariff = row.get("manual_price")
+        if tariff is None and not resource.has_variants:
+            tariff = resource_tariff(resource, year)
     priced_qty = quantity if kind == RequestKind.ANNUAL else to_provide
     return Estimate(
         resource,

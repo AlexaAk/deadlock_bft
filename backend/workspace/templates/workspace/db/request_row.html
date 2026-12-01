@@ -1,5 +1,13 @@
-<fieldset class="ws-position">
+<fieldset class="ws-position"{% if fields.initial.source_item_id %} data-source-item="{{ fields.initial.source_item_id|stringformat:'d' }}"{% endif %}>
   <legend class="ws-position__legend">Позиция{% if number %} {{ number }}{% endif %}</legend>
+  {% if fields.initial.feedback %}
+    <div class="bft-alert bft-alert--info">
+      <div>
+        <strong>Замечания к позиции</strong>
+        <ul>{% for event in fields.initial.feedback %}<li>{{ event.actor.display_name }}: {{ event.comment }}</li>{% endfor %}</ul>
+      </div>
+    </div>
+  {% endif %}
   <button class="bft-btn bft-btn--ghost bft-btn--sm ws-position__remove" type="button" data-position-remove aria-label="Убрать позицию" hidden>
     <svg aria-hidden="true"><use href="#i-close"></use></svg>Убрать позицию
   </button>

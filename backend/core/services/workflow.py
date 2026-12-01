@@ -1,5 +1,6 @@
 from collections import defaultdict
 from decimal import Decimal
+from operator import attrgetter
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
@@ -43,6 +44,7 @@ STAGES = {
     "review": (S.ON_REVIEW,),
     "estimate": (S.ON_REVIEW,),
     "approve_item": (S.ON_APPROVAL,),
+    "reject_item": (S.ON_APPROVAL,),
     "approve": (S.ON_APPROVAL,),
     "start": (S.APPROVED,),
     "fulfill": (S.IN_PROGRESS,),
@@ -76,7 +78,7 @@ def _permitted(actor, entry, action):
         return actor.pk == entry.author_id and has_role(actor, APPLICANT)
     if actor.pk == entry.author_id:
         return False
-    if action in ("approve", "approve_item") or (
+    if action in ("approve", "approve_item", "reject_item") or (
         action in ("return", "note") and entry.status == S.ON_APPROVAL
     ):
         return actor.pk == entry.approver_id and has_role(actor, IT_DIRECTOR)
@@ -211,6 +213,22 @@ def _event(entry, actor, action, *, status=None, item=None, comment="", **data):
 
 def _version_events(entry, action):
     return entry.events.filter(action=action, after_data__version=entry.version)
+
+
+def item_decisions(entry, events=None):
+    if events is None:
+        events = entry.events.filter(
+            action__in=(A.ITEM_APPROVED, A.ITEM_REJECTED),
+            after_data__version=entry.version,
+        ).order_by("pk")
+    else:
+        events = sorted(events, key=attrgetter("pk"))
+    return {
+        event.item_id: event
+        for event in events
+        if event.action in (A.ITEM_APPROVED, A.ITEM_REJECTED)
+        and event.after_data.get("version") == entry.version
+    }
 
 
 def _check_cancellation(entry):
@@ -625,6 +643,7 @@ def _price(entry, actor, states, fields):
     if amount >= Decimal("1e16") or amount != amount.quantize(Decimal("0.01")):
         raise ValidationError("Сумма должна помещаться в поле и быть точной до копеек.")
     previous = row.provided_estimate_amount
+    previous_currency = row.provided_estimate_currency
     row.provided_estimate_amount = amount
     row.provided_estimate_stage = "dit_estimated"
     row.provided_estimate_currency = "RUB"
@@ -650,6 +669,7 @@ def _price(entry, actor, states, fields):
         component_id=row.pk,
         provided_cost=str(amount),
         previous_cost=str(previous) if previous is not None else None,
+        previous_currency=previous_currency,
         tariff_currency="RUB",
         tariff_period=period,
         tariff_source=source,
@@ -686,8 +706,22 @@ def apply_workflow(actor, pk, fields):
     ):
         raise WorkflowConflict("Этап уже изменился или действие не разрешено.")
     comment = fields.get("comment", "")
+    if action == "return" and entry.status == S.ON_APPROVAL and not comment:
+        if any(
+            event.action == A.ITEM_REJECTED for event in item_decisions(entry).values()
+        ):
+            comment = "Проверьте замечания к отклонённым позициям."
     if (
-        action in ("return", "fulfill", "estimate", "note", "cancel", "request_cancel")
+        action
+        in (
+            "return",
+            "fulfill",
+            "estimate",
+            "note",
+            "cancel",
+            "request_cancel",
+            "reject_item",
+        )
         and not comment
     ):
         raise ValidationError("Укажите причину или результат действия.")
@@ -703,13 +737,26 @@ def apply_workflow(actor, pk, fields):
     if action == "return":
         _event(entry, actor, A.RETURNED, status=S.REWORK, comment=comment)
         return entry
-    if action == "note":
+    if action in ("note", "approve_item", "reject_item"):
         item = entry.items.filter(
             pk=fields.get("item"), submission_version=entry.version
         ).first()
         if item is None:
             raise ValidationError("Выберите позицию текущей версии.")
-        _event(entry, actor, A.ITEM_NOTE, item=item, comment=comment)
+        item_action = {
+            "note": A.ITEM_NOTE,
+            "approve_item": A.ITEM_APPROVED,
+            "reject_item": A.ITEM_REJECTED,
+        }[action]
+        if action != "note":
+            previous = item_decisions(entry).get(item.pk)
+            if (
+                previous
+                and previous.action == item_action
+                and (not comment or comment == previous.comment)
+            ):
+                return entry
+        _event(entry, actor, item_action, item=item, comment=comment)
         return entry
     if action == "close":
         if entry.kind == RequestKind.RELEASE:
@@ -744,7 +791,7 @@ def apply_workflow(actor, pk, fields):
             for item in {row.item_id: row.item for row in components}.values():
                 _event(entry, actor, A.ITEM_APPROVED, item=item, comment=comment)
             _approval(entry, actor, states, comment, financial=False)
-    elif action in ("approve", "approve_item"):
+    elif action == "approve":
         review = _version_events(entry, A.SENT_TO_APPROVAL).last()
         if review is None or review.after_data.get("checked") != _scope_snapshot(
             states
@@ -752,22 +799,14 @@ def apply_workflow(actor, pk, fields):
             raise WorkflowConflict(
                 "Текущие объёмы изменились. Верните заявку на проверку."
             )
-        approved = set(
-            _version_events(entry, A.ITEM_APPROVED).values_list("item_id", flat=True)
-        )
-        items = {row.item_id: row.item for row in components}
-        if action == "approve_item":
-            item_id = fields.get("item")
-            if item_id not in items:
-                raise ValidationError("Выберите позицию текущей версии.")
-            if item_id not in approved:
-                _event(
-                    entry, actor, A.ITEM_APPROVED, item=items[item_id], comment=comment
-                )
-        else:
-            if not set(items).issubset(approved):
-                raise WorkflowConflict("Сначала согласуйте каждую позицию.")
-            _approval(entry, actor, states, comment, financial=True)
+        approved = {
+            item_id
+            for item_id, decision in item_decisions(entry).items()
+            if decision.action == A.ITEM_APPROVED
+        }
+        if not {row.item_id for row in components}.issubset(approved):
+            raise WorkflowConflict("Сначала согласуйте каждую позицию.")
+        _approval(entry, actor, states, comment, financial=True)
     else:
         pools = _check_execution(entry, states)
         if action == "start":
