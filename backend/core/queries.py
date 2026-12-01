@@ -52,12 +52,37 @@ def catalog_tariffs(actor):
     )
 
 
+def _current_items():
+    return RequestItem.objects.filter(
+        submission_version=F("request__version"),
+    ).select_related("category")
+
+
 def with_current_items(requests):
-    items = RequestItem.objects.filter(submission_version=F("request__version"))
-    items = items.select_related("category").prefetch_related("components__resource")
+    items = _current_items().prefetch_related("components__resource")
     return requests.prefetch_related(
         Prefetch("items", queryset=items, to_attr="current_items"),
     )
+
+
+def request_list_rows(entries):
+    entries = entries.select_related("department").prefetch_related(
+        Prefetch("items", queryset=_current_items(), to_attr="current_items"),
+    )
+    return [
+        {
+            "entry": entry,
+            "categories": tuple(
+                {
+                    item.category_id: item.category for item in entry.current_items
+                }.values()
+            ),
+            "status_label": entry.get_status_display()
+            if entry.status in RequestStatus.values
+            else "—",
+        }
+        for entry in entries
+    ]
 
 
 def dashboard_requests(actor, year, *, future):

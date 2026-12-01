@@ -88,13 +88,13 @@ class DatabaseWorkspaceTests(TestCase):
         other_session = Client()
         other_session.force_login(self.author)
         self.assertContains(
-            other_session.get("/workspace/requests/"), "Причина закупки"
+            other_session.get("/workspace/requests/"), f"БФТ-{entry.pk}"
         )
         self.assertContains(other_session.get(response.url), "Тестовый ресурс")
         other_session.force_login(self.outsider)
         self.assertEqual(other_session.get(response.url).status_code, 404)
         self.assertNotContains(
-            other_session.get("/workspace/requests/"), "Причина закупки"
+            other_session.get("/workspace/requests/"), f"БФТ-{entry.pk}"
         )
 
     def test_invalid_quantity_does_not_save(self):

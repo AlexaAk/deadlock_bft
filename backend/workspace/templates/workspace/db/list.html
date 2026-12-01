@@ -1,35 +1,83 @@
 {% extends "workspace/db/base.html" %}
+{% load static workspace_ui %}
 
-{% block title %}Заявки{% endblock %}
+{% block title %}Заявки подразделений{% endblock %}
 {% block content %}
-  <h1>Заявки подразделения «{{ user.department.name }}»</h1>
-  <search>
-    <form method="get" action="{% url 'workspace-db:request-list' %}" aria-label="Фильтр заявок">
-      <label for="request-status">Статус</label>
-      <select class="bft-select" name="status" id="request-status">
-        <option value="">Все статусы</option>
-        {% for value, label in statuses %}
-          <option value="{{ value }}"{% if status == value %} selected{% endif %}>{{ label }}</option>
-        {% endfor %}
-      </select>
-      <button class="bft-btn bft-btn--secondary" type="submit">Применить</button>
-    </form>
-  </search>
-  <div class="bft-table-wrap">
-    <table class="bft-table">
-      <thead><tr><th scope="col">Заявка</th><th scope="col">Обоснование</th><th scope="col">Год</th><th scope="col">Статус</th></tr></thead>
-      <tbody>
-      {% for entry in entries %}
-        <tr>
-          <th scope="row"><a href="{% url 'workspace-db:request-detail' entry.pk %}">БФТ-{{ entry.pk }}</a></th>
-          <td>{% with item=entry.current_items|first %}{{ item.reason|default:"—" }}{% endwith %}</td>
-          <td>{{ entry.year }}</td>
-          <td>{{ entry.get_status_display }}</td>
-        </tr>
-      {% empty %}
-        <tr><td colspan="4">Заявок нет.</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
+  <div class="ws-request-list" data-request-list>
+    <header class="bft-page-header">
+      <h1 class="bft-page-header__title">Заявки подразделений</h1>
+      {% if can_create %}
+        <div class="bft-page-header__actions">
+          <a class="bft-btn bft-btn--primary ws-list-action" href="{% url 'workspace-db:request-create' %}">Новая заявка</a>
+        </div>
+      {% endif %}
+    </header>
+    {% if detail_missing %}
+      <p class="bft-card">Заявка не найдена или недоступна. <a href="{% url 'workspace-db:request-list' %}">К списку заявок</a></p>
+    {% elif access_denied %}
+      <p class="bft-card" role="alert">Нет доступа к списку заявок.</p>
+    {% else %}
+      <section class="bft-card">
+        <search>
+          <form method="get" class="ws-inline-form" action="{% url 'workspace-db:request-list' %}" aria-label="Фильтр заявок" data-request-list-filter>
+            <label for="request-status">Статус заявки</label>
+            <select class="bft-select" name="status" id="request-status"{% if filter_error %} aria-invalid="true" aria-describedby="request-filter-error"{% endif %}>
+              <option value="">Все статусы</option>
+              {% for value, label in statuses %}
+                <option value="{{ value }}"{% if status == value %} selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <button class="bft-btn bft-btn--primary ws-list-action" type="submit">Показать</button>
+          </form>
+        </search>
+        <p role="status" data-request-list-loading hidden>Загружаем заявки…</p>
+        <div data-request-list-result>
+          {% if filter_error %}
+            <p id="request-filter-error" role="alert">Неизвестный статус заявки. Выберите значение из списка.</p>
+          {% elif load_error %}
+            <p role="alert">Не удалось загрузить список заявок.</p>
+            <a class="bft-btn bft-btn--secondary" data-request-list-retry href="{% url 'workspace-db:request-list' %}{% if status %}?status={{ status|urlencode }}{% endif %}">Повторить запрос</a>
+          {% else %}
+            <p class="bft-caption ws-list-count">Найдено: {{ found }}</p>
+            {% if rows %}
+              <div class="bft-table-scroll ws-list-scroll" tabindex="0" role="region" aria-label="Таблица заявок подразделений">
+                <table class="bft-table">
+                  <thead><tr>
+                    <th scope="col">Заявка</th>
+                    <th scope="col">Подразделение</th>
+                    <th scope="col">Категории ресурсов</th>
+                    <th scope="col">Вид заявки</th>
+                    <th scope="col">Статус</th>
+                  </tr></thead>
+                  <tbody>
+                    {% for row in rows %}
+                      <tr>
+                        <th scope="row"><a href="{% url 'workspace-db:request-detail' row.entry.pk %}">
+                          БФТ-{{ row.entry.pk }} <span class="bft-caption">Название не указано</span>
+                        </a></th>
+                        <td>{{ row.entry.department.name }}</td>
+                        <td>
+                          {% for category in row.categories %}
+                            <span class="ws-category-tag">{{ category.name }}</span>
+                          {% empty %}—{% endfor %}
+                        </td>
+                        <td>{% if row.entry.kind == "annual" %}Годовая <span class="bft-caption">Осенний бюджет</span>{% elif row.entry.kind == "operational" %}Предоставление{% elif row.entry.kind == "release" %}Освобождение{% else %}—{% endif %}</td>
+                        <td><span class="bft-badge bft-badge--{{ row.status_label|status_tone }}">{{ row.status_label }}</span></td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% elif status %}
+              <p>Нет заявок с таким статусом. <a href="{% url 'workspace-db:request-list' %}">Все статусы</a></p>
+            {% else %}
+              <p>Заявок пока нет.</p>
+            {% endif %}
+          {% endif %}
+        </div>
+      </section>
+    {% endif %}
   </div>
 {% endblock %}
+
+{% block scripts %}<script src="{% static 'workspace/request_list.js' %}" defer></script>{% endblock %}

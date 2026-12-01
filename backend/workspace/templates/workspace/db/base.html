@@ -18,7 +18,7 @@
   {% if user.is_authenticated %}
     <nav class="bft-nav">
       <a class="bft-nav__item" href="{% url 'workspace-db:dashboard' %}"{% if request.resolver_match.url_name == "dashboard" %} aria-current="page"{% endif %}>Сводка</a>
-      <a class="bft-nav__item" href="{% url 'workspace-db:request-create' %}"{% if request.resolver_match.url_name == "request-create" %} aria-current="page"{% endif %}>Создание обращения</a>
+      {% if not access_denied %}<a class="bft-nav__item" href="{% url 'workspace-db:request-create' %}"{% if request.resolver_match.url_name == "request-create" %} aria-current="page"{% endif %}>Создание обращения</a>{% endif %}
       <a class="bft-nav__item" href="{% url 'workspace-db:request-list' %}"{% if request.resolver_match.url_name == "request-list" %} aria-current="page"{% endif %}>Список заявок</a>
       <a class="bft-nav__item" href="{% url 'workspace-db:costs' %}"{% if request.resolver_match.url_name == "costs" %} aria-current="page"{% endif %}>Ресурсы</a>
     </nav>

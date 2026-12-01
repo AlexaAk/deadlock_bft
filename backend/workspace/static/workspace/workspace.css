@@ -44,6 +44,49 @@ body.bft-app {
   outline: 2px solid var(--bft-focus);
   outline-offset: 2px;
 }
+.ws-request-list .bft-page-header {
+  margin-block-end: var(--bft-space-16);
+}
+.ws-list-action {
+  --btn-bg: #6236ab;
+  --btn-border: #6236ab;
+  min-inline-size: 0;
+}
+.ws-list-action:hover {
+  background-color: #502b8d;
+  border-color: #502b8d;
+  color: var(--bft-white);
+}
+.ws-list-count {
+  margin-block: var(--bft-space-16);
+}
+.ws-list-scroll {
+  max-inline-size: 100%;
+}
+.ws-list-scroll table {
+  table-layout: fixed;
+  min-inline-size: 40rem;
+}
+.ws-list-scroll th,
+.ws-list-scroll td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ws-list-scroll th[scope="row"] {
+  background-color: var(--bft-white);
+}
+.ws-list-scroll .bft-caption {
+  display: block;
+}
+.ws-list-scroll .ws-category-tag {
+  max-inline-size: 100%;
+}
+.ws-list-scroll .bft-badge {
+  height: auto;
+  min-height: var(--bft-badge-height);
+  max-inline-size: 100%;
+  white-space: normal;
+}
 .ws-inline-form {
   display: flex;
   align-items: center;

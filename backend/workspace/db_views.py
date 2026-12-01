@@ -3,7 +3,7 @@ import logging
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import DatabaseError
-from django.http import HttpResponse, HttpResponseBadRequest
+from django.http import Http404, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -16,6 +16,7 @@ from core.queries import (
     dashboard_allocations,
     dashboard_requests,
     department_resources,
+    request_list_rows,
     submitted_for_summary,
     with_current_items,
 )
@@ -92,30 +93,53 @@ def dashboard(request):
 @login_required(login_url="workspace-db:login")
 @require_safe
 def request_list(request):
-    entries = with_current_items(
-        visible_requests(request.user).select_related("author")
-    )
     status = request.GET.get("status", "")
-    if status in RequestStatus.values:
-        entries = entries.filter(status=status)
-    return render(
-        request,
-        "workspace/db/list.html",
-        {
-            "entries": entries,
-            "statuses": RequestStatus.choices,
-            "status": status,
-        },
-    )
+    context = {"statuses": RequestStatus.choices, "status": status}
+    response_status = 200
+    try:
+        entries = visible_requests(request.user)
+        context["can_create"] = True  # Та же политика заявителя, что в форме.
+        if (status and status not in RequestStatus.values) or len(
+            request.GET.getlist("status")
+        ) > 1:
+            context["filter_error"] = True
+            response_status = 400
+        else:
+            rows = request_list_rows(
+                entries.filter(status=status) if status else entries
+            )
+            if len({row["entry"].pk for row in rows}) != len(rows):
+                logger.error("Дублирующийся ID в рабочем списке заявок")
+                context["load_error"] = True
+                response_status = 503
+            else:
+                context["rows"] = rows
+                context["found"] = len(rows)
+    except PermissionDenied:
+        context["access_denied"] = True
+        response_status = 403
+    except DatabaseError:
+        logger.exception("Ошибка чтения рабочего списка заявок")
+        context["load_error"] = True
+        response_status = 503
+    return render(request, "workspace/db/list.html", context, status=response_status)
 
 
 @login_required(login_url="workspace-db:login")
 @require_safe
 def request_detail(request, pk):
     entries = visible_requests(request.user).select_related("department", "author")
-    entry = get_object_or_404(
-        with_current_items(entries).prefetch_related("events__actor"), pk=pk
-    )
+    try:
+        entry = get_object_or_404(
+            with_current_items(entries).prefetch_related("events__actor"), pk=pk
+        )
+    except Http404:
+        return render(
+            request,
+            "workspace/db/list.html",
+            {"detail_missing": True},
+            status=404,
+        )
     totals = cost_totals(
         (
             component.provided_estimate_amount,
