@@ -1,0 +1,53 @@
+{% extends "prototypes/base.html" %}
+{% block title %}Свод годовых планов{% endblock %}
+{% block content %}
+  <h1>Свод годовых планов</h1>
+  <p class="lead muted">Демонстрационные итоги по рассмотренным планам подразделений.</p>
+  <section class="panel" aria-labelledby="summary-title">
+    <h2 id="summary-title">Выберите год и версию среза</h2>
+    <form class="fields" data-demo method="post" action="{% url 'prototype-summary' %}" aria-labelledby="summary-title" id="annual-summary">
+      <div class="field">
+        <label for="summary-year">Год планирования</label>
+        <select id="summary-year" name="year">
+          <option value="2027">2027</option>
+          <option value="2028">2028</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="summary-version">Версия среза</label>
+        <select id="summary-version" name="version">
+          <option value="reviewed">Рассмотренный срез</option>
+          <option value="archive">Архивный срез</option>
+        </select>
+      </div>
+      <div class="actions">
+        <button class="button primary" type="submit" data-feedback="Учебный свод обновлён. Бюджет не утверждён." disabled>Показать свод</button>
+      </div>
+      <p class="feedback" role="status"></p>
+    </form>
+  </section>
+  <section class="panel" id="summary-result" aria-labelledby="summary-caption" hidden>
+    <div class="table-region" role="region" aria-labelledby="summary-caption" tabindex="0">
+      <table>
+        <caption id="summary-caption">Учебный срез за 2027 год</caption>
+        <thead><tr><th scope="col">Подразделение</th><th scope="col">Ресурс</th><th scope="col">Количество</th><th scope="col">Оценка</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Дирекция ИТ</th><td>Виртуализация</td><td>10 vCPU</td><td>10 000 ₽</td></tr>
+          <tr><th scope="row">Дирекция разработок</th><td>Лицензии</td><td>4 шт.</td><td>20 000 ₽</td></tr>
+        </tbody>
+        <tfoot><tr><th scope="row" colspan="3">Итого по стоимости</th><td>30 000 ₽</td></tr></tfoot>
+      </table>
+    </div>
+  </section>
+  <script type="module">
+    const form = document.querySelector("#annual-summary");
+    const result = document.querySelector("#summary-result");
+    form.addEventListener("submit", () => {
+      result.hidden = form.elements.year.value !== "2027" ||
+        form.elements.version.value !== "reviewed";
+      if (result.hidden) {
+        form.querySelector("[role=status]").textContent = "Для выбранного года и версии учебных данных нет.";
+      }
+    });
+  </script>
+{% endblock %}

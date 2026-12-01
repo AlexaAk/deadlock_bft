@@ -1,0 +1,47 @@
+{% extends "prototypes/base.html" %}
+{% block title %}Заявки подразделений{% endblock %}
+{% block content %}
+  {% url 'prototype-detail' as detail_url %}
+  {% url 'request-prototype' as new_url %}
+  <h1>Заявки подразделений</h1>
+  <p class="lead muted">Отслеживайте статус потребностей и историю решений.</p>
+  <section class="panel">
+    <search aria-label="Фильтр списка заявок">
+      <form data-list-filter action="{% url 'prototype-list' %}" method="get" class="fields">
+        <div class="field">
+          <label for="request-status">Статус заявки</label>
+          <select id="request-status" name="status">
+            <option value="">Все статусы</option>
+            <option value="review">На согласовании</option>
+            <option value="revision">На доработке</option>
+            <option value="done">Закрыта</option>
+          </select>
+        </div>
+        <div class="actions">
+          <button class="button" type="submit" disabled>Показать</button>
+          {% if new_url %}<a class="button primary" href="{{ new_url }}">Новая заявка</a>{% endif %}
+        </div>
+        <p class="feedback" role="status"></p>
+      </form>
+    </search>
+  </section>
+  <section class="panel">
+    <div class="table-region" role="region" aria-labelledby="request-list-caption" tabindex="0">
+      <table>
+        <caption id="request-list-caption">Демонстрационные заявки</caption>
+        <thead><tr><th scope="col">Заявка</th><th scope="col">Подразделение</th><th scope="col">Статус</th></tr></thead>
+        <tbody>
+          <tr data-request-status="review">
+            <th scope="row">{% if detail_url %}<a href="{{ detail_url }}">DEMO-1042 · Расширение ВМ</a>{% else %}DEMO-1042 · Расширение ВМ{% endif %}</th>
+            <td>Дирекция ИТ</td><td><span class="badge">На согласовании</span></td>
+          </tr>
+          <tr data-request-status="revision">
+            <th scope="row">DEMO-1043 · Лицензии для команды</th>
+            <td>Дирекция разработок</td><td><span class="badge">На доработке</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p data-list-empty hidden>Нет заявок с таким статусом.</p>
+  </section>
+{% endblock %}

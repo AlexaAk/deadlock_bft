@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BFT Design System — UI Kit</title>
+  <link rel="stylesheet" href="bft.css">
+  <script src="bft.js" defer></script>
+  <style>
+    .bft-docs { background: var(--bft-gray-back); }
+    .bft-docs .bft-main { padding: 2rem; }
+    .bft-docs .bft-sidebar { top: 4rem; }
+    .bft-docs .bft-topbar { position: sticky; }
+    .bft-docs__section { scroll-margin-top: 5rem; }
+    .bft-docs__section + .bft-docs__section { margin-top: 3rem; }
+    .bft-docs__section > .bft-h2 { margin-bottom: .5rem; }
+    .bft-docs__lead { max-width: 52rem; color: var(--bft-text-secondary); }
+    .bft-docs__block { margin-top: 1.5rem; }
+    .bft-docs__block > .bft-label { display: block; margin-bottom: .75rem; }
+    .bft-docs__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 1rem; }
+    .bft-docs__split { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(18rem, .8fr); gap: 1.5rem; align-items: start; }
+    .bft-docs__note { padding: 1rem 1.25rem; border-left: 3px solid var(--bft-red); background: var(--bft-white); border-radius: 0 var(--bft-radius-input) var(--bft-radius-input) 0; color: var(--bft-text-secondary); font-size: var(--bft-fs-14); }
+    .bft-docs__note strong { color: var(--bft-ink); }
+    .bft-docs__swatch-copy { all: unset; cursor: pointer; display: block; width: 100%; text-align: left; }
+    .bft-docs__swatch-copy:focus-visible { outline: 2px solid var(--bft-focus); outline-offset: 2px; }
+    .bft-docs__specimen { padding: 1.25rem; border: 1px dashed var(--bft-border-strong); border-radius: var(--bft-radius-input); background: var(--bft-white); }
+    .bft-docs__specimen + .bft-docs__specimen { margin-top: .75rem; }
+    .bft-docs__state { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
+    .bft-docs__state .bft-btn { min-width: 0; }
+    .bft-docs__radius { display: flex; flex-wrap: wrap; gap: 1rem; }
+    .bft-docs__radius > div { text-align: center; font-size: var(--bft-fs-12); color: var(--bft-text-secondary); }
+    .bft-docs__radius span { display: block; width: 5rem; height: 5rem; margin: 0 auto .5rem; background: var(--bft-gray-btn); border: 1px solid var(--bft-border); }
+    .bft-docs__shadow { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1.5rem; }
+    .bft-docs__shadow div { padding: 1.5rem; border-radius: var(--bft-radius-input); background: var(--bft-white); font-size: var(--bft-fs-12); color: var(--bft-text-secondary); }
+    .bft-docs__table-demo { margin-top: 1rem; }
+    .bft-docs__table-demo .bft-table { min-width: 58rem; }
+    .bft-docs__color-group { margin-top: 1.25rem; }
+    .bft-docs__color-group > .bft-label { display: block; margin-bottom: .625rem; }
+    .bft-docs__section p { max-width: 52rem; }
+    .bft-docs__checklist { display: flex; flex-direction: column; gap: .625rem; }
+    .bft-docs__checklist label { display: flex; gap: .625rem; align-items: flex-start; font-size: var(--bft-fs-14); }
+    .bft-docs__checklist input { margin-top: .2rem; accent-color: var(--bft-blue); }
+    .bft-docs__footer { padding: 2rem 0 3rem; color: var(--bft-text-secondary); font-size: var(--bft-fs-12); }
+    .bft-docs__topnav { display: flex; gap: 1rem; flex-wrap: wrap; }
+    .bft-docs__topnav a { color: var(--bft-text-secondary); text-decoration: none; font-size: var(--bft-fs-14); font-weight: 500; }
+    .bft-docs__topnav a:hover { color: var(--bft-text); text-decoration: underline; }
+    .bft-docs__demo-card { display: flex; flex-direction: column; gap: .75rem; }
+    .bft-docs__demo-card .bft-btn { align-self: flex-start; }
+    .bft-docs__log { margin-top: .75rem; padding: .75rem 1rem; background: var(--bft-ink); color: #f6f7f9; border-radius: var(--bft-radius-input); font-family: var(--bft-font-mono); font-size: .75rem; line-height: 1.5; }
+    @media (max-width: 1099px) {
+      .bft-docs__split { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 999px) {
+      .bft-docs .bft-main { padding: 1rem; }
+      .bft-docs .bft-sidebar { top: 4rem; }
+    }
+  </style>
+</head>
+<body class="bft-docs">
+  <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3Z"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2.6 17a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.12.6.6 1.06 1.2 1.1H21a2 2 0 1 1 0 4h-.09A1.7 1.7 0 0 0 19.4 15Z"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+    <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 17 17 7M7 7h10v10"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11Z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9L9.2 3.9A2 2 0 0 0 7.5 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></symbol>
+    <symbol id="i-building" viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4v18M19 21V11l-7-4"/><path d="M9 9v.01M9 13v.01M9 17v.01M15 13v.01M15 17v.01"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M20 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"/><path d="M16 13h2"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1"/><rect x="3" y="13" width="18" height="7" rx="1"/><path d="M7 7h.01M7 16h.01"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></symbol>
+  </svg>
+
+  <header class="bft-topbar">
+    <a class="bft-brand" href="#overview">
+      <span class="bft-brand__mark">БФТ</span>
+      <span class="bft-brand__text">Дизайн-система<span class="bft-brand__sub">UI Kit · v1.0 · 01.12.2026</span></span>
+    </a>
+    <div class="bft-topbar__spacer"></div>
+    <nav class="bft-docs__topnav" aria-label="Разделы документации">
+      <a href="#overview">Обзор</a>
+      <a href="#components">Компоненты</a>
+      <a href="#rules">Правила</a>
+    </nav>
+    <a class="bft-btn bft-btn--secondary bft-btn--sm" href="#components-anchor">Компоненты</a>
+  </header>
+
+  <div class="bft-shell">
+    <aside class="bft-sidebar" data-bft-sidebar aria-label="Навигация по UI Kit">
+      <nav class="bft-nav">
+        <div class="bft-nav__label">Основа</div>
+        <a class="bft-nav__item" href="#overview"><svg class="bft-icon"><use href="#i-home"/></svg>Обзор</a>
+        <a class="bft-nav__item" href="#color"><svg class="bft-icon"><use href="#i-grid"/></svg>Цвет</a>
+        <a class="bft-nav__item" href="#type"><svg class="bft-icon"><use href="#i-list"/></svg>Типографика</a>
+        <a class="bft-nav__item" href="#layout"><svg class="bft-icon"><use href="#i-grid"/></svg>Сетка и отступы</a>
+        <a class="bft-nav__item" href="#radius"><svg class="bft-icon"><use href="#i-shield"/></svg>Радиусы и тени</a>
+        <div class="bft-nav__label">Компоненты</div>
+        <a class="bft-nav__item" href="#buttons"><svg class="bft-icon"><use href="#i-check-circle"/></svg>Кнопки</a>
+        <a class="bft-nav__item" href="#links"><svg class="bft-icon"><use href="#i-arrow-up-right"/></svg>Ссылки и крошки</a>
+        <a class="bft-nav__item" href="#statuses"><svg class="bft-icon"><use href="#i-inbox"/></svg>Теги и статусы</a>
+        <a class="bft-nav__item" href="#forms"><svg class="bft-icon"><use href="#i-file"/></svg>Формы</a>
+        <a class="bft-nav__item" href="#table"><svg class="bft-icon"><use href="#i-list"/></svg>Таблицы</a>
+        <a class="bft-nav__item" href="#navigation"><svg class="bft-icon"><use href="#i-menu"/></svg>Навигация</a>
+        <a class="bft-nav__item" href="#cards"><svg class="bft-icon"><use href="#i-wallet"/></svg>Карточки</a>
+        <a class="bft-nav__item" href="#modals"><svg class="bft-icon"><use href="#i-folder"/></svg>Модальные окна</a>
+        <a class="bft-nav__item" href="#feedback"><svg class="bft-icon"><use href="#i-bell"/></svg>Обратная связь</a>
+        <div class="bft-nav__label">Правила</div>
+        <a class="bft-nav__item" href="#rules"><svg class="bft-icon"><use href="#i-alert"/></svg>Извлечено и расширено</a>
+      </nav>
+    </aside>
+    <div class="bft-sidebar-backdrop" data-bft-sidebar-backdrop></div>
+
+    <main class="bft-main">
+      <div class="bft-page">
+        <div class="bft-row-wrap" style="justify-content:space-between">
+          <div class="bft-breadcrumbs" aria-label="Хлебные крошки">
+            <a href="../../README.md">Проект</a><span class="bft-breadcrumbs__sep">/</span><a href="DESIGN.md">Дизайн-система</a><span class="bft-breadcrumbs__sep">/</span><span aria-current="page">UI Kit</span>
+          </div>
+          <button class="bft-btn bft-btn--secondary bft-btn--sm bft-sidebar-toggle" type="button" data-bft-sidebar-toggle aria-expanded="false" aria-controls="docs-nav">
+            <svg class="bft-icon"><use href="#i-menu"/></svg>Разделы
+          </button>
+        </div>
+
+        <section class="bft-docs__section" id="overview">
+          <div class="bft-row-wrap" style="margin-bottom:1rem">
+            <span class="bft-source bft-source--extracted">Извлечено из bft.ru</span>
+            <span class="bft-source bft-source--extension">Расширения помечены</span>
+            <span class="bft-source bft-source--adapted">Адаптации доступности</span>
+          </div>
+          <h1 class="bft-display">Дизайн-система БФТ</h1>
+          <p class="bft-lead bft-docs__lead" style="margin-top:1rem">Визуальные правила для информационных систем: цвет, типографика, сетка, компоненты и состояния. Основа — публичный сайт bft.ru; enterprise-компоненты собраны из его токенов и явно отмечены как расширения.</p>
+          <div class="bft-docs__grid" style="margin-top:1.5rem">
+            <div class="bft-card bft-docs__demo-card">
+              <span class="bft-eyebrow">Источник</span>
+              <div class="bft-h4">7 публичных страниц</div>
+              <p class="bft-body-sm bft-muted">Главная, решения, проекты, компания, медиацентр, контакты, продукты. Замеры 1440 и 390, computed styles, CSSOM.</p>
+              <a class="bft-link" href="DESIGN.md">Методика и источники</a>
+            </div>
+            <div class="bft-card bft-docs__demo-card">
+              <span class="bft-eyebrow">Проверка</span>
+              <div class="bft-h4">Playwright 1.65.1</div>
+              <p class="bft-body-sm bft-muted">Сравнение ключевых свойств с исходными компонентами, скриншоты, отсутствие ошибок и горизонтального overflow.</p>
+              <a class="bft-link" href="verification/REPORT.md">Отчёт проверки</a>
+            </div>
+            <div class="bft-card bft-docs__demo-card">
+              <span class="bft-eyebrow">Для бизнес-аналитика</span>
+              <div class="bft-h4">Правила и шаблоны</div>
+              <p class="bft-body-sm bft-muted">Компоненты, состояния и ограничения. Для нового экрана начните с DESIGN.md и проверьте себя по чек-листу в SKILL.md.</p>
+              <div class="bft-row-wrap">
+                <a class="bft-btn bft-btn--secondary bft-btn--sm" href="DESIGN.md">DESIGN.md</a>
+                <a class="bft-btn bft-btn--secondary bft-btn--sm" href="components.md">components.md</a>
+                <a class="bft-btn bft-btn--secondary bft-btn--sm" href="SKILL.md">SKILL.md</a>
+              </div>
+            </div>
+          </div>
+          <div class="bft-docs__note" style="margin-top:1.5rem"><strong>Граница.</strong> Это реконструкция публичного сайта, а не официальный бренд-гайд. Логотип в макетах — текстовый плейсхолдер; фирменные изображения и фотографии не переносились.</div>
+        </section>
+
+        <section class="bft-docs__section" id="color">
+          <h2 class="bft-h2">Цвет</h2>
+          <p class="bft-docs__lead">Красный — акцент и действие, глубокий синий — брендовая поверхность, светло-синий — информация. Нейтральная шкала несёт интерфейс.</p>
+
+          <div class="bft-docs__color-group">
+            <span class="bft-label">Бренд</span>
+            <div class="bft-swatch-grid">
+              <div class="bft-swatch"><div class="bft-swatch__color" style="background:#eb1932"></div><div class="bft-swatch__meta"><span class="bft-swatch__name">brand.red</span><span class="bft-swatch__value">#EB1932</span><span class="bft-source bft-source--extracted">CSS :root --red</span></div></div>
+              <div class="bft-swatch"><div class="bft-swatch__color" style="background:#ad0100"></div><div class="bft-swatch__meta"><span class="bft-swatch__name">brand.redDark</span><span class="bft-swatch__value">#AD0100</span><span class="bft-source bft-source--extracted">CSS :root --red-dark</span></div></div>
+              <div class="bft-swatch"><div class="bft-swatch__color" style="background:#052a77"></div><div class="bft-swatch__meta"><span class="bft-swatch__name">brand.blue</span><span class="bft-swatch__value">#052A77</span><span class="bft-source bft-source--extracted">CSS :root --blue</span></div></div>
+              <div class="bft-swatch"><div class="bft-swatch__color" style="background:#004cae"></div><div class="bft-swatch__meta"><span class="bft-swatch__name">brand.blueDark</span><span class="bft-swatch__value">#004CAE</span><span class="bft-source bft-source--extracted">CSS :root --blue-dark</span></div></div>
+              <div class="bft-swatch"><div class="bft-swatch__color" style="background:#253572"></div><div class="bft-swatch__meta"><span class="bft-swatch__name">brand.blueDeep</span><span class="bft-swatch__value">#253572</span><span class="bft-source bft-source--extracted">CSS :root --blue-dark-2</span></div></div>
+              <div class="bft-swatch"><div class="bft-swatch__color" style="background:#cde3ff"></div><div class="bft-swatch__meta"><span class="bft-swatch__name">brand.blueLight</span><span class="bft-swatch__value">#CDE3FF</span><span class="bft-source bft-source--extracted">CSS :root --blue-light</span></div></div>
+              <div class="bft-swatch"><div class="bft-swatch__color" style="background:#000881"></div><div class="bft-swatch__meta"><span class="bft-swatch__name">brand.footer</span><span class="bft-swatch__value">#000881</span><span class="bft-source bft-source--extracted">computed .footer</span></div></div>
+              <div class="bft-swatch"><div class="bft-swatch__color" style="background:#031845"></div><div class="bft-swatch__meta"><span class="bft-swatch__name">brand.navy</span><span class="bft-swatch__value">#031845</span><span class="bft-source bft-source--extracted">hero / modal overlay base</span></div></div>
+            </div>
+          </div>
+
+          <div class="bft-docs__color-group">
+            <span class="bft-label">Нейтральные</span>
+            <div class="bft-swatch-grid">
+              <div class="bft-swatch"><div class="bft-swatch__color" style="background:#1a1a1a"></div><div class="bft-swatch__meta"><span class="bft-swatch__name">neutral.ink</span><span class="bft-swatch__value">#1A1A1A</span><span class="bft-source bft-source--extracted">CSS :root --black</span></div></div>
+              <div class="bft-swatch"><div class="bft-swatch__color" style="background:#717680"></div><div class="bft-swatch__meta"><span class="bft-swatch__name">neutral.gray2</span><span class="bft-swatch__value">#717680</span><span class="bft-source bft-source--extracted">CSS :root --gray-second</span></div></div>
+              <div class="bft-swatch"><div class="bft-swatch__color" style="background:#696969"></div><div class="bft-swatch__meta"><span class="bft-swatch__name">neutral.gray3</span><span class="bft-swatch__value">#696969</span><span class="bft-source bft-source--extracted">custom.css — даты/подписи</span></div></div>
+              <div class="bft-swatch"><div class="bft-swatch__color" style="background:#b3b3b3"></div><div class="bft-swatch__meta"><span class="bft-swatch__name">neutral.gray</span><span class="bft-swatch__value">#B3B3B3</span><span class="bft-source bft-source--extracted">CSS :root --gray</span></div></div>
+              <div class="bft-swatch"><div class="bft-swatch__color" style="background:#d5d7da"></div><div class="bft-swatch__meta"><span class="bft-swatch__name">neutral.borderStrong</span><span class="bft-swatch__value">#D5D7DA</span><span class="bft-source bft-source--extracted">CSS :root --gray-border</span></div></div>
+              <div class="bft-swatch"><div class="bft-swatch__color" style="background:#e9eaeb"></div><div class="bft-swatch__meta"><span class="bft-swatch__name">neutral.border</span><span class="bft-swatch__value">#E9EAEB</span><span class="bft-source bft-source--extracted">CSS :root --gray-content</span></div></div>
+              <div class="bft-swatch"><div class="bft-swatch__color" style="background:#eef1f7"></div><div class="bft-swatch__meta"><span class="bft-swatch__name">neutral.fill</span><span class="bft-swatch__value">#EEF1F7</span><span class="bft-source bft-source--extracted">CSS :root --gray-btn</span></div></div>
+              <div class="bft-swatch"><div class="bft-swatch__color" style="background:#fafafa"></div><div class="bft-swatch__meta"><span class="bft-swatch__name">surface.subtle</span><span class="bft-swatch__value">#FAFAFA</span><span class="bft-source bft-source--extracted">CSS :root --gray-back</span></div></div>
+            </div>
+          </div>
+
+          <div class="bft-docs__color-group">
+            <span class="bft-label">Семантика</span>
+            <div class="bft-swatch-grid">
+              <div class="bft-swatch"><div class="bft-swatch__color" style="background:#f44336"></div><div class="bft-swatch__meta"><span class="bft-swatch__name">semantic.error</span><span class="bft-swatch__value">#F44336</span><span class="bft-source bft-source--extracted">custom.css .status.error</span></div></div>
+              <div class="bft-swatch"><div class="bft-swatch__color" style="background:#ad0100"></div><div class="bft-swatch__meta"><span class="bft-swatch__name">semantic.errorText</span><span class="bft-swatch__value">#AD0100</span><span class="bft-source bft-source--adapted">для текста: контраст</span></div></div>
+              <div class="bft-swatch"><div class="bft-swatch__color" style="background:#1f7a4d"></div><div class="bft-swatch__meta"><span class="bft-swatch__name">semantic.success</span><span class="bft-swatch__value">#1F7A4D</span><span class="bft-source bft-source--extension">расширение</span></div></div>
+              <div class="bft-swatch"><div class="bft-swatch__color" style="background:#8a4b00"></div><div class="bft-swatch__meta"><span class="bft-swatch__name">semantic.warning</span><span class="bft-swatch__value">#8A4B00</span><span class="bft-source bft-source--extension">расширение</span></div></div>
+              <div class="bft-swatch"><div class="bft-swatch__color" style="background:#fdecee"></div><div class="bft-swatch__meta"><span class="bft-swatch__name">semantic.redTint</span><span class="bft-swatch__value">#FDECEE</span><span class="bft-source bft-source--extension">10% red на белом</span></div></div>
+              <div class="bft-swatch"><div class="bft-swatch__color" style="background:rgba(3,24,69,.7)"></div><div class="bft-swatch__meta"><span class="bft-swatch__name">semantic.overlay</span><span class="bft-swatch__value">rgba(3,24,69,.7)</span><span class="bft-source bft-source--extracted">.graph-modal</span></div></div>
+            </div>
+          </div>
+
+          <div class="bft-docs__note" style="margin-top:1.5rem"><strong>Контраст.</strong> Белый на красном #EB1932 даёт 4.45:1 — на границе AA. Для мелкого текста используйте #AD0100 или кегль ≥18/500. Серый #B3B3B3 и #A4A7AE — только для placeholder/disabled, не для обязательной информации.</div>
+        </section>
+
+        <section class="bft-docs__section" id="type">
+          <h2 class="bft-h2">Типографика</h2>
+          <p class="bft-docs__lead">Заголовки — TikTok Sans Expanded, текст — TikTok Sans. В поставке — локальные WOFF2 (SIL OFL 1.1), поэтому UI Kit работает без сети.</p>
+          <div class="bft-docs__specimen"><span class="bft-eyebrow">display 64 / 64 · 500 · Expanded</span><div class="bft-display-xl" style="margin-top:.5rem">Будущее формируют технологии</div></div>
+          <div class="bft-docs__specimen"><span class="bft-eyebrow">h1 48 / 52.8 · 500 · Expanded</span><div class="bft-h1" style="margin-top:.5rem">Реестр заявок</div></div>
+          <div class="bft-docs__specimen"><span class="bft-eyebrow">h2 40 / 44 · 500 · Expanded</span><div class="bft-h2" style="margin-top:.5rem">Цифровое портфолио</div></div>
+          <div class="bft-docs__specimen"><span class="bft-eyebrow">h3 32 / 38.4 · 500 · Expanded</span><div class="bft-h3" style="margin-top:.5rem">Продукты для госсектора</div></div>
+          <div class="bft-docs__specimen"><span class="bft-eyebrow">lead 18 / 28.8 · 400 · Sans</span><p class="bft-lead" style="margin-top:.5rem">Прозрачная обработка заявки от подачи до закрытия: согласование, расчёт стоимости и проверка свободных ресурсов.</p></div>
+          <div class="bft-docs__specimen"><span class="bft-eyebrow">body 16 / 24 · 400 · Sans</span><p class="bft-body" style="margin-top:.5rem">Бизнес собирает потребности в оборудовании, ПО и ресурсах виртуализации. Данные разнесены по системам и Excel.</p></div>
+          <div class="bft-docs__specimen"><span class="bft-eyebrow">small 14 / 20 · 400 · Sans</span><p class="bft-body-sm" style="margin-top:.5rem">Дата создания 12.11.2026 · Автор: Иванова А. · Подразделение: ИТ-инфраструктура</p></div>
+          <div class="bft-docs__specimen"><span class="bft-eyebrow">caption 12 / 16 · 400 · Sans</span><p class="bft-caption" style="margin-top:.5rem">Служебная подпись, источник или ограничение</p></div>
+
+          <div class="bft-docs__block">
+            <span class="bft-label">Шкала и роли</span>
+            <div class="bft-table-card">
+              <div class="bft-table-scroll">
+                <table class="bft-table">
+                  <thead><tr><th>Роль</th><th>Размер / интерлиньяж</th><th>Шрифт</th><th>Где</th></tr></thead>
+                  <tbody>
+                    <tr><td class="bft-table__primary">display-xl</td><td>64 / 64</td><td>Expanded 500</td><td>Hero ≥1770</td></tr>
+                    <tr><td class="bft-table__primary">h1</td><td>48 / 52.8 · 32 на мобильном</td><td>Expanded 500</td><td>Заголовок страницы</td></tr>
+                    <tr><td class="bft-table__primary">h2</td><td>40 / 44 · 32 на мобильном</td><td>Expanded 500</td><td>Секция, крупная карточка</td></tr>
+                    <tr><td class="bft-table__primary">h3</td><td>32 / 38.4 · 24 на мобильном</td><td>Expanded 500</td><td>Карточка, блок</td></tr>
+                    <tr><td class="bft-table__primary">body</td><td>16 / 24</td><td>Sans 400</td><td>Основной текст</td></tr>
+                    <tr><td class="bft-table__primary">table</td><td>14 / 20</td><td>Sans 400/500</td><td>Таблицы и реестры</td></tr>
+                    <tr><td class="bft-table__primary">caption</td><td>12 / 16</td><td>Sans 400</td><td>Подписи, даты, помощь</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="bft-docs__section" id="layout">
+          <h2 class="bft-h2">Сетка и отступы</h2>
+          <p class="bft-docs__lead">Маркетинговые страницы используют поля 70 px на 1440 и 100 px ≥1770; внутри — двух- и трёхколоночные сетки с шагом 24–80 px. Для ИС добавлена 12-колоночная сетка с тем же шагом 24 px.</p>
+          <div class="bft-docs__split">
+            <div class="bft-card">
+              <span class="bft-eyebrow">12 колонок · gutter 24 · поля 70/100</span>
+              <div style="display:grid;grid-template-columns:repeat(12,1fr);gap:6px;margin-top:1rem" aria-hidden="true">
+                <span style="height:4rem;background:var(--bft-blue-light);border-radius:6px"></span><span style="height:4rem;background:var(--bft-blue-light);border-radius:6px"></span><span style="height:4rem;background:var(--bft-blue-light);border-radius:6px"></span><span style="height:4rem;background:var(--bft-blue-light);border-radius:6px"></span><span style="height:4rem;background:var(--bft-blue-light);border-radius:6px"></span><span style="height:4rem;background:var(--bft-blue-light);border-radius:6px"></span><span style="height:4rem;background:var(--bft-blue-light);border-radius:6px"></span><span style="height:4rem;background:var(--bft-blue-light);border-radius:6px"></span><span style="height:4rem;background:var(--bft-blue-light);border-radius:6px"></span><span style="height:4rem;background:var(--bft-blue-light);border-radius:6px"></span><span style="height:4rem;background:var(--bft-blue-light);border-radius:6px"></span><span style="height:4rem;background:var(--bft-blue-light);border-radius:6px"></span>
+              </div>
+              <div class="bft-row-wrap" style="margin-top:1rem"><span class="bft-source bft-source--extension">12 колонок — расширение</span><span class="bft-source bft-source--extracted">gutter 24</span></div>
+            </div>
+            <div class="bft-card">
+              <span class="bft-eyebrow">Брейкпоинты</span>
+              <table class="bft-table" style="margin-top:.5rem">
+                <tbody>
+                  <tr><td>Мобильный</td><td class="bft-table__num">390–767</td></tr>
+                  <tr><td>Планшет</td><td class="bft-table__num">768–999</td></tr>
+                  <tr><td>Desktop</td><td class="bft-table__num">1000–1769</td></tr>
+                  <tr><td>Wide</td><td class="bft-table__num">≥1770</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="bft-docs__block">
+            <span class="bft-label">Шкала отступов</span>
+            <div class="bft-card">
+              <div class="bft-stack-sm">
+                <div class="bft-row"><span class="bft-code" style="width:4rem">4</span><span style="height:.5rem;width:.25rem;background:var(--bft-red)"></span><span class="bft-body-sm bft-muted">4 px — иконка/метка</span></div>
+                <div class="bft-row"><span class="bft-code" style="width:4rem">8</span><span style="height:.5rem;width:.5rem;background:var(--bft-red)"></span><span class="bft-body-sm bft-muted">8 px — внутри компонента</span></div>
+                <div class="bft-row"><span class="bft-code" style="width:4rem">12</span><span style="height:.5rem;width:.75rem;background:var(--bft-red)"></span><span class="bft-body-sm bft-muted">12 px — между контролами</span></div>
+                <div class="bft-row"><span class="bft-code" style="width:4rem">16</span><span style="height:.5rem;width:1rem;background:var(--bft-red)"></span><span class="bft-body-sm bft-muted">16 px — базовый шаг</span></div>
+                <div class="bft-row"><span class="bft-code" style="width:4rem">24</span><span style="height:.5rem;width:1.5rem;background:var(--bft-red)"></span><span class="bft-body-sm bft-muted">24 px — карточки/сетка</span></div>
+                <div class="bft-row"><span class="bft-code" style="width:4rem">32</span><span style="height:.5rem;width:2rem;background:var(--bft-red)"></span><span class="bft-body-sm bft-muted">32 px — секции</span></div>
+                <div class="bft-row"><span class="bft-code" style="width:4rem">48</span><span style="height:.5rem;width:3rem;background:var(--bft-red)"></span><span class="bft-body-sm bft-muted">48 px — воздух</span></div>
+                <div class="bft-row"><span class="bft-code" style="width:4rem">70</span><span style="height:.5rem;width:4.375rem;background:var(--bft-red)"></span><span class="bft-body-sm bft-muted">70 px — поле desktop</span></div>
+                <div class="bft-row"><span class="bft-code" style="width:4rem">100</span><span style="height:.5rem;width:6.25rem;background:var(--bft-red)"></span><span class="bft-body-sm bft-muted">100 px — поле wide</span></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="bft-docs__section" id="radius">
+          <h2 class="bft-h2">Радиусы, границы, тени</h2>
+          <p class="bft-docs__lead">Кнопки — 5 px, чипы и теги — 10 px, поля — 12 px, контейнеры — 16 px, карточки — 24 px. Тень мягкая и почти незаметная; glass-эффект — только для промо-поверхностей.</p>
+          <div class="bft-docs__radius">
+            <div><span style="border-radius:0"></span>0 · none</div>
+            <div><span style="border-radius:5px"></span>5 · button</div>
+            <div><span style="border-radius:10px"></span>10 · chip</div>
+            <div><span style="border-radius:12px"></span>12 · input</div>
+            <div><span style="border-radius:16px"></span>16 · container</div>
+            <div><span style="border-radius:24px"></span>24 · card</div>
+            <div><span style="border-radius:36px"></span>36 · icon</div>
+            <div><span style="border-radius:9999px"></span>pill</div>
+          </div>
+          <div class="bft-docs__shadow" style="margin-top:1.5rem">
+            <div style="box-shadow:var(--bft-shadow-sm)"><strong style="color:var(--bft-ink)">shadow.sm</strong><br>0 1px 2px -1px rgba(10,13,18,.1)<br>0 1px 3px 0 rgba(10,13,18,.1)</div>
+            <div style="box-shadow:var(--bft-shadow-lg)"><strong style="color:var(--bft-ink)">shadow.lg</strong><br>0 1px 10px -1px rgba(10,13,18,.1)<br>0 8px 20px 0 rgba(10,13,18,.1)</div>
+            <div style="box-shadow:var(--bft-shadow-glass-ring)"><strong style="color:var(--bft-ink)">glass ring</strong><br>0 0 0 16px #fff<br>для glass-карточек</div>
+          </div>
+          <div class="bft-docs__note" style="margin-top:1.5rem"><strong>Границы.</strong> 1 px — обычная; 2 px — фокус и ошибка. Цвета: #E9EAEB (рабочая), #D5D7DA (сильная), #1A1A1A (подчёркнутый ввод), #EB1932 (ошибка).</div>
+        </section>
+
+        <section class="bft-docs__section" id="buttons"><span id="components-anchor"></span>
+          <h2 class="bft-h2">Кнопки</h2>
+          <p class="bft-docs__lead">Основное действие — красное, вторичное — светло-серое, опасное — тёмно-красное. Высота 60 px на desktop и 50 px на мобильном; радиус 5 px; подпись — Expanded 16/400.</p>
+          <div class="bft-docs__block">
+            <span class="bft-label">Варианты</span>
+            <div class="bft-docs__state">
+              <button class="bft-btn bft-btn--primary" type="button">Создать заявку</button>
+              <button class="bft-btn bft-btn--secondary" type="button">Экспорт</button>
+              <button class="bft-btn bft-btn--outline" type="button">Фильтры</button>
+              <button class="bft-btn bft-btn--ghost" type="button"><svg class="bft-icon"><use href="#i-filter"/></svg>Сбросить</button>
+              <button class="bft-btn bft-btn--danger" type="button">Отклонить</button>
+              <button class="bft-btn bft-btn--icon" type="button" aria-label="Дополнительно"><svg class="bft-icon"><use href="#i-more"/></svg></button>
+            </div>
+          </div>
+          <div class="bft-docs__block">
+            <span class="bft-label">Размеры и состояния</span>
+            <div class="bft-docs__state">
+              <button class="bft-btn bft-btn--primary bft-btn--sm" type="button">Small</button>
+              <button class="bft-btn bft-btn--primary" type="button">Default</button>
+              <button class="bft-btn bft-btn--primary bft-btn--lg" type="button">Large</button>
+              <button class="bft-btn bft-btn--primary is-hover" type="button">Hover</button>
+              <button class="bft-btn bft-btn--primary is-focus" type="button">Focus</button>
+              <button class="bft-btn bft-btn--primary" type="button" disabled>Disabled</button>
+            </div>
+          </div>
+          <div class="bft-docs__note"><strong>Из источника.</strong> На сайте красная кнопка при наведении становится белой с чёрным текстом; серая — заливается красным. Мы сохранили визуальный переход, но добавили видимое focus-ring: исходный CSS убирает outline у кнопок.</div>
+        </section>
+
+        <section class="bft-docs__section" id="links">
+          <h2 class="bft-h2">Ссылки и хлебные крошки</h2>
+          <p class="bft-docs__lead">Внутритекстовые ссылки — синие с подчёркиванием; действие — тёмно-красное с arrow-up-right. Крошки помогают в иерархии 3+ уровней.</p>
+          <div class="bft-card">
+            <p class="bft-body">Подробнее — в <a class="bft-link" href="#overview">описании методики</a>. Связанный документ: <a class="bft-link" href="components.md">components.md</a>.</p>
+            <p style="margin-top:1rem"><a class="bft-link--action" href="#overview">Перейти в реестр <svg class="bft-icon"><use href="#i-arrow-up-right"/></svg></a></p>
+            <hr class="bft-divider" style="margin:1.5rem 0">
+            <nav class="bft-breadcrumbs" aria-label="Хлебные крошки">
+              <a href="#">Главная</a><span class="bft-breadcrumbs__sep">/</span>
+              <a href="#">Заявки</a><span class="bft-breadcrumbs__sep">/</span>
+              <span aria-current="page">BFT-2026-0142</span>
+            </nav>
+          </div>
+        </section>
+
+        <section class="bft-docs__section" id="statuses">
+          <h2 class="bft-h2">Теги и статусы</h2>
+          <p class="bft-docs__lead">Тег — фильтр или категория (44 px, 10 px радиус). Статус — компактный бейдж 24 px с текстом и точкой; цвет никогда не единственный носитель смысла.</p>
+          <div class="bft-docs__block">
+            <span class="bft-label">Теги-фильтры</span>
+            <div class="bft-row-wrap">
+              <button class="bft-tag bft-tag--active" type="button">Все заявки</button>
+              <button class="bft-tag" type="button">На согласовании</button>
+              <button class="bft-tag" type="button">Утверждена</button>
+              <button class="bft-tag" type="button">На доработке</button>
+            </div>
+          </div>
+          <div class="bft-docs__block">
+            <span class="bft-label">Статусы</span>
+            <div class="bft-row-wrap">
+              <span class="bft-badge bft-badge--neutral"><span class="bft-badge__dot"></span>Черновик</span>
+              <span class="bft-badge bft-badge--info"><span class="bft-badge__dot"></span>На согласовании</span>
+              <span class="bft-badge bft-badge--progress"><span class="bft-badge__dot"></span>В работе</span>
+              <span class="bft-badge bft-badge--approved"><span class="bft-badge__dot"></span>Утверждена</span>
+              <span class="bft-badge bft-badge--success"><span class="bft-badge__dot"></span>Исполнена</span>
+              <span class="bft-badge bft-badge--warning"><span class="bft-badge__dot"></span>На доработке</span>
+              <span class="bft-badge bft-badge--danger"><span class="bft-badge__dot"></span>Отклонена</span>
+              <span class="bft-badge bft-badge--archived"><span class="bft-badge__dot"></span>Закрыта</span>
+            </div>
+          </div>
+          <div class="bft-docs__note"><strong>Палитра статусов.</strong> neutral/info/progress/approved/danger/archived собраны из бренд-цветов. success и warning — рекомендованные расширения: на сайте нет зелёного/янтарного семантического слоя. Перед внедрением согласуйте их с владельцем бренда.</div>
+        </section>
+
+        <section class="bft-docs__section" id="forms">
+          <h2 class="bft-h2">Формы</h2>
+          <p class="bft-docs__lead">Поле 48 px, радиус 12 px, граница #E9EAEB; фокус — 2 px #052A77, ошибка — 2 px #EB1932. Подпись над полем, обязательность — синяя звёздочка. Это извлечённый компонент custom.css, а не новая форма.</p>
+          <div class="bft-docs__grid">
+            <div class="bft-card">
+              <div class="bft-field">
+                <label class="bft-field__label" for="demo-name">ФИО <span class="bft-field__req">*</span></label>
+                <input class="bft-input" id="demo-name" placeholder="Иванова Анна Сергеевна">
+                <span class="bft-field__hint">Как в корпоративной учётной записи</span>
+              </div>
+              <div class="bft-field" style="margin-top:1rem">
+                <label class="bft-field__label" for="demo-select">Подразделение <span class="bft-field__req">*</span></label>
+                <select class="bft-select" id="demo-select"><option>ИТ-инфраструктура</option><option>Финансовый блок</option><option>Закупки</option></select>
+              </div>
+            </div>
+            <div class="bft-card">
+              <div class="bft-field is-error">
+                <label class="bft-field__label" for="demo-error">E-mail <span class="bft-field__req">*</span></label>
+                <input class="bft-input" id="demo-error" value="anna@" aria-invalid="true" aria-describedby="demo-error-message">
+                <span class="bft-field__error" id="demo-error-message"><svg class="bft-icon"><use href="#i-alert"/></svg>Укажите корректный e-mail</span>
+              </div>
+              <div class="bft-field" style="margin-top:1rem">
+                <label class="bft-field__label" for="demo-disabled">Код заявки</label>
+                <input class="bft-input" id="demo-disabled" value="BFT-2026-0142" disabled>
+                <span class="bft-field__hint">Заполняется автоматически</span>
+              </div>
+            </div>
+            <div class="bft-card">
+              <div class="bft-field">
+                <label class="bft-field__label" for="demo-textarea">Обоснование</label>
+                <textarea class="bft-textarea" id="demo-textarea" placeholder="Опишите потребность и ожидаемый эффект"></textarea>
+              </div>
+            </div>
+            <div class="bft-card">
+              <label class="bft-check"><input type="checkbox" checked><span class="bft-check__box"><svg class="bft-icon"><use href="#i-check"/></svg></span><span class="bft-check__text">Согласен с <a href="#">правилами согласования</a></span></label>
+              <label class="bft-check" style="margin-top:1rem"><input type="checkbox"><span class="bft-check__box"><svg class="bft-icon"><use href="#i-check"/></svg></span><span class="bft-check__text">Уведомить руководителя</span></label>
+              <label class="bft-check is-disabled" style="margin-top:1rem"><input type="checkbox" disabled><span class="bft-check__box"><svg class="bft-icon"><use href="#i-check"/></svg></span><span class="bft-check__text">Недоступный пункт</span></label>
+              <div class="bft-row" style="margin-top:1.25rem">
+                <label class="bft-radio"><input type="radio" name="demo-radio" checked><span class="bft-radio__dot"></span><span>Плановая</span></label>
+                <label class="bft-radio"><input type="radio" name="demo-radio"><span class="bft-radio__dot"></span><span>Внеплановая</span></label>
+              </div>
+              <label class="bft-switch" style="margin-top:1.25rem"><input type="checkbox" checked><span class="bft-switch__track"></span><span>Уведомления включены</span></label>
+            </div>
+          </div>
+
+          <div class="bft-docs__block">
+            <span class="bft-label">Загрузка файла</span>
+            <label class="bft-file" for="demo-file">
+              <span class="bft-file__icon"><svg class="bft-icon"><use href="#i-file"/></svg></span>
+              <span class="bft-grow"><span class="bft-file__title">Перетащите файл или выберите</span><span class="bft-file__meta">PDF, XLSX, DOCX до 20 МБ</span></span>
+              <input class="bft-visually-hidden" id="demo-file" type="file">
+            </label>
+          </div>
+
+          <div class="bft-docs__block">
+            <span class="bft-label">Живая форма с ошибками и резюме</span>
+            <form class="bft-card" id="kit-form" data-bft-validate data-bft-success-dialog="successDialog" style="display:grid;gap:1.25rem">
+              <div class="bft-docs__grid" style="gap:1.25rem">
+                <div class="bft-field">
+                  <label class="bft-field__label" for="kit-fio">ФИО <span class="bft-field__req">*</span></label>
+                  <input class="bft-input" id="kit-fio" name="fio" required data-error-message="Укажите ФИО">
+                </div>
+                <div class="bft-field">
+                  <label class="bft-field__label" for="kit-email">E-mail <span class="bft-field__req">*</span></label>
+                  <input class="bft-input" id="kit-email" name="email" type="email" required data-error-message="Укажите e-mail">
+                </div>
+                <div class="bft-field">
+                  <label class="bft-field__label" for="kit-division">Подразделение <span class="bft-field__req">*</span></label>
+                  <select class="bft-select" id="kit-division" name="division" required><option value="">Выберите подразделение</option><option>ИТ-инфраструктура</option><option>Финансовый блок</option><option>Закупки</option></select>
+                </div>
+                <div class="bft-field">
+                  <label class="bft-field__label" for="kit-sum">Сумма, ₽ <span class="bft-field__req">*</span></label>
+                  <input class="bft-input" id="kit-sum" name="sum" inputmode="numeric" required data-error-message="Укажите сумму">
+                </div>
+              </div>
+              <div class="bft-row-wrap">
+                <button class="bft-btn bft-btn--primary" type="submit">Отправить на согласование</button>
+                <button class="bft-btn bft-btn--secondary" type="button" data-bft-draft>Сохранить черновик</button>
+              </div>
+              <p class="bft-caption">Демонстрация: данные не отправляются. Ошибки показываются в резюме и inline.</p>
+            </form>
+          </div>
+        </section>
+
+        <section class="bft-docs__section" id="table">
+          <h2 class="bft-h2">Таблицы и реестры</h2>
+          <p class="bft-docs__lead">Таблица — расширение: на публичном сайте табличных реестров нет. Собрана из бренд-токенов: 56 px строка, 44 px шапка, 14/20, границы #E9EAEB, статусы, bulk-actions и горизонтальный скролл на мобильном.</p>
+          <div class="bft-table-card bft-docs__table-demo" data-bft-table>
+            <div class="bft-table-toolbar">
+              <div class="bft-topbar__search" style="width:min(20rem,100%);display:flex">
+                <svg class="bft-icon"><use href="#i-search"/></svg>
+                <input type="search" placeholder="Поиск по номеру, заявителю, позиции" data-bft-table-search aria-label="Поиск по таблице">
+              </div>
+              <div class="bft-row-wrap" data-bft-filter-group>
+                <button class="bft-filter-chip is-active" type="button" data-bft-filter="" aria-pressed="true">Все</button>
+                <button class="bft-filter-chip" type="button" data-bft-filter="info" aria-pressed="false">На согласовании</button>
+                <button class="bft-filter-chip" type="button" data-bft-filter="progress" aria-pressed="false">В работе</button>
+                <button class="bft-filter-chip" type="button" data-bft-filter="approved" aria-pressed="false">Утверждена</button>
+              </div>
+              <div class="bft-filters__actions">
+                <button class="bft-btn bft-btn--secondary bft-btn--sm" type="button"><svg class="bft-icon"><use href="#i-download"/></svg>Экспорт</button>
+                <button class="bft-btn bft-btn--primary bft-btn--sm" type="button" data-bft-open="detailDialog"><svg class="bft-icon"><use href="#i-plus"/></svg>Создать</button>
+              </div>
+            </div>
+            <div class="bft-batch" data-bft-batch>
+              <span>Выбрано: <strong data-bft-batch-count>0</strong></span>
+              <button class="bft-btn bft-btn--ghost bft-btn--sm" type="button">Согласовать</button>
+              <button class="bft-btn bft-btn--ghost bft-btn--sm" type="button">Отправить на доработку</button>
+              <button class="bft-btn bft-btn--ghost bft-btn--sm" type="button" data-bft-clear-selection>Снять выбор</button>
+            </div>
+            <div class="bft-table-scroll">
+              <table class="bft-table">
+                <thead>
+                  <tr>
+                    <th style="width:2.5rem"><input class="bft-table__checkbox" type="checkbox" data-bft-select-all aria-label="Выбрать все строки"></th>
+                    <th><button class="bft-table__sort" type="button" data-bft-sort="text">Заявка <svg class="bft-icon"><use href="#i-chevron-down"/></svg></button></th>
+                    <th><button class="bft-table__sort" type="button" data-bft-sort="text">Заявитель <svg class="bft-icon"><use href="#i-chevron-down"/></svg></button></th>
+                    <th>Позиция</th>
+                    <th><button class="bft-table__sort" type="button" data-bft-sort="number">Сумма, ₽ <svg class="bft-icon"><use href="#i-chevron-down"/></svg></button></th>
+                    <th>Статус</th>
+                    <th><button class="bft-table__sort" type="button" data-bft-sort="date">Дата <svg class="bft-icon"><use href="#i-chevron-down"/></svg></button></th>
+                    <th class="bft-table__actions"><span class="bft-visually-hidden">Действия</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr data-status="info">
+                    <td><input class="bft-table__checkbox" type="checkbox" data-bft-row-select aria-label="Выбрать BFT-2026-0142"></td>
+                    <td><span class="bft-table__primary">BFT-2026-0142</span><span class="bft-table__sub">Оборудование</span></td>
+                    <td>Иванова А. С.<span class="bft-table__sub">ИТ-инфраструктура</span></td>
+                    <td>Серверы 2U, 4 шт.</td>
+                    <td class="bft-table__num">4 820 000</td>
+                    <td><span class="bft-badge bft-badge--info"><span class="bft-badge__dot"></span>На согласовании</span></td>
+                    <td>28.11.2026</td>
+                    <td class="bft-table__actions"><button class="bft-btn bft-btn--icon" type="button" aria-label="Действия по заявке BFT-2026-0142"><svg class="bft-icon"><use href="#i-more"/></svg></button></td>
+                  </tr>
+                  <tr data-status="progress">
+                    <td><input class="bft-table__checkbox" type="checkbox" data-bft-row-select aria-label="Выбрать BFT-2026-0138"></td>
+                    <td><span class="bft-table__primary">BFT-2026-0138</span><span class="bft-table__sub">ПО</span></td>
+                    <td>Петров М. В.<span class="bft-table__sub">Финансовый блок</span></td>
+                    <td>Продление лицензий MDM</td>
+                    <td class="bft-table__num">1 250 000</td>
+                    <td><span class="bft-badge bft-badge--progress"><span class="bft-badge__dot"></span>В работе</span></td>
+                    <td>25.11.2026</td>
+                    <td class="bft-table__actions"><button class="bft-btn bft-btn--icon" type="button" aria-label="Действия по заявке BFT-2026-0138"><svg class="bft-icon"><use href="#i-more"/></svg></button></td>
+                  </tr>
+                  <tr data-status="approved">
+                    <td><input class="bft-table__checkbox" type="checkbox" data-bft-row-select aria-label="Выбрать BFT-2026-0131"></td>
+                    <td><span class="bft-table__primary">BFT-2026-0131</span><span class="bft-table__sub">Виртуализация</span></td>
+                    <td>Сидорова Е. А.<span class="bft-table__sub">ИТ-инфраструктура</span></td>
+                    <td>vCPU 64, RAM 256 ГБ</td>
+                    <td class="bft-table__num">780 000</td>
+                    <td><span class="bft-badge bft-badge--approved"><span class="bft-badge__dot"></span>Утверждена</span></td>
+                    <td>22.11.2026</td>
+                    <td class="bft-table__actions"><button class="bft-btn bft-btn--icon" type="button" aria-label="Действия по заявке BFT-2026-0131"><svg class="bft-icon"><use href="#i-more"/></svg></button></td>
+                  </tr>
+                  <tr data-status="warning">
+                    <td><input class="bft-table__checkbox" type="checkbox" data-bft-row-select aria-label="Выбрать BFT-2026-0124"></td>
+                    <td><span class="bft-table__primary">BFT-2026-0124</span><span class="bft-table__sub">Оборудование</span></td>
+                    <td>Кузнецов Д. И.<span class="bft-table__sub">Закупки</span></td>
+                    <td>СХД, 120 ТБ</td>
+                    <td class="bft-table__num">6 400 000</td>
+                    <td><span class="bft-badge bft-badge--warning"><span class="bft-badge__dot"></span>На доработке</span></td>
+                    <td>20.11.2026</td>
+                    <td class="bft-table__actions"><button class="bft-btn bft-btn--icon" type="button" aria-label="Действия по заявке BFT-2026-0124"><svg class="bft-icon"><use href="#i-more"/></svg></button></td>
+                  </tr>
+                  <tr data-status="danger">
+                    <td><input class="bft-table__checkbox" type="checkbox" data-bft-row-select aria-label="Выбрать BFT-2026-0119"></td>
+                    <td><span class="bft-table__primary">BFT-2026-0119</span><span class="bft-table__sub">ПО</span></td>
+                    <td>Орлова Н. П.<span class="bft-table__sub">Финансовый блок</span></td>
+                    <td>BI-платформа, 50 лицензий</td>
+                    <td class="bft-table__num">2 100 000</td>
+                    <td><span class="bft-badge bft-badge--danger"><span class="bft-badge__dot"></span>Отклонена</span></td>
+                    <td>18.11.2026</td>
+                    <td class="bft-table__actions"><button class="bft-btn bft-btn--icon" type="button" aria-label="Действия по заявке BFT-2026-0119"><svg class="bft-icon"><use href="#i-more"/></svg></button></td>
+                  </tr>
+                  <tr data-status="success">
+                    <td><input class="bft-table__checkbox" type="checkbox" data-bft-row-select aria-label="Выбрать BFT-2026-0110"></td>
+                    <td><span class="bft-table__primary">BFT-2026-0110</span><span class="bft-table__sub">Услуги</span></td>
+                    <td>Морозов П. А.<span class="bft-table__sub">ИТ-инфраструктура</span></td>
+                    <td>Техподдержка, 12 мес.</td>
+                    <td class="bft-table__num">960 000</td>
+                    <td><span class="bft-badge bft-badge--success"><span class="bft-badge__dot"></span>Исполнена</span></td>
+                    <td>14.11.2026</td>
+                    <td class="bft-table__actions"><button class="bft-btn bft-btn--icon" type="button" aria-label="Действия по заявке BFT-2026-0110"><svg class="bft-icon"><use href="#i-more"/></svg></button></td>
+                  </tr>
+                  <tr data-status="neutral">
+                    <td><input class="bft-table__checkbox" type="checkbox" data-bft-row-select aria-label="Выбрать BFT-2026-0107"></td>
+                    <td><span class="bft-table__primary">BFT-2026-0107</span><span class="bft-table__sub">Черновик</span></td>
+                    <td>Волкова И. С.<span class="bft-table__sub">Закупки</span></td>
+                    <td>Ноутбуки, 30 шт.</td>
+                    <td class="bft-table__num">3 600 000</td>
+                    <td><span class="bft-badge bft-badge--neutral"><span class="bft-badge__dot"></span>Черновик</span></td>
+                    <td>12.11.2026</td>
+                    <td class="bft-table__actions"><button class="bft-btn bft-btn--icon" type="button" aria-label="Действия по заявке BFT-2026-0107"><svg class="bft-icon"><use href="#i-more"/></svg></button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="bft-empty" data-bft-empty hidden>
+              <span class="bft-empty__icon"><svg class="bft-icon"><use href="#i-inbox"/></svg></span>
+              <span class="bft-empty__title">Ничего не найдено</span>
+              <span class="bft-empty__text">Измените запрос или сбросьте фильтр статуса.</span>
+            </div>
+            <div class="bft-table__foot">
+              <span class="bft-caption">Показано <span data-bft-table-count>7 из 7</span></span>
+              <div class="bft-pagination" data-bft-pagination aria-label="Пагинация">
+                <button class="bft-pagination__btn" type="button" aria-label="Предыдущая страница" disabled><svg class="bft-icon"><use href="#i-chevron-left"/></svg></button>
+                <button class="bft-pagination__btn" type="button" data-bft-page aria-current="page">1</button>
+                <button class="bft-pagination__btn" type="button" data-bft-page>2</button>
+                <button class="bft-pagination__btn" type="button" data-bft-page>3</button>
+                <button class="bft-pagination__btn" type="button" aria-label="Следующая страница"><svg class="bft-icon"><use href="#i-chevron-right"/></svg></button>
+              </div>
+            </div>
+          </div>
+          <div class="bft-docs__note" style="margin-top:1rem"><strong>Мобильный.</strong> Таблица не сжимается: обёртка <code class="bft-code">.bft-table-scroll</code> даёт горизонтальный скролл. Для карточного представления используйте <code class="bft-code">.bft-card</code> и те же поля, но не скрывайте данные.</div>
+        </section>
+
+        <section class="bft-docs__section" id="navigation">
+          <h2 class="bft-h2">Навигация</h2>
+          <p class="bft-docs__lead">Боковое меню — расширение для ИС: 264 px, пункт 44 px, активный — серый фон, красная полоса 3 px и тёмно-красный текст. На мобильном — off-canvas.</p>
+          <div class="bft-docs__split">
+            <div class="bft-card" style="padding:0;overflow:hidden">
+              <div class="bft-sidebar" style="position:static;height:auto;border-right:0;padding:1rem">
+                <nav class="bft-nav">
+                  <div class="bft-nav__label">Рабочая область</div>
+                  <a class="bft-nav__item" href="#" aria-current="page"><svg class="bft-icon"><use href="#i-grid"/></svg>Сводка</a>
+                  <a class="bft-nav__item" href="#"><svg class="bft-icon"><use href="#i-inbox"/></svg>Заявки<span class="bft-nav__count">12</span></a>
+                  <a class="bft-nav__item" href="#"><svg class="bft-icon"><use href="#i-users"/></svg>Согласование<span class="bft-nav__count">4</span></a>
+                  <a class="bft-nav__item" href="#"><svg class="bft-icon"><use href="#i-server"/></svg>Ресурсы</a>
+                  <div class="bft-nav__label">Справочники</div>
+                  <a class="bft-nav__item" href="#"><svg class="bft-icon"><use href="#i-folder"/></svg>Номенклатура</a>
+                  <a class="bft-nav__item" href="#"><svg class="bft-icon"><use href="#i-building"/></svg>Подразделения</a>
+                </nav>
+              </div>
+            </div>
+            <div class="bft-card">
+              <span class="bft-eyebrow">Табы</span>
+              <div class="bft-tabs" data-bft-tabs style="margin-top:.75rem">
+                <button class="bft-tabs__item" type="button" data-bft-tab="tab-1" aria-selected="true">Все</button>
+                <button class="bft-tabs__item" type="button" data-bft-tab="tab-2" aria-selected="false">Мои</button>
+                <button class="bft-tabs__item" type="button" data-bft-tab="tab-3" aria-selected="false">Архив</button>
+              </div>
+              <div data-bft-panel="tab-1" style="margin-top:1rem"><p class="bft-body-sm">Все заявки подразделения.</p></div>
+              <div data-bft-panel="tab-2" style="margin-top:1rem" hidden><p class="bft-body-sm">Только мои заявки.</p></div>
+              <div data-bft-panel="tab-3" style="margin-top:1rem" hidden><p class="bft-body-sm">Закрытые и архивные заявки.</p></div>
+              <hr class="bft-divider" style="margin:1.25rem 0">
+              <span class="bft-eyebrow">Подчёркнутые табы</span>
+              <div class="bft-underline-tabs" data-bft-tabs style="margin-top:.75rem">
+                <button class="bft-underline-tabs__item" type="button" data-bft-tab="u1" aria-selected="true">Все новости</button>
+                <button class="bft-underline-tabs__item" type="button" data-bft-tab="u2" aria-selected="false">Новости компании</button>
+                <button class="bft-underline-tabs__item" type="button" data-bft-tab="u3" aria-selected="false">Публикации</button>
+              </div>
+              <div data-bft-panel="u1" style="margin-top:1rem"><p class="bft-body-sm">Лента всех материалов.</p></div>
+              <div data-bft-panel="u2" style="margin-top:1rem" hidden><p class="bft-body-sm">Корпоративные новости.</p></div>
+              <div data-bft-panel="u3" style="margin-top:1rem" hidden><p class="bft-body-sm">Статьи и публикации.</p></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="bft-docs__section" id="cards">
+          <h2 class="bft-h2">Карточки и данные</h2>
+          <p class="bft-docs__lead">Карточка 24 px, граница #E9EAEB, тень sm. Числа — Expanded, красный акцент; подписи — 14 px серые. Glass-карточка допустима для обзорных промо-блоков, не для таблиц.</p>
+          <div class="bft-docs__grid">
+            <div class="bft-stat"><span class="bft-stat__label">На согласовании</span><span class="bft-stat__value">8</span><span class="bft-stat__delta">+2 за неделю</span></div>
+            <div class="bft-stat"><span class="bft-stat__label">В работе</span><span class="bft-stat__value bft-stat__value--ink">24</span><span class="bft-stat__delta">6 исполняются</span></div>
+            <div class="bft-stat"><span class="bft-stat__label">Утверждено за месяц</span><span class="bft-stat__value bft-stat__value--ink">42</span><span class="bft-stat__delta bft-stat__delta--up">+12%</span></div>
+          </div>
+          <div class="bft-docs__grid" style="margin-top:1rem">
+            <div class="bft-card">
+              <div class="bft-card__header"><div><div class="bft-card__title">BFT-2026-0142</div><div class="bft-card__subtitle">Оборудование · ИТ-инфраструктура</div></div><span class="bft-badge bft-badge--info"><span class="bft-badge__dot"></span>На согласовании</span></div>
+              <p class="bft-body-sm bft-muted">Серверы 2U, 4 шт. · 4 820 000 ₽</p>
+              <div class="bft-card__footer bft-row-between"><span class="bft-caption">28.11.2026</span><a class="bft-link--action" href="#">Открыть <svg class="bft-icon"><use href="#i-arrow-up-right"/></svg></a></div>
+            </div>
+            <div class="bft-card bft-card--glass">
+              <span class="bft-eyebrow">Glass-карточка · из источника</span>
+              <div class="bft-h4" style="margin-top:.5rem">Цифровое портфолио</div>
+              <p class="bft-body-sm" style="margin-top:.5rem">Полупрозрачная поверхность, blur 50 px и белое кольцо 16 px. Только для обзорных и промо-блоков.</p>
+            </div>
+            <div class="bft-card">
+              <span class="bft-eyebrow">Empty state</span>
+              <div class="bft-empty" style="padding:1.5rem 0 0">
+                <span class="bft-empty__icon"><svg class="bft-icon"><use href="#i-inbox"/></svg></span>
+                <span class="bft-empty__title">Заявок пока нет</span>
+                <span class="bft-empty__text">Создайте первую заявку или измените фильтры.</span>
+                <button class="bft-btn bft-btn--primary bft-btn--sm" type="button">Создать заявку</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="bft-docs__section" id="modals">
+          <h2 class="bft-h2">Модальные окна</h2>
+          <p class="bft-docs__lead">На сайте — полноэкранный белый слой для формы обратной связи. Для ИС рекомендовано центрированное модальное окно 640 px с радиусом 24 px; overlay rgba(3,24,69,.7) сохранён.</p>
+          <div class="bft-docs__state">
+            <button class="bft-btn bft-btn--primary" type="button" data-bft-open="detailDialog">Открыть карточку заявки</button>
+            <button class="bft-btn bft-btn--danger" type="button" data-bft-open="confirmDialog">Подтвердить отклонение</button>
+          </div>
+          <div class="bft-docs__note" style="margin-top:1rem"><strong>Клавиатура.</strong> Элемент <code class="bft-code">&lt;dialog&gt;</code> удерживает фокус, закрывается Escape и по клику на overlay. Кнопка закрытия имеет aria-label; фокус видимый.</div>
+        </section>
+
+        <section class="bft-docs__section" id="feedback">
+          <h2 class="bft-h2">Обратная связь</h2>
+          <p class="bft-docs__lead">Алерты — для контекста, toast — для недолговечного подтверждения (3–5 секунд), skeleton — для загрузки. Ошибки формы всегда имеют текстовое резюме и inline-сообщения.</p>
+          <div class="bft-docs__grid">
+            <div class="bft-alert bft-alert--info"><span class="bft-alert__icon"><svg class="bft-icon"><use href="#i-info"/></svg></span><div><strong>Проверка ресурсов.</strong> Остаток RAM достаточен; vCPU превышает свободный лимит на 8.</div></div>
+            <div class="bft-alert bft-alert--warning"><span class="bft-alert__icon"><svg class="bft-icon"><use href="#i-alert"/></svg></span><div><strong>На доработке.</strong> Не указано обоснование стоимости.</div></div>
+            <div class="bft-alert bft-alert--danger"><span class="bft-alert__icon"><svg class="bft-icon"><use href="#i-alert"/></svg></span><div><strong>Ошибка.</strong> Заявка не отправлена: проверьте обязательные поля.</div></div>
+            <div class="bft-alert bft-alert--success"><span class="bft-alert__icon"><svg class="bft-icon"><use href="#i-check-circle"/></svg></span><div><strong>Готово.</strong> Заявка отправлена на согласование.</div></div>
+          </div>
+          <div class="bft-docs__block">
+            <div class="bft-row-wrap">
+              <button class="bft-btn bft-btn--secondary" type="button" data-bft-toast="Заявка BFT-2026-0142 сохранена">Показать toast</button>
+              <button class="bft-btn bft-btn--secondary" type="button" data-bft-toast="Не удалось загрузить файл" data-bft-toast-type="danger">Показать ошибку</button>
+            </div>
+            <div class="bft-card" style="margin-top:1rem">
+              <span class="bft-eyebrow">Загрузка</span>
+              <div class="bft-stack-sm" style="margin-top:.75rem">
+                <div class="bft-row"><span class="bft-body-sm" style="width:7rem">vCPU</span><div class="bft-progress bft-grow"><div class="bft-progress__bar" style="width:72%"></div></div><span class="bft-body-sm bft-num">72%</span></div>
+                <div class="bft-row"><span class="bft-body-sm" style="width:7rem">RAM</span><div class="bft-progress bft-grow"><div class="bft-progress__bar bft-progress__bar--red" style="width:91%"></div></div><span class="bft-body-sm bft-num">91%</span></div>
+                <div class="bft-row"><span class="bft-body-sm" style="width:7rem">HDD</span><div class="bft-progress bft-grow"><div class="bft-progress__bar bft-progress__bar--success" style="width:48%"></div></div><span class="bft-body-sm bft-num">48%</span></div>
+              </div>
+            </div>
+            <div class="bft-card" style="margin-top:1rem">
+              <span class="bft-eyebrow">Skeleton</span>
+              <div class="bft-stack-sm" style="margin-top:.75rem">
+                <span class="bft-skeleton" style="width:40%"></span>
+                <span class="bft-skeleton" style="width:100%"></span>
+                <span class="bft-skeleton" style="width:76%"></span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="bft-docs__section" id="rules">
+          <h2 class="bft-h2">Извлечено и расширено</h2>
+          <p class="bft-docs__lead">Правило: сначала использовать извлечённое; расширение вводить только там, где в публичном сайте нет компонента. Любое расширение сохраняет палитру, шрифты, радиусы и шкалу отступов.</p>
+          <div class="bft-docs__grid">
+            <div class="bft-card">
+              <span class="bft-source bft-source--extracted">Извлечено</span>
+              <ul class="bft-stack-sm" style="margin-top:1rem;list-style:none">
+                <li class="bft-body-sm">Цвета, шрифты, радиусы, тени, поля 70/100 px.</li>
+                <li class="bft-body-sm">Кнопки, вкладки, теги, поля ввода, карточки, хлебные крошки.</li>
+                <li class="bft-body-sm">Полноэкранное модальное окно обратной связи, поиск, мобильное меню.</li>
+                <li class="bft-body-sm">Сетки 2/3 колонки, gap 16/24/80.</li>
+              </ul>
+            </div>
+            <div class="bft-card">
+              <span class="bft-source bft-source--extension">Расширено</span>
+              <ul class="bft-stack-sm" style="margin-top:1rem;list-style:none">
+                <li class="bft-body-sm">Таблицы, реестры, фильтры, bulk-actions, пагинация.</li>
+                <li class="bft-body-sm">Боковая навигация и app shell 64 px.</li>
+                <li class="bft-body-sm">Центрированные модальные окна, drawer.</li>
+                <li class="bft-body-sm">Статусы success/warning, 12-колоночная сетка, шаги.</li>
+              </ul>
+            </div>
+            <div class="bft-card">
+              <span class="bft-source bft-source--adapted">Адаптация доступности</span>
+              <ul class="bft-stack-sm" style="margin-top:1rem;list-style:none">
+                <li class="bft-body-sm">Видимый focus-ring вместо удалённого outline.</li>
+                <li class="bft-body-sm">Тёмно-красный текст #AD0100 вместо #EB1932 для мелкого текста.</li>
+                <li class="bft-body-sm">Резюме ошибок формы + inline-ошибки + aria-live.</li>
+                <li class="bft-body-sm">Статус текстом и точкой, не только цветом.</li>
+              </ul>
+            </div>
+          </div>
+          <div class="bft-docs__block">
+            <span class="bft-label">Чек-лист перед макетом</span>
+            <div class="bft-card bft-docs__checklist">
+              <label><input type="checkbox" checked> Заголовок страницы — Expanded, 32–48 px; тело — Sans 16/24.</label>
+              <label><input type="checkbox" checked> Основное действие одно; красный — только для действия/акцента.</label>
+              <label><input type="checkbox" checked> Поля формы имеют видимые подписи, не только placeholder.</label>
+              <label><input type="checkbox" checked> Таблица имеет горизонтальный скролл на мобильном и текстовые статусы.</label>
+              <label><input type="checkbox"> Все интерактивные элементы проверены Tab и имеют focus-ring.</label>
+              <label><input type="checkbox"> Ошибки формы: резюме, ссылки на поля, inline-текст, aria-invalid.</label>
+              <label><input type="checkbox"> Нет glass/blur на рабочих таблицах и формах.</label>
+              <label><input type="checkbox"> Новые цвета/статусы помечены как расширение и согласованы.</label>
+            </div>
+          </div>
+        </section>
+
+        <footer class="bft-docs__footer">
+          <hr class="bft-divider" style="margin-bottom:1rem">
+          <p>BFT Design System · UI Kit v1.0 · 01.12.2026 · Источник: публичный bft.ru. Не официальный бренд-гайд. Шрифты TikTok Sans распространяются по SIL OFL 1.1 (см. <a class="bft-link" href="fonts/OFL.txt">OFL.txt</a>).</p>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <dialog class="bft-modal" id="detailDialog" aria-labelledby="detailDialogTitle">
+    <div class="bft-modal__header">
+      <div>
+        <div class="bft-eyebrow">Заявка BFT-2026-0142</div>
+        <h2 class="bft-modal__title" id="detailDialogTitle">Серверы 2U, 4 шт.</h2>
+      </div>
+      <button class="bft-btn bft-btn--icon bft-modal__close" type="button" data-bft-close aria-label="Закрыть окно"><svg class="bft-icon"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="bft-modal__body">
+      <div class="bft-row-wrap" style="margin-bottom:1rem"><span class="bft-badge bft-badge--info"><span class="bft-badge__dot"></span>На согласовании</span><span class="bft-caption">28.11.2026 · ИТ-инфраструктура</span></div>
+      <div class="bft-docs__grid" style="grid-template-columns:1fr 1fr;gap:1rem">
+        <div class="bft-field"><span class="bft-field__label">Заявитель</span><span class="bft-body-sm">Иванова Анна Сергеевна</span></div>
+        <div class="bft-field"><span class="bft-field__label">Сумма</span><span class="bft-body-sm bft-num">4 820 000 ₽</span></div>
+        <div class="bft-field"><span class="bft-field__label">Ресурсы</span><span class="bft-body-sm">vCPU 64 · RAM 256 ГБ · HDD 8 ТБ</span></div>
+        <div class="bft-field"><span class="bft-field__label">Проверка остатка</span><span class="bft-badge bft-badge--warning"><span class="bft-badge__dot"></span>vCPU превышен на 8</span></div>
+      </div>
+      <div class="bft-alert bft-alert--warning" style="margin-top:1.25rem"><span class="bft-alert__icon"><svg class="bft-icon"><use href="#i-alert"/></svg></span><div>Заявка превышает свободный остаток vCPU. Требуется решение согласующего.</div></div>
+    </div>
+    <div class="bft-modal__footer">
+      <button class="bft-btn bft-btn--secondary" type="button" data-bft-close>Закрыть</button>
+      <button class="bft-btn bft-btn--danger" type="button" data-bft-open="confirmDialog">Отклонить</button>
+      <button class="bft-btn bft-btn--primary" type="button" data-bft-toast="Заявка BFT-2026-0142 утверждена (демо)">Утвердить</button>
+    </div>
+  </dialog>
+
+  <dialog class="bft-modal bft-modal--sm" id="confirmDialog" aria-labelledby="confirmDialogTitle">
+    <div class="bft-modal__header">
+      <h2 class="bft-modal__title" id="confirmDialogTitle">Отклонить заявку?</h2>
+      <button class="bft-btn bft-btn--icon bft-modal__close" type="button" data-bft-close aria-label="Закрыть окно"><svg class="bft-icon"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="bft-modal__body">
+      <p class="bft-body">Заявка BFT-2026-0142 будет переведена в статус «Отклонена». Действие сохранится в истории.</p>
+      <div class="bft-field" style="margin-top:1rem"><label class="bft-field__label" for="reject-reason">Причина <span class="bft-field__req">*</span></label><textarea class="bft-textarea" id="reject-reason" placeholder="Кратко опишите причину"></textarea></div>
+    </div>
+    <div class="bft-modal__footer">
+      <button class="bft-btn bft-btn--secondary" type="button" data-bft-close>Отмена</button>
+      <button class="bft-btn bft-btn--danger" type="button" data-bft-close data-bft-toast="Заявка отклонена (демо)">Отклонить</button>
+    </div>
+  </dialog>
+
+  <dialog class="bft-modal bft-modal--sm" id="successDialog" aria-labelledby="successDialogTitle">
+    <div class="bft-modal__header">
+      <h2 class="bft-modal__title" id="successDialogTitle">Заявка отправлена</h2>
+      <button class="bft-btn bft-btn--icon bft-modal__close" type="button" data-bft-close aria-label="Закрыть окно"><svg class="bft-icon"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="bft-modal__body">
+      <div class="bft-alert bft-alert--success"><span class="bft-alert__icon"><svg class="bft-icon"><use href="#i-check-circle"/></svg></span><div><strong>Готово.</strong> Заявка BFT-2026-0143 создана и отправлена на согласование. Это демонстрация, данные не сохраняются.</div></div>
+    </div>
+    <div class="bft-modal__footer"><button class="bft-btn bft-btn--primary" type="button" data-bft-close>Понятно</button></div>
+  </dialog>
+</body>
+</html>

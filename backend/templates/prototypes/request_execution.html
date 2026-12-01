@@ -1,0 +1,31 @@
+{% extends "prototypes/base.html" %}
+{% block title %}Фиксация исполнения{% endblock %}
+{% block content %}
+  {% url 'prototype-detail' as detail_url %}
+  <a class="back" href="{% if detail_url %}{{ detail_url }}{% else %}{% url 'prototype-list' %}{% endif %}">← К заявкам</a>
+  <h1>Фиксация исполнения</h1>
+  <p class="lead muted">DEMO-1042 · ДИТ · <span class="badge">В исполнении</span></p>
+  <section class="panel" aria-labelledby="execution-title">
+    <h2 id="execution-title">Фактический результат</h2>
+    <form class="fields" data-demo method="post" action="{% url 'prototype-execute' %}" aria-labelledby="execution-title">
+      <fieldset>
+        <legend>Операция</legend>
+        <label><input type="radio" name="operation" value="provide" checked> Предоставление</label>
+        <label><input type="radio" name="operation" value="release"> Освобождение</label>
+      </fieldset>
+      <div class="field">
+        <label for="execution-amount">Фактический объём, vCPU (обязательно)</label>
+        <input id="execution-amount" name="quantity" type="number" min="1" max="10" step="1" required aria-describedby="execution-limit">
+        <small id="execution-limit">Для этого демонстрационного примера: от 1 до 10 vCPU.</small>
+      </div>
+      <div class="field">
+        <label for="execution-result">Результат операции (обязательно)</label>
+        <textarea id="execution-result" name="result" rows="3" maxlength="1000" required></textarea>
+      </div>
+      <div class="actions">
+        <button class="button primary" type="submit" data-feedback="Демо: фиксация результата показана. Выделения и остатки не изменены." disabled>Имитировать фиксацию</button>
+      </div>
+      <p class="feedback" role="status"></p>
+    </form>
+  </section>
+{% endblock %}
