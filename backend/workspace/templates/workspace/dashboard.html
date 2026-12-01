@@ -1,0 +1,208 @@
+{% extends "workspace/base.html" %}
+{% load workspace_ui %}
+{% block title %}Сводка{% endblock %}
+{% block page_header %}
+  <div class="bft-page-header">
+    <div>
+      <h1 class="bft-page-header__title">Сводка</h1>
+      <p class="bft-page-header__descr">{{ year_data.note }} · {{ year_data.snapshot }}</p>
+    </div>
+    <div class="bft-page-header__actions">
+      <form class="ws-inline-form" method="get">
+        <label class="bft-field__label" for="dash-year">Год</label>
+        <select class="bft-select" id="dash-year" name="year" data-workspace-year>
+          {% for option in years %}
+            <option value="{{ option }}"{% if option == year %} selected{% endif %}>{{ option }}</option>
+          {% endfor %}
+        </select>
+        <noscript><button class="bft-btn bft-btn--secondary bft-btn--sm" type="submit">Показать</button></noscript>
+      </form>
+    </div>
+  </div>
+{% endblock %}
+{% block content %}
+  <div class="ws-dashboard-grid">
+    <section class="bft-card">
+      <div class="bft-card__header">
+        <div>
+          <h2 class="bft-card__title">Заявки по отделам</h2>
+          <p class="bft-card__subtitle">По календарному году потребности {{ year }} · одна заявка один раз</p>
+        </div>
+      </div>
+      {% if mode == "empty" %}
+        <div class="bft-empty"><p class="bft-empty__title">За год заявок нет</p></div>
+      {% endif %}
+      <div class="bft-table-scroll">
+        <table class="bft-table">
+          <caption class="bft-visually-hidden">Заявки по отделам за {{ year }} год</caption>
+          <thead>
+            <tr>
+              <th scope="col">Отдел</th>
+              <th scope="col" class="bft-table__num">Осенний бюджет</th>
+              <th scope="col" class="bft-table__num">Предоставление</th>
+              <th scope="col" class="bft-table__num">Освобождение</th>
+              <th scope="col" class="bft-table__num">Всего</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in count_rows %}
+              <tr>
+                <td>{{ row.dept }}</td>
+                <td class="bft-table__num">{{ row.annual }}</td>
+                <td class="bft-table__num">{{ row.provide }}</td>
+                <td class="bft-table__num">{{ row.release }}</td>
+                <td class="bft-table__num"><strong>{{ row.total }}</strong></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="bft-caption">Найдено: <strong>{{ total }}</strong> заявок в демо-срезе.</p>
+    </section>
+
+    <section class="bft-card">
+      <div class="bft-card__header">
+        <div>
+          <h2 class="bft-card__title">Текущие статусы</h2>
+          <p class="bft-card__subtitle">{{ year }} · заявки выбранного года</p>
+        </div>
+      </div>
+      {% if total %}
+        <div class="ws-status-chart">
+          <div class="ws-donut" style="--ws-donut: conic-gradient({{ gradient }});" role="img" aria-label="{{ total }} заявок, распределение в легенде">
+            <span>{{ total }}</span>
+          </div>
+          <ul class="ws-status-legend">
+            {% for row in status_rows %}
+              <li>
+                <span class="ws-status-legend__dot" style="background:{{ row.color }}"></span>
+                <span>{{ row.label }}</span>
+                <strong>{{ row.count }}</strong>
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% else %}
+        <div class="bft-empty">
+          <p class="bft-empty__title">Нет заявок для распределения</p>
+        </div>
+      {% endif %}
+    </section>
+  </div>
+
+  <section class="bft-card bft-card--blue ws-budget-card">
+    <div class="bft-card__header">
+      <div>
+        <h2 class="bft-card__title">Бюджет</h2>
+        <p class="bft-card__subtitle">Демонстрационная модель стоимости · {{ year }}</p>
+      </div>
+      <span class="ws-budget-card__year">{{ year }}</span>
+    </div>
+    <div class="ws-budget-pairs">
+      <div class="ws-budget-pair">
+        <div><small>План</small><b>{{ budget.plan|money }}</b></div>
+        <div title="Факт = план + предоставлено; освобождение исключено"><small>Факт ⓘ</small><b>{{ budget.fact|money }}</b></div>
+      </div>
+      <div class="ws-budget-pair">
+        <div><small>Резерв</small><b>{{ budget.reserve|money }}</b></div>
+        <div><small>Остаток</small><b>{{ budget.remaining|money }}</b></div>
+        <div title="Знаменатель процента требует согласования"><small>Использование</small><b>—</b></div>
+      </div>
+    </div>
+    <p class="ws-budget-note">Факт = план + предоставлено; это не оплата. Формула процента не согласована. Освобождение не пополняет резерв.{% if money_unknown %} Неизвестные суммы показаны прочерком и не считаются нулём.{% endif %}</p>
+  </section>
+
+  <div class="ws-dashboard-tables">
+    <section class="bft-card">
+      <div class="bft-card__header">
+        <div>
+          <h2 class="bft-card__title">Занятые ресурсы</h2>
+          <p class="bft-card__subtitle">Оборудование и лицензии · {{ year_data.source }}</p>
+        </div>
+        <button class="bft-btn bft-btn--secondary bft-btn--sm" type="button" disabled title="Детализация пока недоступна">Подробнее</button>
+      </div>
+      {% if resource_rows %}
+        <div class="bft-table-scroll">
+          <table class="bft-table">
+            <caption class="bft-visually-hidden">Занятые ресурсы по отделам</caption>
+            <thead>
+              <tr>
+                <th scope="col">Отдел</th>
+                <th scope="col" class="bft-table__num">vCPU</th>
+                <th scope="col" class="bft-table__num">RAM, GB</th>
+                <th scope="col" class="bft-table__num">Диск, GB</th>
+                <th scope="col" class="bft-table__num">Оборудование, шт.</th>
+                <th scope="col" class="bft-table__num">Лицензии, лиц.</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in resource_rows %}
+                <tr>
+                  <td>{{ row.dept }}</td>
+                  {% for value in row.values %}<td class="bft-table__num">{{ value }}</td>{% endfor %}
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <div class="bft-empty">
+          <p class="bft-empty__title">Фактический снимок ещё не сформирован</p>
+        </div>
+      {% endif %}
+      <p class="bft-caption">Мощности, оборудование и лицензии учитываются раздельно. Общего количественного итога нет.</p>
+    </section>
+
+    <section class="bft-card">
+      <div class="bft-card__header">
+        <div>
+          <h2 class="bft-card__title">Бюджеты отделов</h2>
+          <p class="bft-card__subtitle">₽ · {{ year }} · условная модель стоимости</p>
+        </div>
+      </div>
+      <div class="bft-table-scroll">
+        <table class="bft-table">
+          <caption class="bft-visually-hidden">Бюджеты отделов</caption>
+          <thead>
+            <tr>
+              <th scope="col">Отдел</th>
+              <th scope="col" class="bft-table__num">План</th>
+              <th scope="col" class="bft-table__num">Предоставлено</th>
+              <th scope="col" class="bft-table__num">Освобождено</th>
+              <th scope="col" class="bft-table__num">Факт</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in budget_rows %}
+              <tr>
+                <td>{{ row.dept }}</td>
+                <td class="bft-table__num">{{ row.plan|money }}</td>
+                <td class="bft-table__num">{{ row.provided|money }}</td>
+                <td class="bft-table__num">{{ row.released|money }}</td>
+                <td class="bft-table__num"><strong>{{ row.fact|money }}</strong></td>
+              </tr>
+            {% endfor %}
+            <tr>
+              <td><strong>Итого</strong></td>
+              <td class="bft-table__num"><strong>{{ budget.plan|money }}</strong></td>
+              <td class="bft-table__num"><strong>{{ budget.provided|money }}</strong></td>
+              <td class="bft-table__num"><strong>{{ budget.released|money }}</strong></td>
+              <td class="bft-table__num"><strong>{{ budget.fact|money }}</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="bft-caption">Освобождение показано отдельно, не вычитается. Для 2027 года предоставление и изменения бюджета недоступны.</p>
+    </section>
+  </div>
+
+  <details class="bft-card bft-card--flat ws-demo-states">
+    <summary>Демо-состояния и ограничения</summary>
+    <div class="bft-row-wrap ws-demo-states__links">
+      {% for link in mode_links %}
+        <a class="bft-filter-chip{% if mode == link.value %} is-active{% endif %}" href="?year={{ year }}&mode={{ link.value }}">{{ link.label }}</a>
+      {% endfor %}
+    </div>
+    <p class="bft-caption">Загрузка и ошибка не имитируются специально: это состояния, а не данные. Наборы каждого года отдельные и синтетические.</p>
+  </details>
+{% endblock %}

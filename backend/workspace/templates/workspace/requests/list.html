@@ -1,0 +1,81 @@
+{% extends "workspace/base.html" %}
+{% load workspace_ui %}
+{% block title %}Заявки подразделений{% endblock %}
+{% block page_header %}
+  <div class="bft-page-header">
+    <div>
+      <h1 class="bft-page-header__title">Заявки подразделений</h1>
+      <p class="bft-page-header__descr">Отслеживайте статус потребностей и историю решений.</p>
+    </div>
+    <div class="bft-page-header__actions">
+      <a class="bft-btn bft-btn--primary" href="{% url 'workspace:request-create' %}">
+        <svg aria-hidden="true" style="width:1rem;height:1rem"><use href="#i-plus"></use></svg>
+        Новая заявка
+      </a>
+    </div>
+  </div>
+{% endblock %}
+{% block content %}
+  <form class="bft-filters" method="get" aria-label="Фильтр списка заявок">
+    <div class="bft-field">
+      <label class="bft-field__label" for="request-status">Статус заявки</label>
+      <select class="bft-select" id="request-status" name="status">
+        <option value="">Все статусы</option>
+        {% for status in statuses %}
+          <option value="{{ status }}"{% if status == selected_status %} selected{% endif %}>{{ status }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="bft-filters__actions">
+      <button class="bft-btn bft-btn--secondary" type="submit">Показать</button>
+      {% if selected_status %}<a class="bft-btn bft-btn--ghost" href="{% url 'workspace:request-list' %}">Сбросить</a>{% endif %}
+    </div>
+  </form>
+
+  <section class="bft-card">
+    <div class="bft-card__header">
+      <div>
+        <h2 class="bft-card__title">Найденные заявки</h2>
+        <p class="bft-card__subtitle">Всего в демо-срезе: {{ total_count }} · показано: {{ rows|length }}</p>
+      </div>
+    </div>
+    {% if rows %}
+      <div class="bft-table-scroll">
+        <table class="bft-table">
+          <caption class="bft-visually-hidden">Демонстрационные заявки подразделений</caption>
+          <thead>
+            <tr>
+              <th scope="col">Заявка</th>
+              <th scope="col">Подразделение</th>
+              <th scope="col">Категории ресурсов</th>
+              <th scope="col">Вид заявки</th>
+              <th scope="col">Статус</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+              <tr>
+                <td>
+                  <a class="bft-table__primary bft-link" href="{% url 'workspace:request-detail' row.request.id %}">БФТ-{{ row.request.id }} · {{ row.request.title }}</a>
+                  <span class="bft-table__sub">{{ row.request.why }}</span>
+                </td>
+                <td>{{ row.request.dept }}</td>
+                <td>
+                  {% for category in row.categories %}<span class="bft-tag ws-category-tag">{{ category }}</span>{% endfor %}
+                </td>
+                <td>{% if row.request.type == "Годовой план" %}Годовая{% else %}{{ row.request.type }}{% endif %}</td>
+                <td><span class="bft-badge bft-badge--{{ row.request.status|status_tone }}">{{ row.request.status }}</span></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="bft-empty">
+        <div class="bft-empty__icon"><svg aria-hidden="true"><use href="#i-inbox"></use></svg></div>
+        <p class="bft-empty__title">{% if selected_status %}Нет заявок с таким статусом{% else %}Заявок пока нет{% endif %}</p>
+        <p class="bft-empty__text">Измените фильтр или создайте демонстрационную заявку.</p>
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}

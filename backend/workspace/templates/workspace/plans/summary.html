@@ -1,0 +1,78 @@
+{% extends "workspace/base.html" %}
+{% load workspace_ui %}
+{% block title %}Годовой свод{% endblock %}
+{% block page_header %}
+  <div class="bft-page-header">
+    <div>
+      <h1 class="bft-page-header__title">Годовой свод</h1>
+      <p class="bft-page-header__descr">Сумма индивидуальных планов подразделений · учебный 2027 год.</p>
+    </div>
+    <div class="bft-page-header__actions">
+      <a class="bft-btn bft-btn--secondary" href="{% url 'workspace:annual-summary-csv' %}">
+        <svg aria-hidden="true" style="width:1rem;height:1rem"><use href="#i-download"></use></svg>
+        Экспорт CSV
+      </a>
+      <a class="bft-btn bft-btn--primary" href="{% url 'workspace:request-create' %}">Добавить план</a>
+    </div>
+  </div>
+{% endblock %}
+{% block content %}
+  <div class="ws-tiles">
+    <div class="bft-stat ws-tile">
+      <span class="bft-stat__label">Планов представлено</span>
+      <span class="bft-stat__value bft-stat__value--ink">{{ plans|length }}</span>
+    </div>
+    <div class="bft-stat ws-tile">
+      <span class="bft-stat__label">Подразделений в сборе</span>
+      <span class="bft-stat__value bft-stat__value--ink">{{ represented }} / 3</span>
+    </div>
+    <div class="bft-stat ws-tile">
+      <span class="bft-stat__label">Учебная стоимость</span>
+      <span class="bft-stat__value bft-stat__value--ink ws-stat-text">{% if unknown %}Есть неоценённые позиции{% else %}{{ total|money }}{% endif %}</span>
+    </div>
+  </div>
+
+  <section class="bft-card">
+    <div class="bft-card__header">
+      <div>
+        <h2 class="bft-card__title">Индивидуальные планы</h2>
+        <p class="bft-card__subtitle">Свод показывает все поступившие планы с их статусами.</p>
+      </div>
+    </div>
+    <div class="bft-table-scroll">
+      <table class="bft-table">
+        <caption class="bft-visually-hidden">Годовые планы подразделений</caption>
+        <thead>
+          <tr>
+            <th scope="col">Подразделение</th>
+            <th scope="col">План</th>
+            <th scope="col">Статус</th>
+            <th scope="col" class="bft-table__num">Стоимость</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for group in by_dept %}
+            {% for plan in group.plans %}
+              <tr>
+                <td>{{ group.dept }}</td>
+                <td><a class="bft-link" href="{% url 'workspace:request-detail' plan.id %}">{{ plan.title }}</a></td>
+                <td><span class="bft-badge bft-badge--{{ plan.status|status_tone }}">{{ plan.status }}</span></td>
+                <td class="bft-table__num">{% if plan.amount is None %}Уточняется{% else %}{{ plan.amount|money }}{% endif %}</td>
+              </tr>
+            {% empty %}
+              <tr>
+                <td>{{ group.dept }}</td>
+                <td colspan="3" class="bft-muted">План ещё не представлен в демо-данных</td>
+              </tr>
+            {% endfor %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="bft-caption">Сумма сбора не равна утверждённому бюджету. Объёмы разных единиц не складываются в одно число. Подача плана не меняет фактическое выделение.</p>
+  </section>
+
+  <div class="bft-alert bft-alert--warning">
+    <span>Годовой свод — демонстрационный. Источники, версии срезов и статусы, которые входят в свод, ещё требуют согласования.</span>
+  </div>
+{% endblock %}

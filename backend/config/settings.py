@@ -28,11 +28,16 @@ if not SECRET_KEY:
 
 ALLOWED_HOSTS = ["127.0.0.1", "localhost", "[::1]"]
 
+# Local demo default; set DJANGO_DEBUG=0 when serving through a real
+# static/web server.
+DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
+
 
 # Application definition
 
 INSTALLED_APPS = [
     "core",
+    "workspace",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -118,7 +123,11 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
-STATIC_URL = "static/"
+STATIC_URL = "/static/"
+
+# The design system is shared with docs/design-system; do not copy the CSS,
+# fonts or bft.js into the app.
+STATICFILES_DIRS = [BASE_DIR.parent / "docs" / "design-system"]
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field

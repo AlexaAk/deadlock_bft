@@ -1,0 +1,146 @@
+{% extends "workspace/base.html" %}
+{% block title %}Текущее состояние{% endblock %}
+{% block page_header %}
+  <div class="bft-page-header">
+    <div>
+      <a class="bft-link ws-back-link" href="{% url 'workspace:resources' %}">
+        <svg aria-hidden="true"><use href="#i-arrow-left"></use></svg>
+        Ресурсы отделов
+      </a>
+      <h1 class="bft-page-header__title">Текущее состояние</h1>
+      <p class="bft-page-header__descr">Ручная актуализация и загрузка исходного снимка. Не складской учёт.</p>
+    </div>
+    <div class="bft-page-header__actions">
+      <span class="bft-badge bft-badge--neutral">Снимок: {{ updated }}</span>
+      {% if can_edit %}<span class="bft-badge bft-badge--success">Редактирование доступно</span>{% else %}<span class="bft-badge bft-badge--warning">Только просмотр</span>{% endif %}
+    </div>
+  </div>
+{% endblock %}
+{% block content %}
+  {% if not can_edit %}
+    <div class="bft-alert bft-alert--warning">
+      <svg class="bft-alert__icon" aria-hidden="true"><use href="#i-shield"></use></svg>
+      <span>Правка снимка доступна только роли «Специалист ДИТ». Переключите демо-аккаунт в шапке.</span>
+    </div>
+  {% endif %}
+
+  <div class="ws-snapshot-grid">
+    <section class="bft-card">
+      <div class="bft-card__header">
+        <div>
+          <h2 class="bft-card__title">Выделенные и согласованные объёмы</h2>
+          <p class="bft-card__subtitle">Демо-снимок 2027 года. Редактируется только ролью «Специалист ДИТ».</p>
+        </div>
+      </div>
+      <div class="bft-table-scroll">
+        <table class="bft-table">
+          <caption class="bft-visually-hidden">Выделенные и согласованные объёмы по подразделениям</caption>
+          <thead>
+            <tr>
+              <th scope="col">Подразделение</th>
+              <th scope="col">Ресурс</th>
+              <th scope="col" class="bft-table__num">Выделено</th>
+              <th scope="col" class="bft-table__num">Согласовано</th>
+              <th scope="col"></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in allocations %}
+              <tr>
+                <td>{{ item.dept }}</td>
+                <td>{{ item.resource }}</td>
+                <td class="bft-table__num">{{ item.current }}</td>
+                <td class="bft-table__num">{{ item.approved }}</td>
+                <td class="bft-table__actions">
+                  <button class="bft-btn bft-btn--secondary bft-btn--sm" type="button" data-workspace-dialog="alloc-editor-{{ item.index }}"{% if not can_edit %} disabled{% endif %}>Изменить</button>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="ws-snapshot-side">
+      <section class="bft-card">
+        <div class="bft-card__header">
+          <div>
+            <h2 class="bft-card__title">Общий свободный пул</h2>
+            <p class="bft-card__subtitle">Редактируется отдельно от согласований.</p>
+          </div>
+        </div>
+        <form class="ws-stack-form" method="post" action="{% url 'workspace:snapshot-pool' %}">
+          {% csrf_token %}
+          <div class="bft-field">
+            <label class="bft-field__label" for="free_vcpu">vCPU</label>
+            <input class="bft-input" id="free_vcpu" name="free_vcpu" type="number" min="0" value="{{ pool_form.free_vcpu.value }}"{% if not can_edit %} disabled{% endif %}>
+          </div>
+          <div class="bft-field">
+            <label class="bft-field__label" for="free_ram">RAM, Gb*</label>
+            <input class="bft-input" id="free_ram" name="free_ram" type="number" min="0" value="{{ pool_form.free_ram.value }}"{% if not can_edit %} disabled{% endif %}>
+          </div>
+          <div class="bft-field">
+            <label class="bft-field__label" for="free_hdd">HDD, Gb*</label>
+            <input class="bft-input" id="free_hdd" name="free_hdd" type="number" min="0" value="{{ pool_form.free_hdd.value }}"{% if not can_edit %} disabled{% endif %}>
+          </div>
+          <button class="bft-btn bft-btn--primary bft-btn--block" type="submit"{% if not can_edit %} disabled{% endif %}>Сохранить пул</button>
+        </form>
+      </section>
+
+      <section class="bft-card">
+        <div class="bft-card__header">
+          <div>
+            <h2 class="bft-card__title">Загрузить CSV</h2>
+            <p class="bft-card__subtitle">Формат: department;resource;current;approved</p>
+          </div>
+        </div>
+        <form class="ws-stack-form" method="post" action="{% url 'workspace:snapshot-import' %}" enctype="multipart/form-data">
+          {% csrf_token %}
+          <div class="bft-field">
+            <label class="bft-field__label" for="snapshot-file">Файл снимка</label>
+            <input class="bft-input" id="snapshot-file" name="file" type="file" accept=".csv,text/csv"{% if not can_edit %} disabled{% endif %}>
+            <span class="bft-field__hint">Коды отделов 0–2, ресурсов 0=vCPU, 1=RAM, 2=HDD, 3=Нейрошлюз. Лимит 200 КБ.</span>
+          </div>
+          <div class="bft-row-wrap">
+            <a class="bft-btn bft-btn--secondary bft-btn--sm" href="{% url 'workspace:snapshot-sample' %}">Скачать образец</a>
+            <button class="bft-btn bft-btn--primary bft-btn--sm" type="submit"{% if not can_edit %} disabled{% endif %}>Проверить и применить</button>
+          </div>
+        </form>
+        <p class="bft-caption">Неперечисленные строки сохраняются. Ошибка в любой строке отменяет импорт целиком.</p>
+      </section>
+    </div>
+  </div>
+
+  {% for item in allocations %}
+    <dialog class="bft-modal" id="alloc-editor-{{ item.index }}" aria-labelledby="alloc-title-{{ item.index }}">
+      <div class="bft-modal__header">
+        <div>
+          <h2 class="bft-modal__title" id="alloc-title-{{ item.index }}">{{ item.dept }} · {{ item.resource }}</h2>
+          <p class="bft-caption">Редактируется исходный снимок; это не согласование бюджета.</p>
+        </div>
+        <button class="bft-btn bft-btn--icon bft-btn--sm bft-modal__close" type="button" data-workspace-close aria-label="Закрыть">
+          <svg aria-hidden="true"><use href="#i-close"></use></svg>
+        </button>
+      </div>
+      <form method="post" action="{% url 'workspace:snapshot-allocation' item.index %}">
+        {% csrf_token %}
+        <div class="bft-modal__body">
+          <div class="ws-form-grid">
+            <div class="bft-field">
+              <label class="bft-field__label" for="fact-{{ item.index }}">Выделено</label>
+              <input class="bft-input" id="fact-{{ item.index }}" name="current" type="number" min="0" step="1" value="{{ item.current }}" required>
+            </div>
+            <div class="bft-field">
+              <label class="bft-field__label" for="approved-{{ item.index }}">Согласовано на год</label>
+              <input class="bft-input" id="approved-{{ item.index }}" name="approved" type="number" min="0" step="1" value="{{ item.approved }}" required>
+            </div>
+          </div>
+        </div>
+        <div class="bft-modal__footer">
+          <button class="bft-btn bft-btn--secondary" type="button" data-workspace-close>Отмена</button>
+          <button class="bft-btn bft-btn--primary" type="submit">Сохранить</button>
+        </div>
+      </form>
+    </dialog>
+  {% endfor %}
+{% endblock %}

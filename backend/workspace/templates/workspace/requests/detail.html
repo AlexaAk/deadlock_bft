@@ -1,0 +1,167 @@
+{% extends "workspace/base.html" %}
+{% load workspace_ui %}
+{% block title %}БФТ-{{ item.id }} · {{ item.title }}{% endblock %}
+{% block page_header %}
+  <div class="bft-page-header">
+    <div>
+      <a class="bft-link ws-back-link" href="{% url 'workspace:request-list' %}">
+        <svg aria-hidden="true"><use href="#i-arrow-left"></use></svg>
+        Все заявки
+      </a>
+      <h1 class="bft-page-header__title">{{ item.title }}</h1>
+      <p class="bft-page-header__descr">БФТ-{{ item.id }} · {{ item.type }} · {{ item.dept }}</p>
+    </div>
+    <div class="bft-page-header__actions">
+      <span class="bft-badge bft-badge--{{ item.status|status_tone }}">{{ item.status }}</span>
+    </div>
+  </div>
+{% endblock %}
+{% block content %}
+  <div class="ws-detail-grid">
+    <div class="ws-detail-main">
+      <section class="bft-card">
+        <div class="bft-card__header">
+          <h2 class="bft-card__title">Сведения заявки</h2>
+        </div>
+        <dl class="ws-metadata">
+          <div><dt>Подразделение</dt><dd>{{ item.dept }}</dd></div>
+          <div><dt>Контакт</dt><dd>{{ item.contact }}</dd></div>
+          <div><dt>Год</dt><dd>{{ item.year }}</dd></div>
+          <div><dt>Тип</dt><dd>{{ item.type }}</dd></div>
+          {% if item.desired_date %}<div><dt>Желаемая дата</dt><dd>{{ item.desired_date }}</dd></div>{% endif %}
+        </dl>
+        <h3 class="bft-h4 ws-block-title">Обоснование</h3>
+        <p class="ws-preline">{{ item.why }}</p>
+        {% if item.comment %}
+          <h3 class="bft-h4 ws-block-title">Комментарий</h3>
+          <p class="ws-preline">{{ item.comment }}</p>
+        {% endif %}
+      </section>
+
+      <section class="bft-card">
+        <div class="bft-card__header">
+          <h2 class="bft-card__title">Состав заявки</h2>
+        </div>
+        <div class="bft-table-scroll">
+          <table class="bft-table">
+            <caption class="bft-visually-hidden">Состав заявки БФТ-{{ item.id }}</caption>
+            <thead>
+              <tr>
+                <th scope="col">Ресурс</th>
+                <th scope="col" class="bft-table__num">Количество</th>
+                <th scope="col">Смысл объёма</th>
+                <th scope="col" class="bft-table__num">Стоимость</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in item.items %}
+                <tr>
+                  <td>{{ row.resource }}</td>
+                  <td class="bft-table__num">{{ row.qty }}</td>
+                  <td>{{ row.basis }}</td>
+                  <td class="bft-table__num">{% if row.cost is None %}Уточняется{% else %}{{ row.cost|money }}{% endif %}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="bft-caption">Цены условные. Стоимость освобождения не означает возврат денег. Выделенный объём и годовое согласование — разные показатели.</p>
+      </section>
+
+      {% if coverage %}
+        <section class="bft-card">
+          <div class="bft-card__header">
+            <div>
+              <h2 class="bft-card__title">Что требуется согласовать дополнительно</h2>
+              <p class="bft-card__subtitle">Демонстрационное сравнение с текущим снимком.</p>
+            </div>
+          </div>
+          <div class="bft-table-scroll">
+            <table class="bft-table">
+              <caption class="bft-visually-hidden">Покрытие запроса согласованным объёмом</caption>
+              <thead>
+                <tr>
+                  <th scope="col" class="bft-table__num">Сейчас</th>
+                  <th scope="col" class="bft-table__num">После выдачи</th>
+                  <th scope="col" class="bft-table__num">Уже согласовано на год</th>
+                  <th scope="col" class="bft-table__num">Из согласованного</th>
+                  <th scope="col" class="bft-table__num">Сверх согласованного</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="bft-table__num">{{ coverage.allocation.current }}</td>
+                  <td class="bft-table__num">{{ coverage.allocation.current|add:item.items.0.qty }}</td>
+                  <td class="bft-table__num">{{ coverage.allocation.approved }}</td>
+                  <td class="bft-table__num">{{ coverage.covered }}</td>
+                  <td class="bft-table__num"><strong>{{ coverage.extra }}</strong></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="bft-alert bft-alert--info ws-coverage-note">
+            <span>Весь запрос: {{ item.items.0.qty }} {{ item.items.0.resource }}. Дополнительное согласование: {{ coverage.extra }}. Условная стоимость этой части — <strong>{{ coverage.cost|money }}</strong>. Полная стоимость заявки сохраняется; согласованная часть не бесплатна.</span>
+          </div>
+        </section>
+      {% endif %}
+
+      <section class="bft-card">
+        <div class="bft-card__header">
+          <h2 class="bft-card__title">Комментарии</h2>
+        </div>
+        {% for comment in item.comments %}
+          <div class="ws-comment">
+            <div class="ws-comment__head"><strong>{{ comment.author }}</strong><small>{{ comment.date }}</small></div>
+            <p class="ws-preline">{{ comment.text }}</p>
+          </div>
+        {% empty %}
+          <p class="bft-muted ws-empty-inline">Обсуждение ещё не началось.</p>
+        {% endfor %}
+        <form class="ws-comment-form" method="post" action="{% url 'workspace:request-comment' item.id %}">
+          {% csrf_token %}
+          <label class="bft-field__label" for="comment">Добавить комментарий</label>
+          <textarea class="bft-textarea" id="comment" name="comment" maxlength="2000" rows="3" placeholder="Вопрос, уточнение или результат проверки"></textarea>
+          <button class="bft-btn bft-btn--secondary bft-btn--sm" type="submit">Добавить</button>
+        </form>
+      </section>
+    </div>
+
+    <aside class="ws-detail-side">
+      <section class="bft-card">
+        <div class="bft-card__header">
+          <h2 class="bft-card__title">Решение по заявке</h2>
+        </div>
+        <div class="ws-amount">{% if item.amount is None %}Уточняется{% else %}{{ item.amount|money }}{% endif %}</div>
+        <p class="bft-caption">Роль: {{ current_role }}. Демонстрационный маршрут, не реальное разграничение прав.</p>
+        {% if actions %}
+          <form class="ws-decision-form" method="post" action="{% url 'workspace:request-action' item.id %}">
+            {% csrf_token %}
+            <label class="bft-field__label" for="reason">Комментарий к решению</label>
+            <textarea class="bft-textarea" id="reason" name="reason" maxlength="1000" rows="3" placeholder="Для возврата и отказа обязателен"></textarea>
+            <div class="ws-decision-actions">
+              {% for action in actions %}
+                <button class="bft-btn {% if action.status == 'Отклонена' %}bft-btn--danger{% elif action.status == 'Утверждена' %}bft-btn--primary{% else %}bft-btn--secondary{% endif %} bft-btn--block" type="submit" name="status" value="{{ action.status }}"{% if action.needs_reason %} data-needs-reason="true"{% endif %}>{{ action.label }}</button>
+              {% endfor %}
+            </div>
+          </form>
+        {% else %}
+          <div class="bft-alert bft-alert--info"><span>Для выбранной роли сейчас нет действий.</span></div>
+        {% endif %}
+        <p class="bft-caption ws-decision-note">Решение специалиста не подменяется рекомендацией системы. Снимок ресурсов при смене статуса не меняется. Закрытие годового плана и защита бюджета пока не моделируются.</p>
+      </section>
+
+      <section class="bft-card">
+        <div class="bft-card__header">
+          <h2 class="bft-card__title">История действий</h2>
+        </div>
+        <ol class="ws-history">
+          {% for event in item.history reversed %}
+            <li><span>{{ event.text }}</span><small>{{ event.date }}</small></li>
+          {% empty %}
+            <li class="bft-muted">История пока пуста.</li>
+          {% endfor %}
+        </ol>
+      </section>
+    </aside>
+  </div>
+{% endblock %}
