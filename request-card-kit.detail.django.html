@@ -1,0 +1,117 @@
+{% extends "workspace/db/base.html" %}
+
+{% block title %}БФТ-{{ entry.pk }}{% endblock %}
+{% block content %}
+<style>
+.rc{--rc-gap:24px;color:var(--bft-text)}.rc h1{font-size:clamp(26px,3vw,38px);line-height:1.2;color:var(--bft-blue);margin:8px 0 16px}.rc h2{font-size:21px;margin:0 0 18px}.rc h3{font-size:18px;margin:0 0 12px}.rc p{line-height:1.5}.rc .bft-card{padding:24px;border:1px solid var(--bft-border);box-shadow:none;border-radius:var(--bft-radius-card,24px);margin-bottom:20px;min-width:0}.rc-top{padding:26px 30px;background:var(--bft-white);border:1px solid var(--bft-border);border-radius:24px;margin-bottom:24px}.rc-eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--bft-text-secondary)}.rc-line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.rc-meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:24px;padding-top:20px;border-top:1px solid var(--bft-border)}.rc-meta dt{font-size:12px;color:var(--bft-text-secondary);margin-bottom:5px}.rc-meta dd{margin:0;font-size:14px;overflow-wrap:anywhere}.rc-layout{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:24px;align-items:start}.rc-side{position:sticky;top:88px}.rc-side .rc-total{background:var(--bft-blue);color:white}.rc-total h2{color:inherit}.rc-total ul{list-style:none;padding:0;margin:0}.rc-total li{font-size:24px;font-weight:600}.rc-item>ul{padding:0;list-style:none}.rc-item>ul>li{padding:16px;background:var(--bft-gray-back);border-radius:12px;line-height:1.7;margin-bottom:12px}.rc-feedback{padding:16px;border-left:3px solid var(--bft-blue);background:var(--bft-gray-back);margin:16px 0}.rc-feedback p{margin:6px 0;font-size:14px}.rc form{display:grid;gap:10px}.rc label{font-size:13px;font-weight:500}.rc input,.rc select,.rc textarea{max-width:100%;width:100%;box-sizing:border-box}.rc textarea{min-height:84px;resize:vertical}.rc button{white-space:normal}.rc .rc-actions .bft-btn{width:100%}.rc details>summary{cursor:pointer;font-weight:600;padding:6px 0}.rc details[open]>summary{margin-bottom:18px}.rc-price{margin-top:16px;padding-top:16px;border-top:1px solid var(--bft-border)}.rc-history{margin-top:24px}.rc-history ol{padding-left:22px}.rc-history li{padding:0 0 18px 10px;border-left:1px solid var(--bft-border);line-height:1.6;font-size:14px}.rc small{color:var(--bft-text-secondary)}.rc .rc-meta small{display:block}.rc-note{margin-top:12px;font-size:13px;color:var(--bft-text-secondary)}@media(max-width:1100px){.rc-layout{grid-template-columns:minmax(0,1fr) 300px}.rc-meta{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:760px){.rc-layout{grid-template-columns:minmax(0,1fr)}.rc-side{position:static}.rc-meta{grid-template-columns:minmax(0,1fr)}.rc-top,.rc .bft-card{padding:18px}.rc-line{align-items:flex-start}.rc .ws-inline-form{flex-direction:column;align-items:stretch}}
+</style><div class="rc"><a class="bft-caption" href="{% url 'workspace-db:request-list' %}">← Список заявок</a>
+<header class="rc-top"><div class="rc-eyebrow">Обращение подразделения · версия {{ entry.version|default:"—" }}</div><h1>Заявка БФТ-{{ entry.pk }}</h1><div class="rc-line"><span class="bft-badge bft-badge--info">{{ entry.get_status_display }}</span><span>{% if entry.kind == "annual" %}Осенний бюджет{% elif entry.kind == "operational" %}Предоставление{% else %}{{ entry.get_kind_display }}{% endif %}</span><span>Бюджет {{ entry.year }}</span></div>
+<dl class="rc-meta"><div><dt>Подразделение</dt><dd>{{ entry.department.name }}</dd></div><div><dt>Автор и контакт</dt><dd>{{ entry.author.display_name }}{% if entry.contact %}<small>{{ entry.contact }}</small>{% endif %}</dd></div><div><dt>Проверяющий ДИТ</dt><dd>{{ entry.reviewer.display_name|default:"Не назначен" }}</dd></div><div><dt>Согласующий / исполнитель</dt><dd>{{ entry.approver.display_name|default:"Не назначен" }}<small>{{ entry.executor.display_name|default:"Не назначен" }}</small></dd></div></dl></header>
+  {% if workflow_error %}<div class="bft-alert bft-alert--danger" role="alert">{{ workflow_error }}{{ workflow_form.errors }}</div>{% endif %}
+  {% if entry.status == "draft" and entry.author_id == user.pk and not closed_year %}
+    <a class="bft-btn bft-btn--primary" href="{% url 'workspace-db:request-edit' entry.pk %}">Открыть черновик</a>
+  {% endif %}
+<div class="rc-layout"><div class="rc-main"><h2>Позиции заявки</h2>
+  {% if entry.status == "rework" and entry.author_id == user.pk and not closed_year %}
+    <a class="bft-btn bft-btn--primary" href="{% url 'workspace-db:request-edit' entry.pk %}">Исправить заявку</a>
+  {% endif %}
+  {% for item in entry.current_items %}
+    <section class="bft-card rc-item">
+      <div class="rc-eyebrow">Позиция {{ forloop.counter }}</div><h3>{{ item.category.name }}</h3>
+      <p>{{ item.reason }}</p>
+      {% with recipients=item.recipients.all %}
+        {% if recipients %}<p>Получатели: {{ recipients|join:", " }}</p>{% endif %}
+      {% endwith %}
+      {% if item.pk in approved_items %}<p>Позиция согласована.</p>{% endif %}
+      <ul>
+        {% for component in item.components.all %}
+          <li>
+            {{ component.resource.name }}: {{ component.requested_qty }} {{ component.resource.unit }} ({{ component.get_quantity_basis_display }})
+            {% if component.provided_estimate_amount is not None %}
+              · Оценка: {{ component.provided_estimate_amount }} {{ component.provided_estimate_currency }}.
+              {% if component.provided_estimate_stage != "dit_estimated" %}Ставка {{ component.tariff_rate }} за {{ component.tariff_unit }}{% endif %}
+              ({% if component.provided_estimate_period == "year" %}за год{% else %}разово{% endif %}).
+              Источник: {{ component.provided_estimate_source }}.
+            {% elif entry.kind != "release" %}
+              · Стоимость не рассчитана.
+            {% endif %}
+            {% if component.approved_qty is not None %}· {% if entry.kind == "release" %}К освобождению{% else %}К выдаче{% endif %}: {{ component.approved_qty }} {{ component.resource.unit }}{% endif %}
+            {% if component.fulfillment_qty is not None %}· {% if entry.kind == "release" %}Освобождено{% else %}Выдано{% endif %}: {{ component.fulfillment_qty }} {{ component.resource.unit }}{% endif %}
+      {% if "estimate" in actions %}<details class="rc-price">
+        <summary id="workflow-price-{{ component.pk }}">Уточнить стоимость этой позиции</summary>
+        <form method="post" action="{% url 'workspace-db:request-workflow' entry.pk %}" aria-labelledby="workflow-price-{{ component.pk }}">
+          {% include "workspace/db/workflow_token.html" %}
+<input type="hidden" name="component" value="{{ component.pk|stringformat:'d' }}">
+          <label for="estimate-rate-{{ component.pk }}">Ставка за единицу</label>
+          <input class="bft-input" id="estimate-rate-{{ component.pk }}" name="rate" type="number" step="0.0001" min="0" value="{{ workflow_form.rate.value|default_if_none:'' }}" required>
+          <label for="estimate-period-{{ component.pk }}">Период оценки</label>
+          <select class="bft-select" id="estimate-period-{{ component.pk }}" name="period" required>
+            <option value="year">Год</option><option value="once"{% if workflow_form.period.value == "once" %} selected{% endif %}>Разово</option>
+          </select>
+          <label for="estimate-source-{{ component.pk }}">Источник</label>
+          <input class="bft-input" id="estimate-source-{{ component.pk }}" name="source" maxlength="255" value="{{ workflow_form.source.value|default_if_none:'' }}" required>
+          <label for="estimate-comment-{{ component.pk }}">Основание оценки</label>
+          <textarea class="bft-textarea" id="estimate-comment-{{ component.pk }}" name="comment" maxlength="2500" required>{{ workflow_form.comment.value|default_if_none:"" }}</textarea>
+          <button type="submit" class="bft-btn bft-btn--secondary" name="action" value="estimate">Сохранить оценку</button>
+        </form>
+      </details>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+      {% if "approve_item" in actions and item.pk not in approved_items %}
+        <form method="post" action="{% url 'workspace-db:request-workflow' entry.pk %}">
+          {% include "workspace/db/workflow_token.html" %}
+          <input type="hidden" name="item" value="{{ item.pk|stringformat:'d' }}">
+          <button type="submit" class="bft-btn bft-btn--secondary" name="action" value="approve_item">Согласовать позицию {{ forloop.counter }}</button>
+        </form>
+      {% endif %}
+<div class="rc-feedback"><strong>Обратная связь по позиции</strong>{% for event in entry.events.all %}{% if event.item_id == item.pk and event.comment %}<p>{{ event.comment }}</p><small>{{ event.actor.display_name }} · {{ event.occurred_at }} · {{ event.get_action_display }}{% if event.after_data.version %} · v{{ event.after_data.version }}{% endif %}</small>{% endif %}{% endfor %}<p class="rc-note">Если замечания ещё не оставлены, здесь нет записей. Общая история находится ниже.</p></div>
+      {% if "note" in actions %}
+        <form method="post" action="{% url 'workspace-db:request-workflow' entry.pk %}" aria-label="Замечание к позиции {{ forloop.counter }}">
+          {% include "workspace/db/workflow_token.html" %}
+          <input type="hidden" name="item" value="{{ item.pk|stringformat:'d' }}">
+          <label for="note-{{ item.pk|stringformat:'d' }}">Замечание к позиции {{ forloop.counter }}</label>
+          <textarea class="bft-textarea" id="note-{{ item.pk|stringformat:'d' }}" name="comment" maxlength="2500" required>{% if workflow_form.action.value == "note" and workflow_form.item.value == item.pk|stringformat:"d" %}{{ workflow_form.comment.value }}{% endif %}</textarea>
+          <button type="submit" class="bft-btn bft-btn--secondary" name="action" value="note">Сохранить замечание</button>
+        </form>
+      {% endif %}
+    </section>
+  {% empty %}
+    <p>В текущей версии нет позиций.</p>
+  {% endfor %}
+  {% if resource_rows %}
+    <section class="bft-card">
+      <h2>Проверка ДИТ: ресурсы заявки</h2>
+      <ul>
+        {% for resource, allocation, limit, pool in resource_rows %}
+          <li>{{ resource.name }} ({{ resource.unit }}) · Выделено: {{ allocation|default_if_none:"нет данных" }} · Годовое основание: {{ limit|default_if_none:"нет данных" }} · Пул: {% if pool %}{{ pool.quantity }}{% if pool.state_import %}, срез {{ pool.state_import.snapshot_at }}{% endif %}{% elif resource.check_free_balance %}неизвестен{% else %}не применяется{% endif %}</li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+</div><aside class="rc-side"><section class="bft-card rc-total"><div class="rc-eyebrow" style="color:inherit">Бюджет последней отправленной версии</div><h2>Итоговая оценка</h2>{% if entry.kind != "release" %}{% include "workspace/db/cost_totals.html" %}{% else %}<p>Освобождение ресурсов</p>{% endif %}</section><p class="rc-note">Доступные действия определяет текущий этап и ваше назначение.</p>  {% if actions and revision %}
+    <section class="bft-card rc-actions" aria-labelledby="workflow-title">
+      <h2 id="workflow-title">Действия по заявке</h2>
+      <form method="post" action="{% url 'workspace-db:request-workflow' entry.pk %}" aria-labelledby="workflow-title">
+        {% include "workspace/db/workflow_token.html" %}
+        {% if "return" in actions or "fulfill" in actions or "request_cancel" in actions or "cancel" in actions %}
+          <label for="workflow-comment">Причина возврата, отмены или результат исполнения</label>
+          <textarea class="bft-textarea" id="workflow-comment" name="comment" maxlength="2500">{{ workflow_form.comment.value|default_if_none:"" }}</textarea>
+        {% endif %}
+<label for="workflow-status">Изменить статус</label><select class="bft-select" id="workflow-status" name="action" required><option value="" selected disabled>Выберите доступный переход</option>{% for label, action, reason in status_choices %}<option value="{{ action|default_if_none:'' }}"{% if reason %} disabled{% endif %}>{{ label }}{% if reason %} — {{ reason }}{% endif %}</option>{% endfor %}</select><button class="bft-btn bft-btn--primary" type="submit"{% if not can_change_status %} disabled{% endif %}>Применить действие</button>
+        {% for reason in action_blockers.values %}<p>{{ reason }}</p>{% endfor %}
+      </form>
+
+    </section>
+  {% endif %}
+</aside></div><details class="bft-card rc-history" open><summary>История заявки и решений</summary>
+
+  <ol>
+    {% for event in entry.events.all %}
+      <li><time datetime="{{ event.occurred_at|date:'c' }}">{{ event.occurred_at }}</time> · {{ event.actor.display_name }} · {{ event.get_action_display }}{% if event.after_data.version %} · версия {{ event.after_data.version }}{% endif %}{% if event.item_id %} · позиция №{{ event.item_id }}{% endif %}{% if event.comment %} · {{ event.comment }}{% endif %}</li>
+    {% empty %}
+      <li>Записей пока нет.</li>
+    {% endfor %}
+  </ol>
+</details></div>
+{% endblock %}

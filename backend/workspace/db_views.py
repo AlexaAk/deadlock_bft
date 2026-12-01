@@ -610,6 +610,12 @@ def request_create(request, pk=None):
                     position["feedback"] = feedback.get(item_id, ())
     department = entry.department if entry else request.user.department
     data = request.POST if request.method == "POST" else None
+    if entry is None and data is None:
+        initial["contact"] = (
+            Employee.objects.filter(account=request.user, department=department)
+            .values_list("pk", flat=True)
+            .first()
+        )
     form = RequestForm(data, initial=initial, department_id=department.pk)
     if data is not None:
         form.is_valid()

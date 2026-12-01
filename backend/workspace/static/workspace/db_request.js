@@ -397,6 +397,7 @@ if (form) {
         });
         const data = await response.json();
         if (!response.ok) {
+          if (data.errors?.full_name) recipientForm.elements.full_name.focus();
           const messages = Object.values(data.errors ?? {}).flat();
           throw new Error(messages.map(({ message }) => message).join(" "));
         }

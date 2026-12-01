@@ -148,6 +148,38 @@ class DatabaseWorkspaceTests(TestCase):
         self.assertIsNone(component.provided_estimate_amount)
         self.assertIsNone(component.tariff_id)
 
+    def test_new_request_defaults_to_linked_contact_without_overriding_saved_choice(
+        self,
+    ):
+        linked = Employee.objects.create(
+            department=self.author.department,
+            full_name="Автор заявки",
+            account=self.author,
+        )
+        coworker = Employee.objects.create(
+            department=self.author.department, full_name="Другой контакт"
+        )
+        self.client.force_login(self.author)
+        url = "/workspace/requests/new/"
+        self.assertEqual(
+            self.client.get(url).context["form"]["contact"].value(), linked.pk
+        )
+        for contact in (coworker, None):
+            with self.subTest(contact=contact):
+                response = self.client.post(
+                    url,
+                    self.payload(action="draft", contact=contact.pk if contact else ""),
+                )
+                self.assertEqual(response.status_code, 302)
+                entry = Request.objects.latest("pk")
+                self.assertEqual(entry.contact_employee, contact)
+                self.assertEqual(entry.author, self.author)
+                edit = self.client.get(f"/workspace/requests/{entry.pk}/edit/")
+                self.assertEqual(
+                    edit.context["form"]["contact"].value(),
+                    contact.pk if contact else None,
+                )
+
     def test_request_metadata_is_saved_and_contact_is_scoped(self):
         coworker = Employee.objects.create(
             department=self.author.department, full_name="Петрова Анна Ильинична"

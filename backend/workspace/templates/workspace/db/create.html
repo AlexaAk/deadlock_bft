@@ -72,8 +72,8 @@
       <form class="ws-db-form" method="post" action="{{ recipient_create_url }}" data-recipient-create>
         {% csrf_token %}
         <input type="hidden" name="creation_token" value="{{ recipient_creation_token }}">
-        <div><label for="recipient-name">ФИО</label><input id="recipient-name" name="full_name" required maxlength="255" autofocus></div>
-        <p role="alert" data-recipient-error></p>
+        <div><label for="recipient-name">ФИО</label><input id="recipient-name" name="full_name" required maxlength="255" autofocus aria-describedby="recipient-error"></div>
+        <p id="recipient-error" role="alert" data-recipient-error></p>
         <div class="ws-inline-form">
           <button class="bft-btn bft-btn--primary" type="submit">Добавить</button>
           <button class="bft-btn bft-btn--ghost" type="button" data-recipient-cancel>Отмена</button>

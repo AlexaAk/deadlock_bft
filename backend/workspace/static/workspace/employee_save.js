@@ -3,6 +3,8 @@
   const button = form.querySelector('button[type="submit"]');
   const status = form.querySelector("[data-employee-status]");
 
+  form.querySelector('[aria-invalid="true"]')?.focus();
+
   form.addEventListener("submit", (event) => {
     if (button.disabled) {
       event.preventDefault();

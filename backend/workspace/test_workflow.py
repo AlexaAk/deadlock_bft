@@ -682,6 +682,34 @@ class ProvisionWorkflowTests(TestCase):
             Employee.objects.filter(full_name=data["full_name"]).count(), 1
         )
 
+    def test_employee_creation_rejects_numeric_names_and_offers_only_free_logins(self):
+        self.client.force_login(self.reviewer)
+        Employee.objects.create(
+            department=self.reviewer.department,
+            full_name="Занятый логин",
+            account=self.executor,
+        )
+        self.unassigned.is_active = False
+        self.unassigned.save(update_fields=["is_active"])
+        url = "/workspace/users/new/"
+        page = self.client.get(url)
+        form = page.context["form"]
+        self.assertCountEqual(
+            form.fields["account"].queryset, [self.reviewer, self.director]
+        )
+        data = {"full_name": "111", "creation_token": form.initial["creation_token"]}
+        response = self.client.post(url, data)
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(response.context["form"].has_error("full_name"))
+        response = self.client.post(url, data, HTTP_ACCEPT="application/json")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("full_name", response.json()["errors"])
+        self.assertFalse(Employee.objects.filter(full_name="111").exists())
+        self.assertRedirects(
+            self.client.post(url, {**data, "full_name": "Анна-Мария О’Коннор"}),
+            "/workspace/users/",
+        )
+
     def test_employee_edit_preserves_link_and_rejects_stale_form(self):
         self.client.force_login(self.reviewer)
         employee = Employee.objects.create(

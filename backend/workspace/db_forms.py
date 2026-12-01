@@ -1,3 +1,5 @@
+from unicodedata import category
+
 from django import forms
 from django.core.exceptions import ValidationError
 from django.db.models import Q
@@ -39,6 +41,7 @@ class RequestForm(forms.Form):
         queryset=Employee.objects.none(),
         empty_label="Выберите сотрудника",
         required=False,
+        help_text="Можно выбрать другого сотрудника своего подразделения.",
         error_messages={"invalid_choice": "Выберите сотрудника своего подразделения."},
     )
     desired_date = forms.DateField(
@@ -504,6 +507,19 @@ class EmployeeForm(forms.ModelForm):
             Q(employee__isnull=True, is_active=True) | Q(pk=self.instance.account_id)
         )
         self.fields["account"].label_from_instance = lambda account: account.username
+        self.fields["account"].help_text = "Доступны свободные логины подразделения."
+
+    def clean_full_name(self):
+        name = " ".join(self.cleaned_data["full_name"].split())
+        if not any(char.isalpha() for char in name) or any(
+            not (category(char).startswith(("L", "M")) or char in " -‐‑'’.")
+            for char in name
+        ):
+            raise ValidationError(
+                "Укажите ФИО буквами, без цифр. Можно использовать дефис и апостроф.",
+                code="invalid_name",
+            )
+        return name
 
     def clean_account(self):
         account = self.cleaned_data["account"]

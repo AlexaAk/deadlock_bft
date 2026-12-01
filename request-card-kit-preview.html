@@ -1,0 +1,271 @@
+
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>БФТ-1042 · БФТ</title>
+  <link rel="stylesheet" href="../design-system/bft.css">
+  <link rel="stylesheet" href="../../backend/workspace/static/workspace/workspace.css">
+</head>
+<body class="bft-app"><div style="padding:12px 24px;background:#fff4e5;color:#694000;font:14px Arial">ПРЕВЬЮ · синтетические данные · режим проверяющего ДИТ · формы ничего не отправляют</div>
+  <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11Z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9L9.2 3.9A2 2 0 0 0 7.5 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></symbol>
+    <symbol id="i-building" viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4v18M19 21V11l-7-4"/><path d="M9 9v.01M9 13v.01M9 17v.01M15 13v.01M15 17v.01"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M20 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"/><path d="M16 13h2"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1"/><rect x="3" y="13" width="18" height="7" rx="1"/><path d="M7 7h.01M7 16h.01"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.12.6.6 1.06 1.2 1.1H21a2 2 0 1 1 0 4h-.09A1.7 1.7 0 0 0 19.4 15Z"/></symbol>
+  </svg>
+
+  <header class="bft-topbar">
+    <a class="bft-brand" href="/workspace/">
+      <span class="bft-brand__mark">БФТ</span>
+      <span class="bft-brand__text">Ресурсы бизнеса</span>
+    </a>
+    <div class="bft-topbar__spacer"></div>
+    
+  
+    <form class="ws-db-account" method="post" action="/workspace/logout/" aria-label="Учётная запись">
+      <input type="hidden" name="csrfmiddlewaretoken" value="WJdDcIJjS2rBmT6gKKQJe2Tr0bNilP21ZSL0Sd4W8rLNdGeu7thevEYPfWFRRwFt">
+      <span>Алексей Петров</span>
+      
+      <span class="bft-caption">Сотрудник ДИТ</span>
+      <button class="bft-btn bft-btn--ghost bft-btn--sm" type="submit">Выйти</button>
+    </form>
+  
+
+    <a class="bft-btn bft-btn--ghost bft-btn--sm" href="/">На главную</a>
+  </header>
+
+  <div class="bft-shell">
+    <aside class="bft-sidebar" id="workspace-nav" data-bft-sidebar aria-label="Разделы workspace">
+      
+  
+    
+    <nav class="bft-nav">
+      <a class="bft-nav__item" href="/workspace/">Сводка</a>
+      
+      <a class="bft-nav__item" href="/workspace/requests/">Список заявок</a>
+      <a class="bft-nav__item" href="/workspace/resources/">Ресурсы</a>
+      
+      <a class="bft-nav__item" href="/workspace/users/">Пользователи</a>
+    </nav>
+  
+
+    </aside>
+    <div class="bft-sidebar-backdrop" data-bft-sidebar-backdrop></div>
+
+    <main class="bft-main">
+      <div class="bft-page">
+        <button class="bft-btn bft-btn--secondary bft-btn--sm bft-sidebar-toggle" type="button" data-bft-sidebar-toggle aria-expanded="false" aria-controls="workspace-nav">
+          <svg aria-hidden="true" style="width:1rem;height:1rem"><use href="#i-menu"></use></svg>
+          Меню
+        </button>
+
+        
+
+        
+
+        
+        
+<style>
+.rc{--rc-gap:24px;color:var(--bft-text)}.rc h1{font-size:clamp(26px,3vw,38px);line-height:1.2;color:var(--bft-blue);margin:8px 0 16px}.rc h2{font-size:21px;margin:0 0 18px}.rc h3{font-size:18px;margin:0 0 12px}.rc p{line-height:1.5}.rc .bft-card{padding:24px;border:1px solid var(--bft-border);box-shadow:none;border-radius:var(--bft-radius-card,24px);margin-bottom:20px;min-width:0}.rc-top{padding:26px 30px;background:var(--bft-white);border:1px solid var(--bft-border);border-radius:24px;margin-bottom:24px}.rc-eyebrow{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--bft-text-secondary)}.rc-line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.rc-meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:24px;padding-top:20px;border-top:1px solid var(--bft-border)}.rc-meta dt{font-size:12px;color:var(--bft-text-secondary);margin-bottom:5px}.rc-meta dd{margin:0;font-size:14px;overflow-wrap:anywhere}.rc-layout{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:24px;align-items:start}.rc-side{position:sticky;top:88px}.rc-side .rc-total{background:var(--bft-blue);color:white}.rc-total h2{color:inherit}.rc-total ul{list-style:none;padding:0;margin:0}.rc-total li{font-size:24px;font-weight:600}.rc-item>ul{padding:0;list-style:none}.rc-item>ul>li{padding:16px;background:var(--bft-gray-back);border-radius:12px;line-height:1.7;margin-bottom:12px}.rc-feedback{padding:16px;border-left:3px solid var(--bft-blue);background:var(--bft-gray-back);margin:16px 0}.rc-feedback p{margin:6px 0;font-size:14px}.rc form{display:grid;gap:10px}.rc label{font-size:13px;font-weight:500}.rc input,.rc select,.rc textarea{max-width:100%;width:100%;box-sizing:border-box}.rc textarea{min-height:84px;resize:vertical}.rc button{white-space:normal}.rc .rc-actions .bft-btn{width:100%}.rc details>summary{cursor:pointer;font-weight:600;padding:6px 0}.rc details[open]>summary{margin-bottom:18px}.rc-price{margin-top:16px;padding-top:16px;border-top:1px solid var(--bft-border)}.rc-history{margin-top:24px}.rc-history ol{padding-left:22px}.rc-history li{padding:0 0 18px 10px;border-left:1px solid var(--bft-border);line-height:1.6;font-size:14px}.rc small{color:var(--bft-text-secondary)}.rc .rc-meta small{display:block}.rc-note{margin-top:12px;font-size:13px;color:var(--bft-text-secondary)}@media(max-width:1100px){.rc-layout{grid-template-columns:minmax(0,1fr) 300px}.rc-meta{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:760px){.rc-layout{grid-template-columns:minmax(0,1fr)}.rc-side{position:static}.rc-meta{grid-template-columns:minmax(0,1fr)}.rc-top,.rc .bft-card{padding:18px}.rc-line{align-items:flex-start}.rc .ws-inline-form{flex-direction:column;align-items:stretch}}
+</style><div class="rc"><a class="bft-caption" href="/workspace/requests/">← Список заявок</a>
+<header class="rc-top"><div class="rc-eyebrow">Обращение подразделения · версия 1</div><h1>Заявка БФТ-1042</h1><div class="rc-line"><span class="bft-badge bft-badge--info">На проверке</span><span>Предоставление</span><span>Бюджет 2026</span></div>
+<dl class="rc-meta"><div><dt>Подразделение</dt><dd>Дирекция заказных разработок</dd></div><div><dt>Автор и контакт</dt><dd>Анна Иванова<small>Анна Иванова</small></dd></div><div><dt>Проверяющий ДИТ</dt><dd>Алексей Петров</dd></div><div><dt>Согласующий / исполнитель</dt><dd>Ирина Соколова<small>Михаил Орлов</small></dd></div></dl></header>
+  
+  
+<div class="rc-layout"><div class="rc-main"><h2>Позиции заявки</h2>
+  
+  
+    <section class="bft-card rc-item">
+      <div class="rc-eyebrow">Позиция 1</div><h3>Оборудование</h3>
+      <p>Рабочие места для нового проекта</p>
+      
+        
+      
+      
+      <ul>
+        
+          <li>
+            Ноутбук · учебный вариант: 2 шт. (Дополнительный объём)
+            
+              · Оценка: 120000 RUB.
+              Ставка 60000 за шт.
+              (разово).
+              Источник: Учебный каталог.
+            
+            
+            
+      <details class="rc-price">
+        <summary id="workflow-price-1">Уточнить стоимость этой позиции</summary>
+        <form method="post" action="/workspace/requests/1042/workflow/" aria-labelledby="workflow-price-1">
+          <input type="hidden" name="csrfmiddlewaretoken" value="WJdDcIJjS2rBmT6gKKQJe2Tr0bNilP21ZSL0Sd4W8rLNdGeu7thevEYPfWFRRwFt">
+<input type="hidden" name="version" value="1">
+<input type="hidden" name="revision" value="3">
+
+<input type="hidden" name="component" value="1">
+          <label for="estimate-rate-1">Ставка за единицу</label>
+          <input class="bft-input" id="estimate-rate-1" name="rate" type="number" step="0.0001" min="0" value="" required>
+          <label for="estimate-period-1">Период оценки</label>
+          <select class="bft-select" id="estimate-period-1" name="period" required>
+            <option value="year">Год</option><option value="once">Разово</option>
+          </select>
+          <label for="estimate-source-1">Источник</label>
+          <input class="bft-input" id="estimate-source-1" name="source" maxlength="255" value="" required>
+          <label for="estimate-comment-1">Основание оценки</label>
+          <textarea class="bft-textarea" id="estimate-comment-1" name="comment" maxlength="2500" required></textarea>
+          <button type="submit" class="bft-btn bft-btn--secondary" name="action" value="estimate">Сохранить оценку</button>
+        </form>
+      </details>
+          </li>
+        
+      </ul>
+      
+<div class="rc-feedback"><strong>Обратная связь по позиции</strong><p class="rc-note">Если замечания ещё не оставлены, здесь нет записей. Общая история находится ниже.</p></div>
+      
+        <form method="post" action="/workspace/requests/1042/workflow/" aria-label="Замечание к позиции 1">
+          <input type="hidden" name="csrfmiddlewaretoken" value="WJdDcIJjS2rBmT6gKKQJe2Tr0bNilP21ZSL0Sd4W8rLNdGeu7thevEYPfWFRRwFt">
+<input type="hidden" name="version" value="1">
+<input type="hidden" name="revision" value="3">
+
+          <input type="hidden" name="item" value="1">
+          <label for="note-1">Замечание к позиции 1</label>
+          <textarea class="bft-textarea" id="note-1" name="comment" maxlength="2500" required></textarea>
+          <button type="submit" class="bft-btn bft-btn--secondary" name="action" value="note">Сохранить замечание</button>
+        </form>
+      
+    </section>
+  
+    <section class="bft-card rc-item">
+      <div class="rc-eyebrow">Позиция 2</div><h3>Лицензии</h3>
+      <p>Доступ для проектной команды</p>
+      
+        
+      
+      
+      <ul>
+        
+          <li>
+            Лицензия · учебный вариант: 20 лицензия (Дополнительный объём)
+            
+              · Оценка: 30000 RUB.
+              Ставка 1500 за лицензия
+              (за год).
+              Источник: Учебный каталог.
+            
+            
+            
+      <details class="rc-price">
+        <summary id="workflow-price-2">Уточнить стоимость этой позиции</summary>
+        <form method="post" action="/workspace/requests/1042/workflow/" aria-labelledby="workflow-price-2">
+          <input type="hidden" name="csrfmiddlewaretoken" value="WJdDcIJjS2rBmT6gKKQJe2Tr0bNilP21ZSL0Sd4W8rLNdGeu7thevEYPfWFRRwFt">
+<input type="hidden" name="version" value="1">
+<input type="hidden" name="revision" value="3">
+
+<input type="hidden" name="component" value="2">
+          <label for="estimate-rate-2">Ставка за единицу</label>
+          <input class="bft-input" id="estimate-rate-2" name="rate" type="number" step="0.0001" min="0" value="" required>
+          <label for="estimate-period-2">Период оценки</label>
+          <select class="bft-select" id="estimate-period-2" name="period" required>
+            <option value="year">Год</option><option value="once">Разово</option>
+          </select>
+          <label for="estimate-source-2">Источник</label>
+          <input class="bft-input" id="estimate-source-2" name="source" maxlength="255" value="" required>
+          <label for="estimate-comment-2">Основание оценки</label>
+          <textarea class="bft-textarea" id="estimate-comment-2" name="comment" maxlength="2500" required></textarea>
+          <button type="submit" class="bft-btn bft-btn--secondary" name="action" value="estimate">Сохранить оценку</button>
+        </form>
+      </details>
+          </li>
+        
+      </ul>
+      
+<div class="rc-feedback"><strong>Обратная связь по позиции</strong><p>Уточните число сотрудников, которым необходим доступ.</p><small>Алексей Петров · 1 декабря 2026 г. 13:00 · Замечание к позиции · v1</small><p class="rc-note">Если замечания ещё не оставлены, здесь нет записей. Общая история находится ниже.</p></div>
+      
+        <form method="post" action="/workspace/requests/1042/workflow/" aria-label="Замечание к позиции 2">
+          <input type="hidden" name="csrfmiddlewaretoken" value="WJdDcIJjS2rBmT6gKKQJe2Tr0bNilP21ZSL0Sd4W8rLNdGeu7thevEYPfWFRRwFt">
+<input type="hidden" name="version" value="1">
+<input type="hidden" name="revision" value="3">
+
+          <input type="hidden" name="item" value="2">
+          <label for="note-2">Замечание к позиции 2</label>
+          <textarea class="bft-textarea" id="note-2" name="comment" maxlength="2500" required></textarea>
+          <button type="submit" class="bft-btn bft-btn--secondary" name="action" value="note">Сохранить замечание</button>
+        </form>
+      
+    </section>
+  
+  
+    <section class="bft-card">
+      <h2>Проверка ДИТ: ресурсы заявки</h2>
+      <ul>
+        
+          <li>Лицензия · учебный вариант (лицензия) · Выделено: 0 · Годовое основание: 20 · Пул: 50</li>
+        
+      </ul>
+    </section>
+  
+</div><aside class="rc-side"><section class="bft-card rc-total"><div class="rc-eyebrow" style="color:inherit">Бюджет последней отправленной версии</div><h2>Итоговая оценка</h2><ul aria-label="Итого по валюте и периоду">
+  
+    <li>120 000 ₽ · разово</li>
+  
+    <li>30 000 ₽ · за год</li>
+  
+</ul>
+</section><p class="rc-note">Доступные действия определяет текущий этап и ваше назначение.</p>  
+    <section class="bft-card rc-actions" aria-labelledby="workflow-title">
+      <h2 id="workflow-title">Действия по заявке</h2>
+      <form method="post" action="/workspace/requests/1042/workflow/" aria-labelledby="workflow-title">
+        <input type="hidden" name="csrfmiddlewaretoken" value="WJdDcIJjS2rBmT6gKKQJe2Tr0bNilP21ZSL0Sd4W8rLNdGeu7thevEYPfWFRRwFt">
+<input type="hidden" name="version" value="1">
+<input type="hidden" name="revision" value="3">
+
+        
+          <label for="workflow-comment">Причина возврата, отмены или результат исполнения</label>
+          <textarea class="bft-textarea" id="workflow-comment" name="comment" maxlength="2500"></textarea>
+        
+<label for="workflow-status">Изменить статус</label><select class="bft-select" id="workflow-status" name="action" required><option value="" selected disabled>Выберите доступный переход</option><option value="" disabled>Черновик — Недоступно на текущем этапе</option><option value="" disabled>На проверке — Недоступно на текущем этапе</option><option value="" disabled>На доработке — Недоступно на текущем этапе</option><option value="review">На согласовании</option><option value="" disabled>Утверждена — Недоступно на текущем этапе</option><option value="" disabled>В исполнении — Недоступно на текущем этапе</option><option value="" disabled>Ожидает подтверждения — Недоступно на текущем этапе</option><option value="" disabled>Закрыта — Недоступно на текущем этапе</option><option value="" disabled>Отклонена — Недоступно на текущем этапе</option><option value="" disabled>Утратила актуальность — Недоступно на текущем этапе</option><option value="" disabled>Отменена — Недоступно на текущем этапе</option></select><button class="bft-btn bft-btn--primary" type="submit">Применить действие</button>
+        
+      </form>
+
+    </section>
+  
+</aside></div><details class="bft-card rc-history" open><summary>История заявки и решений</summary>
+
+  <ol>
+    
+      <li><time datetime="2026-12-01T12:00:00+00:00">1 декабря 2026 г. 12:00</time> · Анна Иванова · Подана · версия 1 · Потребности команды на новый этап</li>
+    
+      <li><time datetime="2026-12-01T13:00:00+00:00">1 декабря 2026 г. 13:00</time> · Алексей Петров · Замечание к позиции · версия 1 · позиция №2 · Уточните число сотрудников, которым необходим доступ.</li>
+    
+  </ol>
+</details></div>
+
+      </div>
+    </main>
+  </div>
+
+  <script src="../design-system/bft.js"></script>
+  <script src="../../backend/workspace/static/workspace/workspace.js"></script>
+  
+<script>document.addEventListener("submit",e=>{e.preventDefault();alert("Это отдельное превью. Рабочее действие выполняет сервер Django после интеграции.")});document.addEventListener("click",e=>{const a=e.target.closest("a");if(a&&a.getAttribute("href").startsWith("/")){e.preventDefault();alert("Навигация в превью не подключена")}});</script></body>
+</html>
