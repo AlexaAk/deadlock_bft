@@ -1,4 +1,5 @@
 import logging
+from collections import defaultdict
 from uuid import UUID, uuid4
 
 from django.contrib import messages
@@ -284,7 +285,7 @@ def request_detail(request, pk):
 
 def _request_detail(request, pk, *, error=None, form=None, status=200):
     entries = workflow_visible_requests(request.user).select_related(
-        "department", "author"
+        "department", "author", "reviewer", "approver", "executor"
     )
     try:
         entry = get_object_or_404(
@@ -307,6 +308,12 @@ def _request_detail(request, pk, *, error=None, form=None, status=200):
         for component in item.components.all()
     )
     events = list(entry.events.all())
+    position_notes = defaultdict(list)
+    for event in events:
+        if event.action == RequestAction.ITEM_NOTE and event.item_id:
+            position_notes[event.item_id].append(event)
+    for item in entry.current_items:
+        item.feedback = position_notes.get(item.pk, ())
     approved_items = {
         event.item_id
         for event in events
@@ -318,6 +325,20 @@ def _request_detail(request, pk, *, error=None, form=None, status=200):
     ]
     actions = available_actions(request.user, entry)
     choices, blockers = status_choices(entry, actions, approved_items)
+    submitted_action = form["action"].value() if form is not None else None
+    failed_estimate_component = None
+    if submitted_action == "estimate":
+        submitted_component = form["component"].value()
+        if any(str(component.pk) == submitted_component for component in components):
+            failed_estimate_component = submitted_component
+    status_action = next(
+        (
+            action
+            for _, action, reason in choices
+            if not reason and action == submitted_action
+        ),
+        None,
+    )
     resource_rows = []
     if actions.intersection({"review", "start", "fulfill"}):
         resource_ids = {row.resource_id for row in components}
@@ -364,14 +385,16 @@ def _request_detail(request, pk, *, error=None, form=None, status=200):
             "closed_year": entry.year < timezone.localdate().year,
             "actions": actions,
             "status_choices": choices,
+            "status_action": status_action,
+            "show_status_panel": any(action in actions for _, action, _ in choices),
             "can_change_status": any(not reason for _, _, reason in choices),
             "action_blockers": blockers,
             "resource_rows": resource_rows,
             "revision": max((event.pk for event in events), default=0),
             "approved_items": approved_items,
-            "components": components,
             "workflow_error": error,
             "workflow_form": form,
+            "failed_estimate_component": failed_estimate_component,
         },
         status=status,
     )

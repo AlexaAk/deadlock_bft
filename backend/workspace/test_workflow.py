@@ -128,6 +128,95 @@ class ProvisionWorkflowTests(TestCase):
         self.action(entry, self.author, "close")
         self.assertEqual(entry.status, "closed")
 
+    def test_annual_vm_approval_options_use_the_new_department_total(self):
+        department = self.author.department
+        category = Category.objects.create(code="vm", name="Виртуализация")
+        for role in (
+            ResourceFormRole.VM_CPU,
+            ResourceFormRole.VM_RAM,
+            ResourceFormRole.VM_HDD,
+        ):
+            Resource.objects.create(
+                category=category, name=role.label, unit=role.label, form_role=role
+            )
+        cpu = Resource.objects.get(form_role=ResourceFormRole.VM_CPU)
+        machine = VirtualMachine.objects.create(
+            department=department, name="vm", vcpu=2, ram=4, hdd=40
+        )
+        allocation = Allocation.objects.create(
+            department=department, resource=cpu, quantity=6
+        )
+        limit = AnnualLimit.objects.create(
+            department=department,
+            resource=cpu,
+            year=timezone.localdate().year + 1,
+            approved_qty=8,
+        )
+        Tariff.objects.create(
+            resource=cpu,
+            rate=1,
+            billing_period="year",
+            valid_from=date(timezone.localdate().year, 1, 1),
+            source_ref="Синтетика",
+        )
+        entry = self.submit(
+            kind="annual",
+            **{
+                "rows-0-resource": cpu.pk,
+                "rows-0-virtual_machine": machine.pk,
+                "rows-0-vcpu": 4,
+            },
+        )
+        self.action(entry, self.reviewer, "review")
+        self.action(entry, self.director, "approve_item", item=entry.items.get().pk)
+        url = f"/workspace/requests/{entry.pk}/"
+        card = self.client.get(url)
+        self.assertIn(("Утверждена", "approve", ""), card.context["status_choices"])
+
+        limit.approved_qty = 11
+        limit.save(update_fields=["approved_qty"])
+        self.assertIn("approve", self.client.get(url).context["action_blockers"])
+        self.action(entry, self.director, "approve", expected=409)
+        allocation.refresh_from_db()
+        self.assertEqual(allocation.quantity, 6)
+        limit.approved_qty = 8
+        limit.save(update_fields=["approved_qty"])
+        self.action(entry, self.director, "approve")
+        limit.refresh_from_db()
+        self.assertEqual(limit.approved_qty, 10)
+
+    def test_invalid_component_estimate_reopens_only_its_form(self):
+        other = Resource.objects.create(
+            category=self.resource.category, name="Вторая лицензия", unit="лицензия"
+        )
+        entry = self.submit(
+            **{
+                "rows-TOTAL_FORMS": 2,
+                "rows-1-resource": other.pk,
+                "rows-1-quantity": 2,
+                "rows-1-basis": "additional",
+            }
+        )
+        component = entry.items.get(components__resource=other).components.get()
+        self.client.force_login(self.reviewer)
+        response = self.client.post(
+            f"/workspace/requests/{entry.pk}/workflow/",
+            {
+                "version": entry.version,
+                "revision": entry.events.latest("pk").pk,
+                "action": "estimate",
+                "component": component.pk,
+                "rate": "43.125",
+            },
+        )
+        self.assertContains(response, "<details", status_code=400)
+        self.assertContains(
+            response,
+            f'data-estimate-component="{component.pk}" open',
+            status_code=400,
+        )
+        self.assertContains(response, 'value="43.125"', count=1, status_code=400)
+
     def test_release_updates_fact_once_and_dit_closes(self):
         Allocation.objects.update(quantity=4)
         entry = self.submit(kind="release")
@@ -436,7 +525,9 @@ class ProvisionWorkflowTests(TestCase):
         entry = self.submit()
         url = f"/workspace/requests/{entry.pk}/"
         self.client.force_login(self.reviewer)
-        self.assertContains(self.client.get(url), "Вернуть на доработку")
+        self.assertContains(
+            self.client.get(url), '<option value="return">На доработке</option>'
+        )
         self.action(entry, self.reviewer, "return", expected=400)
         self.action(entry, self.reviewer, "return", comment="Уточните количество")
         self.client.force_login(self.author)

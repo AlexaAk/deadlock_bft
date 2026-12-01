@@ -1,154 +1,176 @@
 {% extends "workspace/db/base.html" %}
+{% load workspace_ui %}
 
 {% block title %}БФТ-{{ entry.pk }}{% endblock %}
 {% block content %}
-  <h1>Заявка БФТ-{{ entry.pk }}</h1>
-  {% if entry.title %}<p class="bft-lead">{{ entry.title }}</p>{% endif %}
-  <p>{% if entry.kind == "annual" %}Осенний бюджет{% elif entry.kind == "operational" %}Предоставление{% else %}{{ entry.get_kind_display }}{% endif %} · {{ entry.get_status_display }} · {{ entry.year }}</p>
-  <p>{{ entry.department.name }} · {{ entry.author.display_name }}{% if entry.contact %} · {{ entry.contact }}{% endif %}</p>
-  {% if entry.desired_date %}<p>Желаемая дата исполнения: {{ entry.desired_date|date:"d.m.Y" }}</p>{% endif %}
-  {% if entry.version %}<p>Последняя отправленная версия: {{ entry.version }}.</p>{% endif %}
-  {% if workflow_error %}<div class="bft-alert bft-alert--danger" role="alert">{{ workflow_error }}{{ workflow_form.errors }}</div>{% endif %}
-  <details class="bft-card">
-    <summary>Изменить статус</summary>
-    <form method="post" action="{% url 'workspace-db:request-workflow' entry.pk %}" aria-label="Изменить статус заявки">
-      {% include "workspace/db/workflow_token.html" %}
-      <label for="workflow-status">Целевой статус</label>
-      <select class="bft-select" id="workflow-status" name="action" required>
-        <option value="" selected disabled>Выберите доступный переход</option>
-        {% for label, action, reason in status_choices %}
-          <option value="{{ action|default_if_none:'' }}"{% if reason %} disabled{% endif %}>{{ label }}{% if reason %} — {{ reason }}{% endif %}</option>
-        {% endfor %}
-      </select>
-      {% if "return" in actions or "fulfill" in actions or "request_cancel" in actions or "cancel" in actions %}
-        <label for="status-comment">Причина возврата, отмены или результат исполнения</label>
-        <textarea id="status-comment" class="bft-textarea" name="comment" maxlength="2500">{{ workflow_form.comment.value|default_if_none:"" }}</textarea>
+<div class="ws-request-detail">
+  <a class="ws-back-link" href="{% url 'workspace-db:request-list' %}">
+    <svg aria-hidden="true"><use href="#i-arrow-left"></use></svg>Список заявок
+  </a>
+  <header class="bft-card ws-card-header">
+    <p class="ws-card-eyebrow">Заявка БФТ-{{ entry.pk }}{% if entry.version %} · Версия {{ entry.version }}{% endif %}</p>
+    <h1 class="bft-page-header__title">{% if entry.title %}{{ entry.title }}{% else %}Заявка БФТ-{{ entry.pk }}{% endif %}</h1>
+    <div class="ws-card-line">
+      <span class="bft-badge bft-badge--{{ entry.get_status_display|status_tone }}">{{ entry.get_status_display }}</span>
+      <span>{% if entry.kind == "annual" %}Осенний бюджет{% elif entry.kind == "operational" %}Предоставление{% else %}{{ entry.get_kind_display }}{% endif %}</span>
+      <span>Целевой год: {{ entry.year|stringformat:"d" }}</span>
+    </div>
+    <dl class="ws-card-meta">
+      <div><dt>Подразделение</dt><dd>{{ entry.department.name }}</dd></div>
+      <div><dt>Автор</dt><dd>{{ entry.author.display_name }}</dd></div>
+      <div><dt>Контактное лицо</dt><dd>{{ entry.contact|default:"Не указано" }}</dd></div>
+      <div><dt>Желаемая дата исполнения</dt><dd>{{ entry.desired_date|date:"d.m.Y"|default:"Не указана" }}</dd></div>
+      <div><dt>Проверяющий ДИТ</dt><dd>{{ entry.reviewer.display_name|default:"Не назначен" }}</dd></div>
+      <div><dt>Согласующий</dt><dd>{{ entry.approver.display_name|default:"Не назначен" }}</dd></div>
+      <div><dt>Исполнитель</dt><dd>{{ entry.executor.display_name|default:"Не назначен" }}</dd></div>
+    </dl>
+    {% if entry.author_id == user.pk and not closed_year %}
+      {% if entry.status == "draft" or entry.status == "rework" %}
+        <div><a class="bft-btn bft-btn--primary" href="{% url 'workspace-db:request-edit' entry.pk %}">{% if entry.status == "draft" %}Открыть черновик{% else %}Исправить заявку{% endif %}</a></div>
       {% endif %}
-      <button class="bft-btn bft-btn--secondary" type="submit"{% if not can_change_status %} disabled{% endif %}>Применить переход</button>
-    </form>
-  </details>
-  {% if entry.status == "draft" and entry.author_id == user.pk and not closed_year %}
-    <a class="bft-btn bft-btn--primary" href="{% url 'workspace-db:request-edit' entry.pk %}">Открыть черновик</a>
+    {% endif %}
+    {% if show_status_panel and revision %}
+      <a class="ws-card-action-link" href="#workflow-title">К действиям по заявке</a>
+    {% endif %}
+  </header>
+
+  {% if workflow_error %}
+    <div class="bft-alert bft-alert--danger" role="alert" tabindex="-1" autofocus>
+      <div>
+        <p>{{ workflow_error }}</p>{{ workflow_form.errors }}
+        {% if failed_estimate_component %}<a href="#estimate-{{ failed_estimate_component }}">Вернуться к оценке</a>{% endif %}
+      </div>
+    </div>
   {% endif %}
-  <h2>Позиции</h2>
-  {% if entry.status == "rework" and entry.author_id == user.pk and not closed_year %}
-    <a class="bft-btn bft-btn--primary" href="{% url 'workspace-db:request-edit' entry.pk %}">Исправить заявку</a>
-  {% endif %}
-  {% for item in entry.current_items %}
-    <section class="bft-card">
-      <h3>{{ item.category.name }}</h3>
-      {% if item.virtual_machine %}<p>Виртуальная машина: {{ item.virtual_machine.name }}</p>
-      {% elif item.form_data.vm_name %}<p>Новая виртуальная машина: {{ item.form_data.vm_name }}</p>{% endif %}
-      {% if item.form_data.alternative %}<p>Запрошен новый вариант: {{ item.form_data.alternative }}</p>{% endif %}
-      {% if item.form_data.quarter %}<p>Предполагаемый квартал закупки: {{ item.form_data.quarter }}</p>{% endif %}
-      {% if item.form_data.scenario %}<p>Сценарий использования: {{ item.form_data.scenario }}</p>{% endif %}
-      {% if item.form_data.waf_history %}<p>История WAF за {{ item.form_data.waf_history.year|stringformat:"d" }} год: {{ item.form_data.waf_history.quantity }}</p>{% endif %}
-      <p>{{ item.reason }}</p>
-      {% with recipients=item.recipients.all %}
-        {% if recipients %}<p>Получатели: {{ recipients|join:", " }}</p>{% endif %}
-      {% endwith %}
-      {% if item.pk in approved_items %}<p>Позиция согласована.</p>{% endif %}
-      <ul>
-        {% for component in item.components.all %}
-          <li>
-            {{ component.resource.name }}: {{ component.requested_qty }} {{ component.resource.unit }} ({{ component.get_quantity_basis_display }})
-            {% if component.provided_estimate_amount is not None %}
-              · Оценка: {{ component.provided_estimate_amount }} {{ component.provided_estimate_currency }}.
-              {% if component.provided_estimate_stage != "dit_estimated" %}Ставка {{ component.tariff_rate }} за {{ component.tariff_unit }}{% endif %}
-              ({% if component.provided_estimate_period == "year" %}за год{% else %}разово{% endif %}).
-              Источник: {{ component.provided_estimate_source }}.
-            {% elif entry.kind != "release" %}
-              · Стоимость не рассчитана.
-            {% endif %}
-            {% if component.approved_qty is not None %}· {% if entry.kind == "release" %}К освобождению{% else %}К выдаче{% endif %}: {{ component.approved_qty }} {{ component.resource.unit }}{% endif %}
-            {% if component.fulfillment_qty is not None %}· {% if entry.kind == "release" %}Освобождено{% else %}Выдано{% endif %}: {{ component.fulfillment_qty }} {{ component.resource.unit }}{% endif %}
-          </li>
-        {% endfor %}
-      </ul>
-      {% if "approve_item" in actions and item.pk not in approved_items %}
-        <form method="post" action="{% url 'workspace-db:request-workflow' entry.pk %}">
-          {% include "workspace/db/workflow_token.html" %}
-          <input type="hidden" name="item" value="{{ item.pk|stringformat:'d' }}">
-          <button type="submit" class="bft-btn bft-btn--secondary" name="action" value="approve_item">Согласовать позицию {{ forloop.counter }}</button>
-        </form>
-      {% endif %}
-      {% if "note" in actions %}
-        <form method="post" action="{% url 'workspace-db:request-workflow' entry.pk %}" aria-label="Замечание к позиции {{ forloop.counter }}">
-          {% include "workspace/db/workflow_token.html" %}
-          <input type="hidden" name="item" value="{{ item.pk|stringformat:'d' }}">
-          <label for="note-{{ item.pk|stringformat:'d' }}">Замечание к позиции {{ forloop.counter }}</label>
-          <textarea class="bft-textarea" id="note-{{ item.pk|stringformat:'d' }}" name="comment" maxlength="2500" required>{% if workflow_form.action.value == "note" and workflow_form.item.value == item.pk|stringformat:"d" %}{{ workflow_form.comment.value }}{% endif %}</textarea>
-          <button type="submit" class="bft-btn bft-btn--secondary" name="action" value="note">Сохранить замечание</button>
-        </form>
+
+  <div class="ws-card-layout">
+    <section class="ws-card-stack" aria-labelledby="positions-title">
+      <h2 class="bft-h4" id="positions-title">Позиции заявки</h2>
+      {% for item in entry.current_items %}
+        <section class="bft-card ws-card-stack">
+          <div class="ws-card-line">
+            <p class="ws-card-eyebrow">Позиция {{ forloop.counter }}</p>
+            {% if item.pk in approved_items %}<span class="bft-badge bft-badge--success">Согласована</span>{% endif %}
+          </div>
+          <h3 class="bft-card__title">{{ item.category.name }}</h3>
+          <p class="ws-card-text">{{ item.reason }}</p>
+          {% if item.virtual_machine %}<p>Виртуальная машина: {{ item.virtual_machine.name }}</p>
+          {% elif item.form_data.vm_name %}<p>Новая виртуальная машина: {{ item.form_data.vm_name }}</p>{% endif %}
+          {% if item.form_data.alternative %}<p>Запрошен новый вариант: {{ item.form_data.alternative }}</p>{% endif %}
+          {% if item.form_data.quarter %}<p>Предполагаемый квартал закупки: {{ item.form_data.quarter }}</p>{% endif %}
+          {% if item.form_data.scenario %}<p>Сценарий использования: {{ item.form_data.scenario }}</p>{% endif %}
+          {% if item.form_data.waf_history %}<p>История WAF за {{ item.form_data.waf_history.year|stringformat:"d" }} год: {{ item.form_data.waf_history.quantity }}</p>{% endif %}
+          {% with recipients=item.recipients.all %}
+            {% if recipients %}<p>Получатели: {{ recipients|join:", " }}</p>{% endif %}
+          {% endwith %}
+          <ul class="ws-card-stack ws-card-components">
+            {% for component in item.components.all %}
+              <li class="ws-card-component">
+                <strong>{{ component.resource.name }}</strong>
+                <p>{{ component.requested_qty }} {{ component.resource.unit }} · {{ component.get_quantity_basis_display }}</p>
+                {% if component.provided_estimate_amount is not None %}
+                  <p>Оценка: {{ component.provided_estimate_amount }} {{ component.provided_estimate_currency }} ({% if component.provided_estimate_period == "year" %}за год{% else %}разово{% endif %}).</p>
+                  {% if component.provided_estimate_stage != "dit_estimated" %}<p>Ставка: {{ component.tariff_rate }} за {{ component.tariff_unit }}.</p>{% endif %}
+                  <p class="bft-caption">Источник: {{ component.provided_estimate_source }}.</p>
+                {% elif entry.kind != "release" %}
+                  <p>Стоимость не рассчитана.</p>
+                {% endif %}
+                {% if component.approved_qty is not None %}<p>{% if entry.kind == "release" %}К освобождению{% else %}К выдаче{% endif %}: {{ component.approved_qty }} {{ component.resource.unit }}</p>{% endif %}
+                {% if component.fulfillment_qty is not None %}<p>{% if entry.kind == "release" %}Освобождено{% else %}Выдано{% endif %}: {{ component.fulfillment_qty }} {{ component.resource.unit }}</p>{% endif %}
+                {% if "estimate" in actions and revision %}
+                  {% include "workspace/db/detail_estimate.html" %}
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+          {% if item.feedback %}
+            <section class="ws-card-feedback" aria-label="Обратная связь по позиции {{ forloop.counter }}">
+              <h4>Обратная связь по позиции</h4>
+              <ul>
+                {% for event in item.feedback %}
+                  <li>
+                    <p class="ws-card-text">{{ event.comment }}</p>
+                    <small class="bft-caption">{{ event.actor.display_name }} · <time datetime="{{ event.occurred_at|date:'c' }}">{{ event.occurred_at }}</time>{% if event.after_data.version %} · версия {{ event.after_data.version }}{% endif %}</small>
+                  </li>
+                {% endfor %}
+              </ul>
+            </section>
+          {% endif %}
+          {% if "approve_item" in actions and item.pk not in approved_items %}
+            <form method="post" action="{% url 'workspace-db:request-workflow' entry.pk %}">
+              {% include "workspace/db/workflow_token.html" %}
+              <input type="hidden" name="item" value="{{ item.pk|stringformat:'d' }}">
+              <button type="submit" class="bft-btn bft-btn--secondary" name="action" value="approve_item">Согласовать позицию {{ forloop.counter }}</button>
+            </form>
+          {% endif %}
+          {% if "note" in actions %}
+            <form class="ws-card-form" method="post" action="{% url 'workspace-db:request-workflow' entry.pk %}" aria-label="Замечание к позиции {{ forloop.counter }}">
+              {% include "workspace/db/workflow_token.html" %}
+              <input type="hidden" name="item" value="{{ item.pk|stringformat:'d' }}">
+              <label for="note-{{ item.pk|stringformat:'d' }}">Замечание к позиции {{ forloop.counter }}</label>
+              <textarea class="bft-textarea" id="note-{{ item.pk|stringformat:'d' }}" name="comment" maxlength="2500" required rows="2">{% if workflow_form.action.value == "note" and workflow_form.item.value == item.pk|stringformat:"d" %}{{ workflow_form.comment.value|default_if_none:"" }}{% endif %}</textarea>
+              <button type="submit" class="bft-btn bft-btn--secondary" name="action" value="note">Сохранить замечание</button>
+            </form>
+          {% endif %}
+        </section>
+      {% empty %}
+        <p>В текущей версии нет позиций.</p>
+      {% endfor %}
+      {% if resource_rows %}
+        <section class="bft-card ws-card-stack">
+          <h2 class="bft-h4">Проверка ДИТ: ресурсы заявки</h2>
+          <ul class="ws-card-resource-list">
+            {% for resource, allocation, limit, pool in resource_rows %}
+              <li>{{ resource.name }} ({{ resource.unit }}) · Выделено: {{ allocation|default_if_none:"нет данных" }} · Годовое основание: {{ limit|default_if_none:"нет данных" }} · Пул: {% if pool %}{{ pool.quantity }}{% if pool.state_import %}, срез {{ pool.state_import.snapshot_at }}{% endif %}{% elif resource.check_free_balance %}неизвестен{% else %}не применяется{% endif %}</li>
+            {% endfor %}
+          </ul>
+        </section>
       {% endif %}
     </section>
-  {% empty %}
-    <p>В текущей версии нет позиций.</p>
-  {% endfor %}
-  {% if resource_rows %}
-    <section class="bft-card">
-      <h2>Проверка ДИТ: ресурсы заявки</h2>
-      <ul>
-        {% for resource, allocation, limit, pool in resource_rows %}
-          <li>{{ resource.name }} ({{ resource.unit }}) · Выделено: {{ allocation|default_if_none:"нет данных" }} · Годовое основание: {{ limit|default_if_none:"нет данных" }} · Пул: {% if pool %}{{ pool.quantity }}{% if pool.state_import %}, срез {{ pool.state_import.snapshot_at }}{% endif %}{% elif resource.check_free_balance %}неизвестен{% else %}не применяется{% endif %}</li>
-        {% endfor %}
-      </ul>
-    </section>
-  {% endif %}
-  {% if actions and revision %}
-    <section class="bft-card" aria-labelledby="workflow-title">
-      <h2 id="workflow-title">Действия по заявке</h2>
-      <form method="post" action="{% url 'workspace-db:request-workflow' entry.pk %}" aria-labelledby="workflow-title">
-        {% include "workspace/db/workflow_token.html" %}
-        {% if "return" in actions or "fulfill" in actions or "request_cancel" in actions or "cancel" in actions %}
-          <label for="workflow-comment">Причина возврата, отмены или результат исполнения</label>
-          <textarea class="bft-textarea" id="workflow-comment" name="comment" maxlength="2500">{{ workflow_form.comment.value|default_if_none:"" }}</textarea>
+
+    {% if entry.kind != "release" or show_status_panel and revision %}
+      <aside class="ws-card-stack ws-card-side" aria-label="Оценка и действия">
+        {% if entry.kind != "release" %}
+          <section class="bft-card ws-card-total">
+            <p>{% if entry.version %}Последняя отправленная версия{% else %}Черновик{% endif %}</p>
+            <h2 class="bft-h4">Итоговая оценка</h2>
+            {% include "workspace/db/cost_totals.html" %}
+          </section>
         {% endif %}
-        <div class="ws-inline-form">
-          {% if "return" in actions %}<button type="submit" class="bft-btn bft-btn--secondary" name="action" value="return">Вернуть на доработку</button>{% endif %}
-          {% if "review" in actions %}<button type="submit" class="bft-btn bft-btn--primary" name="action" value="review"{% if action_blockers.review %} disabled{% endif %}>Завершить проверку ДИТ</button>{% endif %}
-          {% if "approve" in actions %}<button type="submit" class="bft-btn bft-btn--primary" name="action" value="approve"{% if action_blockers.approve %} disabled{% endif %}>Утвердить заявку</button>{% endif %}
-          {% if "start" in actions %}<button type="submit" class="bft-btn bft-btn--primary" name="action" value="start"{% if action_blockers.start %} disabled{% endif %}>Принять в исполнение</button>{% endif %}
-          {% if "fulfill" in actions %}<button type="submit" class="bft-btn bft-btn--primary" name="action" value="fulfill"{% if action_blockers.fulfill %} disabled{% endif %}>{% if entry.kind == "release" %}Зафиксировать освобождение и закрыть{% else %}Зафиксировать полную выдачу{% endif %}</button>{% endif %}
-          {% if "close" in actions %}<button type="submit" class="bft-btn bft-btn--primary" name="action" value="close"{% if action_blockers.close %} disabled{% endif %}>Подтвердить получение и закрыть</button>{% endif %}
-          {% if "request_cancel" in actions %}<button type="submit" class="bft-btn bft-btn--secondary" name="action" value="request_cancel">Запросить отмену</button>{% endif %}
-          {% if "cancel" in actions %}<button type="submit" class="bft-btn bft-btn--secondary" name="action" value="cancel"{% if action_blockers.cancel %} disabled{% endif %}>Отменить заявку</button>{% endif %}
-        </div>
-        {% for reason in action_blockers.values %}<p>{{ reason }}</p>{% endfor %}
-      </form>
-      {% if "estimate" in actions and components %}
-        <h3 id="workflow-price">Уточнить стоимость в ₽</h3>
-        <form method="post" action="{% url 'workspace-db:request-workflow' entry.pk %}" aria-labelledby="workflow-price">
-          {% include "workspace/db/workflow_token.html" %}
-          <label for="estimate-component">Ресурс</label>
-          <select class="bft-select" id="estimate-component" name="component" required>
-            {% for component in components %}<option value="{{ component.pk|stringformat:'d' }}"{% if workflow_form.component.value == component.pk|stringformat:'d' %} selected{% endif %}>{{ component.resource }}</option>{% endfor %}
-          </select>
-          <label for="estimate-rate">Ставка за единицу</label>
-          <input class="bft-input" id="estimate-rate" name="rate" type="number" step="0.0001" min="0" value="{{ workflow_form.rate.value|default_if_none:'' }}" required>
-          <label for="estimate-period">Период оценки</label>
-          <select class="bft-select" id="estimate-period" name="period" required>
-            <option value="year">Год</option><option value="once"{% if workflow_form.period.value == "once" %} selected{% endif %}>Разово</option>
-          </select>
-          <label for="estimate-source">Источник</label>
-          <input class="bft-input" id="estimate-source" name="source" maxlength="255" value="{{ workflow_form.source.value|default_if_none:'' }}" required>
-          <label for="estimate-comment">Основание оценки</label>
-          <textarea class="bft-textarea" id="estimate-comment" name="comment" maxlength="2500" required>{{ workflow_form.comment.value|default_if_none:"" }}</textarea>
-          <button type="submit" class="bft-btn bft-btn--secondary" name="action" value="estimate">Сохранить оценку</button>
-        </form>
-      {% endif %}
-    </section>
-  {% endif %}
-  {% if entry.kind != "release" %}
-    <h2>Итоговая оценка</h2>
-    {% include "workspace/db/cost_totals.html" %}
-  {% endif %}
-  <h2>История</h2>
-  <ol>
-    {% for event in entry.events.all %}
-      <li><time datetime="{{ event.occurred_at|date:'c' }}">{{ event.occurred_at }}</time> · {{ event.actor.display_name }} · {{ event.get_action_display }}{% if event.after_data.version %} · версия {{ event.after_data.version }}{% endif %}{% if event.item_id %} · позиция №{{ event.item_id }}{% endif %}{% if event.comment %} · {{ event.comment }}{% endif %}</li>
-    {% empty %}
-      <li>Записей пока нет.</li>
-    {% endfor %}
-  </ol>
+        {% if show_status_panel and revision %}
+          <section class="bft-card ws-card-stack" aria-labelledby="workflow-title">
+            <h2 class="bft-h4" id="workflow-title" tabindex="-1">Действия по заявке</h2>
+            <form class="ws-card-form" method="post" action="{% url 'workspace-db:request-workflow' entry.pk %}" aria-labelledby="workflow-title">
+              {% include "workspace/db/workflow_token.html" %}
+              <label for="workflow-status">Изменить статус</label>
+              <select class="bft-select" id="workflow-status" name="action" required>
+                <option value="" disabled{% if not status_action %} selected{% endif %}>Выберите доступный переход</option>
+                {% for label, action, reason in status_choices %}
+                  <option value="{{ action|default_if_none:'' }}"{% if reason %} disabled{% elif status_action == action %} selected{% endif %}>{{ label }}{% if reason %} — {{ reason }}{% endif %}</option>
+                {% endfor %}
+              </select>
+              {% if "return" in actions or "fulfill" in actions or "request_cancel" in actions or "cancel" in actions %}
+                <label for="workflow-comment">Причина возврата, отмены или результат исполнения</label>
+                <textarea class="bft-textarea" id="workflow-comment" name="comment" maxlength="2500" rows="3">{% if status_action %}{{ workflow_form.comment.value|default_if_none:"" }}{% endif %}</textarea>
+              {% endif %}
+              {% for reason in action_blockers.values %}<p class="bft-caption">{{ reason }}</p>{% endfor %}
+              <button class="bft-btn bft-btn--primary" type="submit"{% if not can_change_status %} disabled{% endif %}>Применить действие</button>
+            </form>
+          </section>
+        {% endif %}
+      </aside>
+    {% endif %}
+  </div>
+
+  <details class="bft-card ws-card-history" open>
+    <summary>История заявки и решений</summary>
+    <ol>
+      {% for event in entry.events.all %}
+        <li><time datetime="{{ event.occurred_at|date:'c' }}">{{ event.occurred_at }}</time> · {{ event.actor.display_name }} · {{ event.get_action_display }}{% if event.after_data.version %} · версия {{ event.after_data.version }}{% endif %}{% if event.item_id %} · позиция №{{ event.item_id }}{% endif %}{% if event.comment %} · {{ event.comment }}{% endif %}</li>
+      {% empty %}
+        <li>Записей пока нет.</li>
+      {% endfor %}
+    </ol>
+  </details>
+</div>
 {% endblock %}

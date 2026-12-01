@@ -139,8 +139,8 @@ def status_choices(entry, actions, approved_items):
                         "Состав или объём требует повторной проверки ДИТ."
                     )
                 if entry.kind == RequestKind.ANNUAL and any(
-                    limit and row.requested_qty < limit.approved_qty
-                    for row, _, limit, _, _ in states
+                    after < before
+                    for _, _, before, after in _limit_changes(entry, states)
                 ):
                     blockers["approve"] = (
                         "Не согласовано уменьшение годового основания."
@@ -432,7 +432,26 @@ def _scope_snapshot(states):
     }
 
 
+def _limit_changes(entry, states):
+    totals = defaultdict(lambda: ZERO)
+    changes = {}
+    for row, allocation, limit, quantity, extra in states:
+        totals[row.resource_id] += quantity
+        if extra or entry.kind == RequestKind.ANNUAL:
+            changes[row.resource_id] = (row, allocation, limit)
+    for resource_id, (row, allocation, limit) in changes.items():
+        before = limit.approved_qty if limit else ZERO
+        yield row, limit, before, allocation.quantity + totals[resource_id]
+
+
 def _approval(entry, actor, states, comment, *, financial):
+    changes = list(_limit_changes(entry, states)) if financial else []
+    if entry.kind == RequestKind.ANNUAL and any(
+        after < before for _, _, before, after in changes
+    ):
+        raise WorkflowConflict(
+            "Сначала согласуйте уменьшение действующего годового основания."
+        )
     for row, _, _, quantity, extra in states:
         row.approved_qty = quantity
         row.additional_approval_qty = extra
@@ -446,37 +465,24 @@ def _approval(entry, actor, states, comment, *, financial):
         financial=financial,
         quantities={str(row.pk): str(qty) for row, _, _, qty, _ in states},
     )
-    if financial:
-        requested_total = defaultdict(lambda: ZERO)
-        changes = {}
-        for row, allocation, limit, quantity, extra in states:
-            requested_total[row.resource_id] += quantity
-            if extra or entry.kind == RequestKind.ANNUAL:
-                changes[row.resource_id] = (row, allocation, limit)
-        for resource_id, (row, allocation, limit) in changes.items():
-            before = limit.approved_qty if limit else ZERO
-            after = allocation.quantity + requested_total[resource_id]
-            if entry.kind == RequestKind.ANNUAL and after < before:
-                raise WorkflowConflict(
-                    "Сначала согласуйте уменьшение действующего годового основания."
-                )
-            if limit is None:
-                limit = AnnualLimit.objects.create(
-                    department_id=entry.department_id,
-                    resource_id=row.resource_id,
-                    year=entry.year,
-                    approved_qty=after,
-                )
-            else:
-                limit.approved_qty = after
-                limit.save(update_fields=["approved_qty"])
-            AnnualApprovalChange.objects.create(
-                annual_limit=limit,
-                component=row,
-                decision_event=decision,
-                qty_before=before,
-                qty_after=after,
+    for row, limit, before, after in changes:
+        if limit is None:
+            limit = AnnualLimit.objects.create(
+                department_id=entry.department_id,
+                resource_id=row.resource_id,
+                year=entry.year,
+                approved_qty=after,
             )
+        else:
+            limit.approved_qty = after
+            limit.save(update_fields=["approved_qty"])
+        AnnualApprovalChange.objects.create(
+            annual_limit=limit,
+            component=row,
+            decision_event=decision,
+            qty_before=before,
+            qty_after=after,
+        )
 
 
 def _check_execution(entry, states):

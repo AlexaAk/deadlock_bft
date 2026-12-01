@@ -75,6 +75,167 @@ body.bft-app {
 .ws-login-form {
   max-inline-size: 28rem;
 }
+.ws-request-detail,
+.ws-request-detail .ws-card-header,
+.ws-request-detail .ws-card-stack {
+  display: grid;
+  gap: var(--bft-space-16);
+  min-inline-size: 0;
+}
+.ws-request-detail {
+  gap: var(--bft-space-24);
+  overflow-wrap: anywhere;
+}
+.ws-request-detail .ws-back-link {
+  justify-self: start;
+  margin: 0;
+}
+.ws-card-header h1 {
+  color: var(--bft-blue);
+}
+.ws-card-eyebrow,
+.ws-card-meta dt {
+  font-size: var(--bft-fs-12);
+  color: var(--bft-text-secondary);
+}
+.ws-card-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--bft-space-12);
+}
+.ws-card-meta {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--bft-space-16);
+  border-block-start: 1px solid var(--bft-border);
+  padding-block-start: var(--bft-space-16);
+}
+.ws-card-meta dd {
+  margin: 0;
+  font-weight: 500;
+}
+.ws-card-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(18rem, 27vw, 22rem);
+  gap: var(--bft-space-24);
+  align-items: start;
+}
+.ws-card-layout > :only-child {
+  grid-column: 1 / -1;
+}
+.ws-card-side {
+  position: sticky;
+  inset-block-start: calc(var(--bft-app-topbar) + var(--bft-space-16));
+}
+.ws-request-detail .ws-card-total {
+  display: grid;
+  gap: var(--bft-space-8);
+  background: var(--bft-blue);
+  color: var(--bft-white);
+}
+.ws-card-total :is(h2, .bft-caption) {
+  color: inherit;
+}
+.ws-card-total > ul {
+  list-style: none;
+  padding: 0;
+  font-size: var(--bft-fs-20);
+  font-weight: 600;
+}
+.ws-card-components,
+.ws-card-feedback ul {
+  list-style: none;
+  padding: 0;
+}
+.ws-card-resource-list,
+.ws-card-history ol {
+  padding-inline-start: var(--bft-space-20);
+}
+.ws-card-component,
+.ws-card-feedback {
+  background: var(--bft-gray-back);
+  border-radius: var(--bft-radius-chip);
+  padding: var(--bft-space-16);
+}
+.ws-card-component p,
+.ws-card-feedback li {
+  margin-block-start: var(--bft-space-8);
+}
+.ws-card-feedback {
+  border-inline-start: 3px solid var(--bft-blue);
+}
+.ws-card-estimate {
+  border-block-start: 1px solid var(--bft-border);
+  margin-block-start: var(--bft-space-12);
+  padding-block-start: var(--bft-space-12);
+}
+.ws-request-detail summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.ws-card-estimate[open] > summary,
+.ws-card-history[open] > summary {
+  margin-block-end: var(--bft-space-12);
+}
+.ws-card-form {
+  display: grid;
+  gap: var(--bft-space-8);
+  min-inline-size: 0;
+}
+.ws-card-form :is(input, select, textarea) {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.ws-card-form textarea {
+  resize: vertical;
+}
+.ws-card-form button {
+  justify-self: start;
+  white-space: normal;
+  max-inline-size: 100%;
+}
+.ws-card-side button {
+  inline-size: 100%;
+}
+.ws-card-text,
+.ws-card-history li {
+  white-space: pre-wrap;
+}
+.ws-card-history li + li {
+  margin-block-start: var(--bft-space-12);
+}
+.ws-request-detail :is(#workflow-title, .ws-card-estimate > summary, [role="alert"]) {
+  scroll-margin-block-start: calc(var(--bft-app-topbar) + var(--bft-space-24));
+}
+.ws-card-action-link {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .ws-card-meta {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .ws-card-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ws-card-side {
+    position: static;
+  }
+  .ws-card-action-link {
+    display: inline-flex;
+    justify-self: start;
+  }
+}
+@media (max-width: 420px) {
+  .ws-request-detail .bft-card {
+    padding: var(--bft-space-16);
+  }
+  .ws-card-meta {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .ws-request-form {
   gap: var(--bft-space-24);
   inline-size: min(100%, 74rem);
