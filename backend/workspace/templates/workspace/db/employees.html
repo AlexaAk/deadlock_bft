@@ -6,7 +6,7 @@
   <p>{{ user.department.name }} · В пределах доступа</p>
   <section class="bft-card">
     <h2 id="employee-form-title">{% if employee.pk %}Редактировать сотрудника{% else %}Добавить сотрудника{% endif %}</h2>
-    <form method="post" aria-labelledby="employee-form-title" action="{% if employee.pk %}{% url 'workspace-db:employee-edit' employee.pk %}{% else %}{% url 'workspace-db:employees' %}{% endif %}">
+    <form class="ws-db-form" method="post" aria-labelledby="employee-form-title" action="{% if employee.pk %}{% url 'workspace-db:employee-edit' employee.pk %}{% else %}{% url 'workspace-db:employees' %}{% endif %}">
       {% csrf_token %}
       {{ form.as_div }}
       <button class="bft-btn bft-btn--primary" type="submit">Сохранить</button>

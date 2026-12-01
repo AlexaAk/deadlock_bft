@@ -7,9 +7,9 @@
 
 {% block account %}
   {% if user.is_authenticated %}
-    <form method="post" action="{% url 'workspace-db:logout' %}" aria-label="Учётная запись">
+    <form class="ws-db-account" method="post" action="{% url 'workspace-db:logout' %}" aria-label="Учётная запись">
       {% csrf_token %}
-      {{ user.display_name }}
+      <span>{{ user.display_name }}</span>
       {% workspace_access user as access %}
       {% if access.names %}<span class="bft-caption">{{ access.names|join:", " }}</span>{% endif %}
       <button class="bft-btn bft-btn--ghost bft-btn--sm" type="submit">Выйти</button>

@@ -44,6 +44,55 @@ body.bft-app {
   outline: 2px solid var(--bft-focus);
   outline-offset: 2px;
 }
+.ws-db-account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--bft-space-8);
+  min-inline-size: 0;
+  text-align: end;
+}
+.ws-db-account > span {
+  overflow-wrap: anywhere;
+}
+.ws-db-form {
+  display: grid;
+  gap: var(--bft-space-12);
+  justify-items: start;
+}
+.ws-login-form {
+  max-inline-size: 28rem;
+}
+.ws-db-form > :is(div, fieldset),
+.ws-db-form fieldset {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+.ws-db-form :is(input:not([type="checkbox"], [type="hidden"]), select, textarea) {
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding: var(--bft-space-8);
+  border: 1px solid var(--bft-border);
+  border-radius: var(--bft-radius-button);
+  background-color: var(--bft-white);
+  font: inherit;
+}
+.ws-db-form textarea {
+  resize: vertical;
+}
+.ws-db-form fieldset > div + div {
+  margin-block-start: var(--bft-space-8);
+}
+.ws-db-form .bft-btn {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  white-space: normal;
+  height: auto;
+  min-height: var(--bft-button-height);
+}
 .ws-request-list .bft-page-header {
   margin-block-end: var(--bft-space-16);
 }
