@@ -1,0 +1,91 @@
+{
+  "capturedAt": "2026-12-01T10:48:36.822Z",
+  "playwright": "1.65.1",
+  "browser": "159.0.8154.6",
+  "pages": [
+    {
+      "name": "home",
+      "title": "БФТ-Холдинг — российский вендор, разработчик программных продуктов и заказных решений",
+      "url": "https://bft.ru/",
+      "description": "Продуктовое направление БФТ-Холдинга включает решения классов MDM, BI, SRM, EAM, ECM, LCNC и др. Заказать решение: +7(495)784-70-00",
+      "h1": "ИИ-ассистент в Polymatica Dashboards: диалог с данными",
+      "height": 6434,
+      "screenshot1440": "screenshots/pages/source-home-1440.png",
+      "full1440": "screenshots/pages/source-home-full-1440.jpg",
+      "screenshot390": "screenshots/pages/source-home-390.png",
+      "full390": "screenshots/pages/source-home-full-390.jpg"
+    },
+    {
+      "name": "solutions",
+      "title": "Решения — БФТ",
+      "url": "https://bft.ru/solutions/",
+      "description": "БФТ-Холдинг — российский разработчик программных продуктов и заказных решений для государственного сектора и бизнеса.  Свяжитесь с нами: +7(495)784-70-00",
+      "h1": "Решения",
+      "height": 2681,
+      "screenshot1440": "screenshots/pages/source-solutions-1440.png",
+      "full1440": "screenshots/pages/source-solutions-full-1440.jpg",
+      "screenshot390": "screenshots/pages/source-solutions-390.png",
+      "full390": "screenshots/pages/source-solutions-full-390.jpg"
+    },
+    {
+      "name": "projects",
+      "title": "Портфель проектов БФТ-Холдинга",
+      "url": "https://bft.ru/projects/",
+      "description": "БФТ-Холдинг реализует проекты регионального, федерального и международного масштаба, заказчики которых СФР, Роструд, Росреестр, Минздрав России и т.д.",
+      "h1": "Проекты БФТ",
+      "height": 3362,
+      "screenshot1440": "screenshots/pages/source-projects-1440.png",
+      "full1440": "screenshots/pages/source-projects-full-1440.jpg",
+      "screenshot390": "screenshots/pages/source-projects-390.png",
+      "full390": "screenshots/pages/source-projects-full-390.jpg"
+    },
+    {
+      "name": "company",
+      "title": "О компании — БФТ",
+      "url": "https://bft.ru/company/",
+      "description": "БФТ-Холдинг — одна из самых быстрорастущих ИТ-компаний страны. Реализуем масштабные цифровые проекты для государства и бизнеса",
+      "h1": "О компании",
+      "height": 2076,
+      "screenshot1440": "screenshots/pages/source-company-1440.png",
+      "full1440": "screenshots/pages/source-company-full-1440.jpg",
+      "screenshot390": "screenshots/pages/source-company-390.png",
+      "full390": "screenshots/pages/source-company-full-390.jpg"
+    },
+    {
+      "name": "media",
+      "title": "Медиацентр БФТ-Холдинга: новости компании, экспертные публикации, вебинары",
+      "url": "https://bft.ru/company/media/",
+      "description": "Актуальная информация о проектах импортозамещении, автоматизации закупок и управления имущественными активами, mdm-системах и многом другом",
+      "h1": "Медиацентр",
+      "height": 3681,
+      "screenshot1440": "screenshots/pages/source-media-1440.png",
+      "full1440": "screenshots/pages/source-media-full-1440.jpg",
+      "screenshot390": "screenshots/pages/source-media-390.png",
+      "full390": "screenshots/pages/source-media-full-390.jpg"
+    },
+    {
+      "name": "contacts",
+      "title": "Контакты и офисы — БФТ",
+      "url": "https://bft.ru/company/contacts/",
+      "description": "Контактная информация БФТ. Адреса и телефоны региональных офисов",
+      "h1": "ООО «БФТ»",
+      "height": 3781,
+      "screenshot1440": "screenshots/pages/source-contacts-1440.png",
+      "full1440": "screenshots/pages/source-contacts-full-1440.jpg",
+      "screenshot390": "screenshots/pages/source-contacts-390.png",
+      "full390": "screenshots/pages/source-contacts-full-390.jpg"
+    },
+    {
+      "name": "products",
+      "title": "Управление данными для госсектора с помощью решений БФТ-Холдинга",
+      "url": "https://bft.ru/products/",
+      "description": "Системы управления основными данными и НСИ организации (МДМ-решения), системы хранения и анализа данных для повышения качества и эффективности работы с данными",
+      "h1": "Продукты для госсектора",
+      "height": 2940,
+      "screenshot1440": "screenshots/pages/source-products-1440.png",
+      "full1440": "screenshots/pages/source-products-full-1440.jpg",
+      "screenshot390": "screenshots/pages/source-products-390.png",
+      "full390": "screenshots/pages/source-products-full-390.jpg"
+    }
+  ]
+}
