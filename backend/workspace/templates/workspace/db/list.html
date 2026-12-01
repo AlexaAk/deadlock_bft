@@ -8,7 +8,7 @@
       <h1 class="bft-page-header__title">Заявки подразделений</h1>
       {% if can_create %}
         <div class="bft-page-header__actions">
-          <a class="bft-btn bft-btn--primary ws-list-action" href="{% url 'workspace-db:request-create' %}">Новая заявка</a>
+           <a class="bft-btn bft-btn--primary" href="{% url 'workspace-db:request-create' %}">Новая заявка</a>
         </div>
       {% endif %}
     </header>
@@ -28,7 +28,7 @@
                 <option value="{{ value }}"{% if status == value %} selected{% endif %}>{{ label }}</option>
               {% endfor %}
             </select>
-            <button class="bft-btn bft-btn--primary ws-list-action" type="submit">Показать</button>
+             <button class="bft-btn bft-btn--primary" type="submit">Показать</button>
           </form>
         </search>
         <p role="status" data-request-list-loading hidden>Загружаем заявки…</p>
@@ -54,7 +54,7 @@
                     {% for row in rows %}
                       <tr>
                         <th scope="row"><a href="{% url 'workspace-db:request-detail' row.entry.pk %}">
-                          БФТ-{{ row.entry.pk }} <span class="bft-caption">{{ row.entry.title|default:"Название не указано" }}</span>
+                          <span class="ws-request-number">БФТ-{{ row.entry.pk }}</span>{% if row.entry.title %} — {{ row.entry.title }}{% endif %}
                         </a></th>
                         <td>{{ row.entry.department.name }}</td>
                         <td>
@@ -62,7 +62,7 @@
                             <span class="ws-category-tag">{{ category.name }}</span>
                           {% empty %}—{% endfor %}
                         </td>
-                        <td>{% if row.entry.kind == "annual" %}Годовая <span class="bft-caption">Осенний бюджет</span>{% elif row.entry.kind == "operational" %}Предоставление{% elif row.entry.kind == "release" %}Освобождение{% else %}—{% endif %}</td>
+                        <td>{% if row.entry.kind == "annual" %}Осенний бюджет{% elif row.entry.kind == "operational" %}Предоставление{% elif row.entry.kind == "release" %}Освобождение{% else %}—{% endif %}</td>
                         <td><span class="bft-badge bft-badge--{{ row.status_label|status_tone }}">{{ row.status_label }}</span></td>
                       </tr>
                     {% endfor %}

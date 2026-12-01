@@ -38,6 +38,7 @@ class RequestForm(forms.Form):
         queryset=Employee.objects.none(),
         empty_label="Выберите сотрудника",
         required=False,
+        error_messages={"invalid_choice": "Выберите сотрудника своего подразделения."},
     )
     desired_date = forms.DateField(
         label="Желаемая дата исполнения",
@@ -52,7 +53,8 @@ class RequestForm(forms.Form):
         choices=[
             ("draft", "Черновик"),
             ("submit", "Подать"),
-            ("preview", "Рассчитать"),
+            ("preview", "Проверить перед отправкой"),
+            ("totals", "Обновить итог"),
         ],
     )
     revision = forms.IntegerField(required=False, min_value=1, widget=forms.HiddenInput)
@@ -174,6 +176,7 @@ class ComponentForm(forms.Form):
         queryset=Employee.objects.none(),
         required=False,
         help_text="Необязательно. Выберите сотрудников своего подразделения.",
+        error_messages={"invalid_choice": "Выберите сотрудника своего подразделения."},
     )
 
     def __init__(self, *args, department_id, kind, **kwargs):
@@ -186,6 +189,13 @@ class ComponentForm(forms.Form):
         self.fields["virtual_machine"].queryset = VirtualMachine.objects.filter(
             department_id=department_id, vcpu__gt=0
         )
+        for name in ("quantity", "vcpu", "ram", "hdd", "llm_users", "llm_tokens"):
+            field = self.fields[name]
+            input_mode = (
+                "decimal" if isinstance(field, forms.DecimalField) else "numeric"
+            )
+            field.widget = forms.TextInput(attrs={"inputmode": input_mode})
+            field.localize = input_mode == "decimal"
 
     def _resource_components(self, values, category):
         resources = {
@@ -300,7 +310,7 @@ class ComponentForm(forms.Form):
             )
         if resource.form_role == ResourceFormRole.VIPNET:
             quantity = 1
-        if quantity is None:
+        if quantity is None and "quantity" not in self.errors:
             self.add_error("quantity", "Укажите количество.")
         if not basis:
             basis = (
@@ -377,11 +387,9 @@ class ComponentFormSet(forms.BaseFormSet):
 
     def clean(self):
         super().clean()
-        if any(self.errors):
-            return
         seen = set()
         for form in self:
-            if not form.cleaned_data or form.cleaned_data.get("DELETE"):
+            if form.errors or not form.cleaned_data or form.cleaned_data.get("DELETE"):
                 continue
             data = form.cleaned_data
             resource = data["resource"]

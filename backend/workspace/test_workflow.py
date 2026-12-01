@@ -480,7 +480,9 @@ class ProvisionWorkflowTests(TestCase):
             action="draft",
             **{"rows-0-resource": equipment.pk, "rows-0-recipients": [people[2].pk]},
         )
-        self.assertContains(self.client.post(url, data), "Выберите корректный вариант")
+        self.assertContains(
+            self.client.post(url, data), "Выберите сотрудника своего подразделения."
+        )
         self.assertFalse(Request.objects.exists())
         data["rows-0-recipients"] = [person.pk for person in people[:2]]
         self.assertEqual(self.client.post(url, data).status_code, 302)

@@ -67,16 +67,16 @@
             {% for component in item.components.all %}
               <li class="ws-card-component">
                 <strong>{{ component.resource.name }}</strong>
-                <p>{{ component.requested_qty }} {{ component.resource.unit }} · {{ component.get_quantity_basis_display }}</p>
+                <p>{{ component.requested_qty|floatformat:"-4g" }} {{ component.resource.unit }} · {{ component.get_quantity_basis_display }}</p>
                 {% if component.provided_estimate_amount is not None %}
-                  <p>Оценка: {{ component.provided_estimate_amount }} {{ component.provided_estimate_currency }} ({% if component.provided_estimate_period == "year" %}за год{% else %}разово{% endif %}).</p>
-                  {% if component.provided_estimate_stage != "dit_estimated" %}<p>Ставка: {{ component.tariff_rate }} за {{ component.tariff_unit }}.</p>{% endif %}
+                  <p>Оценка: {{ component.provided_estimate_amount|floatformat:"-2g" }} {% if component.provided_estimate_currency == "RUB" %}₽{% else %}{{ component.provided_estimate_currency }}{% endif %} · {% if component.provided_estimate_period == "year" %}за год{% else %}разово{% endif %}</p>
+                  {% if component.provided_estimate_stage != "dit_estimated" %}<p>Ставка: {{ component.tariff_rate|floatformat:"-4g" }} за {{ component.tariff_unit }}</p>{% endif %}
                   <p class="bft-caption">Источник: {{ component.provided_estimate_source }}.</p>
                 {% elif entry.kind != "release" %}
                   <p>Стоимость не рассчитана.</p>
                 {% endif %}
-                {% if component.approved_qty is not None %}<p>{% if entry.kind == "release" %}К освобождению{% else %}К выдаче{% endif %}: {{ component.approved_qty }} {{ component.resource.unit }}</p>{% endif %}
-                {% if component.fulfillment_qty is not None %}<p>{% if entry.kind == "release" %}Освобождено{% else %}Выдано{% endif %}: {{ component.fulfillment_qty }} {{ component.resource.unit }}</p>{% endif %}
+                {% if component.approved_qty is not None %}<p>{% if entry.kind == "release" %}К освобождению{% else %}К выдаче{% endif %}: {{ component.approved_qty|floatformat:"-4g" }} {{ component.resource.unit }}</p>{% endif %}
+                {% if component.fulfillment_qty is not None %}<p>{% if entry.kind == "release" %}Освобождено{% else %}Выдано{% endif %}: {{ component.fulfillment_qty|floatformat:"-4g" }} {{ component.resource.unit }}</p>{% endif %}
                 {% if "estimate" in actions and revision %}
                   {% include "workspace/db/detail_estimate.html" %}
                 {% endif %}

@@ -477,10 +477,30 @@ def request_create(request, pk=None):
     if is_rework:
         rows.min_num = 0
     estimates = []
+    checked = False
     if data is not None:
         form_valid = form.is_valid()
         rows_valid = rows.is_valid()
-        if not _valid_post_fields(data, form, rows):
+        valid_fields = _valid_post_fields(data, form, rows)
+        if form.cleaned_data.get("action") == "totals":
+            if not (valid_fields and rows.management_form.is_valid()):
+                return HttpResponseBadRequest()
+            year = form.cleaned_data.get("year")
+            if kind == RequestKind.RELEASE:
+                return render(
+                    request, "workspace/db/cost_totals.html", {"not_applicable": True}
+                )
+            estimates = (
+                _request_estimates(request.user.department_id, kind, year, rows)
+                if kind and year
+                else []
+            )
+            return render(
+                request,
+                "workspace/db/cost_totals.html",
+                {"totals": _estimate_totals(estimates, incomplete=not rows_valid)},
+            )
+        if not valid_fields:
             form.add_error(None, "Поля, которые заполняет сервер, нельзя передавать.")
             form_valid = False
         if form_valid and rows_valid:
@@ -507,16 +527,13 @@ def request_create(request, pk=None):
                         row.add_error("resource", "Этот ресурс нельзя освободить.")
             if not form.errors and not any(row.errors for row in active_rows):
                 if form.cleaned_data["action"] == "preview":
-                    estimates = [
-                        estimate
-                        for group in estimate_positions(
-                            request.user.department_id,
-                            kind,
-                            form.cleaned_data["year"],
-                            positions,
-                        )
-                        for estimate in group
-                    ]
+                    checked = True
+                    estimates = _request_estimates(
+                        request.user.department_id,
+                        kind,
+                        form.cleaned_data["year"],
+                        rows,
+                    )
                 else:
                     try:
                         saved = save_request(
@@ -543,18 +560,9 @@ def request_create(request, pk=None):
             "form": form,
             "rows": rows,
             "estimates": estimates,
-            "totals": cost_totals(
-                [
-                    (
-                        value.provided_cost,
-                        value.tariff.currency,
-                        value.tariff.billing_period,
-                    )
-                    if value.tariff
-                    else (None, None, None)
-                    for value in estimates
-                ]
-            ),
+            "totals": _estimate_totals(estimates),
+            "checked": checked,
+            "not_applicable": kind == RequestKind.RELEASE,
             "current_year": target_year(RequestKind.OPERATIONAL),
             "annual_year": target_year(RequestKind.ANNUAL),
             "entry": entry,
@@ -571,6 +579,31 @@ def request_create(request, pk=None):
             else reverse("workspace-db:request-edit", args=[entry.pk]),
         },
     )
+
+
+def _request_estimates(department_id, kind, year, rows):
+    positions = [
+        row.cleaned_data
+        for row in rows
+        if row.cleaned_data and not row.cleaned_data.get("DELETE") and not row.errors
+    ]
+    return [
+        estimate
+        for group in estimate_positions(department_id, kind, year, positions)
+        for estimate in group
+    ]
+
+
+def _estimate_totals(estimates, *, incomplete=False):
+    amounts = [
+        (value.provided_cost, value.tariff.currency, value.tariff.billing_period)
+        if value.tariff
+        else (None, None, None)
+        for value in estimates
+    ]
+    if incomplete:
+        amounts.append((None, None, None))
+    return cost_totals(amounts)
 
 
 def initial_position(item):

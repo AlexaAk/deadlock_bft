@@ -35,6 +35,8 @@ class RequestListTests(TestCase):
     def test_rows_and_count_do_not_multiply_categories_or_versions(self):
         self.client.force_login(self.first)
         annual = self.add_request("annual", "rework")
+        annual.title = "Рабочее место аналитика"
+        annual.save(update_fields=["title"])
         provided = self.add_request("operational", "on_review")
         released = self.add_request("release", "rejected")
         first = Category.objects.create(code="A", name="Оборудование")
@@ -61,7 +63,9 @@ class RequestListTests(TestCase):
         self.assertContains(response, "Виртуальные мощности", count=1)
         self.assertNotContains(response, "Прежняя категория")
         self.assertNotContains(response, "Обоснование не название")
-        self.assertContains(response, "Название не указано")
+        self.assertNotContains(response, "Название не указано")
+        self.assertContains(response, "Рабочее место аналитика")
+        self.assertContains(response, "<td>Осенний бюджет</td>", html=True)
         for entry in (annual, provided, released):
             url = f"/workspace/requests/{entry.pk}/"
             self.assertContains(response, f'href="{url}"', count=1)

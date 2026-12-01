@@ -1,7 +1,7 @@
 <fieldset class="ws-position">
   <legend class="ws-position__legend">Позиция{% if number %} {{ number }}{% endif %}</legend>
   <button class="bft-btn bft-btn--ghost bft-btn--sm ws-position__remove" type="button" data-position-remove aria-label="Убрать позицию" hidden>
-    <svg aria-hidden="true"><use href="#i-close"></use></svg>
+    <svg aria-hidden="true"><use href="#i-close"></use></svg>Убрать позицию
   </button>
   {{ fields.non_field_errors }}
   <div class="ws-request-grid" data-position-catalog hidden>
@@ -12,18 +12,17 @@
       {{ fields.object.as_field_group }}
     </div>
   </div>
-  {{ fields.resource.errors }}
   <div class="ws-request-grid ws-position__amounts" data-position-amounts>
     <div class="bft-field" data-position-quantity>
       {{ fields.quantity.as_field_group }}
     </div>
     <div class="bft-field" data-position-resource>
-      {{ fields.resource.label_tag }}
-      {{ fields.resource }}
+      {{ fields.resource.as_field_group }}
     </div>
     <div class="bft-field" data-position-budget hidden>
-      <label for="{{ fields.resource.auto_id }}-budget">Бюджет ₽/ед.</label>
-      <input id="{{ fields.resource.auto_id }}-budget" type="text" value="—" readonly>
+      <label for="{{ fields.resource.auto_id }}-budget">Цена за единицу</label>
+      <input id="{{ fields.resource.auto_id }}-budget" type="text" value="—" aria-describedby="{{ fields.resource.auto_id }}-rate-unit" readonly>
+      <p class="bft-caption" id="{{ fields.resource.auto_id }}-rate-unit" data-rate-unit></p>
     </div>
   </div>
   <p class="bft-caption" data-position-waf hidden></p>

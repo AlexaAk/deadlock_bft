@@ -67,6 +67,49 @@ class DatabaseWorkspaceTests(TestCase):
             **overrides,
         }
 
+    def test_live_totals_use_valid_rows_without_requiring_request_reason(self):
+        self.client.force_login(self.author)
+        Tariff.objects.create(
+            resource=self.resource,
+            rate=Decimal("125"),
+            valid_from=date(2020, 1, 1),
+            currency="RUB",
+            billing_period="once",
+            source_ref="Синтетический тариф",
+        )
+        response = self.client.post(
+            "/workspace/requests/new/",
+            self.payload(
+                action="totals",
+                reason="",
+                **{"rows-TOTAL_FORMS": "2", "rows-1-quantity": "1"},
+            ),
+        )
+        self.assertTemplateUsed(response, "workspace/db/cost_totals.html")
+        self.assertContains(response, "от 250 ₽ · разово")
+        self.assertFalse(Request.objects.exists())
+
+    def test_request_for_a_missing_variant_has_no_price_even_with_a_parent_rate(self):
+        self.client.force_login(self.author)
+        self.resource.has_variants = True
+        self.resource.save(update_fields=["has_variants"])
+        Tariff.objects.create(
+            resource=self.resource,
+            rate=Decimal("125"),
+            valid_from=date(2020, 1, 1),
+            currency="RUB",
+            billing_period="once",
+            source_ref="Ставка объекта, а не варианта",
+        )
+        response = self.client.post(
+            "/workspace/requests/new/",
+            self.payload(**{"rows-0-alternative": "Монитор с USB-C"}),
+        )
+        self.assertEqual(response.status_code, 302)
+        component = Request.objects.get().items.get().components.get()
+        self.assertIsNone(component.provided_estimate_amount)
+        self.assertIsNone(component.tariff_id)
+
     def test_request_metadata_is_saved_and_contact_is_scoped(self):
         coworker = Employee.objects.create(
             department=self.author.department, full_name="Петрова Анна Ильинична"

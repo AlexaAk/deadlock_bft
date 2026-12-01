@@ -12,9 +12,40 @@ if (form) {
   const total = form.elements["rows-TOTAL_FORMS"];
   const initial = Number(form.elements["rows-INITIAL_FORMS"].value);
   const maximum = Number(form.elements["rows-MAX_NUM_FORMS"].value);
+  const totals = form.querySelector("[data-request-totals]");
+  const formUrl = form.getAttribute("action");
+  const checked = form.querySelector("#estimates-title")?.closest("section");
   const dialog = document.querySelector("[data-recipient-dialog]");
   const recipientForm = dialog?.querySelector("form");
   let recipientSelect;
+  let totalsTimer;
+  let totalsRequest;
+
+  function scheduleTotals() {
+    clearTimeout(totalsTimer);
+    totalsRequest?.abort();
+    totals.setAttribute("aria-busy", "true");
+    totalsTimer = setTimeout(async () => {
+      const request = new AbortController();
+      totalsRequest = request;
+      const data = new FormData(form);
+      for (const name of ["title", "contact", "desired_date", "reason", "exclusion_reason"]) {
+        data.delete(name);
+      }
+      data.set("action", "totals");
+      try {
+        const response = await fetch(formUrl, { method: "POST", body: data, signal: request.signal });
+        if (!response.ok || response.redirected) throw new Error();
+        const result = new DOMParser().parseFromString(await response.text(), "text/html").body.firstElementChild;
+        if (result?.localName !== "ul") throw new Error();
+        if (!request.signal.aborted) totals.replaceChildren(result);
+      } catch {
+        if (!request.signal.aborted) totals.textContent = "Итог не обновился. Проверьте заявку перед отправкой.";
+      } finally {
+        if (!request.signal.aborted) totals.removeAttribute("aria-busy");
+      }
+    }, 250);
+  }
 
   function updateYear() {
     year.value = kind.value === "annual" ? year.dataset.annualYear : year.dataset.currentYear;
@@ -126,18 +157,18 @@ if (form) {
         block.querySelector("label").textContent = `${release ? "Освободить на" : "Увеличить на"} · ${label}`;
         const quantity = Number(current?.[key] ?? 0);
         row.querySelector(`[data-current="${key}"]`).value = format.format(quantity);
-        if (release && current) input.max = quantity;
-        else input.removeAttribute("max");
-        const after = quantity - Number(input.value || 0);
+        const change = Number(input.value.trim().replace(",", "."));
+        const after = quantity - change;
         resulting.push(after);
         const pool = catalog.pools[role];
         block.querySelector("p").textContent = release
-          ? `После освобождения: ${format.format(after)}`
+          ? `После освобождения: ${Number.isFinite(after) ? format.format(after) : "—"}`
           : `Свободный пул: ${pool == null ? "нет данных" : format.format(Number(pool))}`;
       }
       const help = group("vm-help");
       if (!current && !isNew) help.textContent = "Выберите ВМ, чтобы указать изменение.";
-      else if (release && !resulting.every(value => value > 0) && !resulting.every(value => value === 0)) {
+      else if (release && resulting.every(Number.isFinite)
+        && !resulting.every(value => value > 0) && !resulting.every(value => value === 0)) {
         help.textContent = "Итоговые параметры должны быть все положительными либо все равны нулю.";
       } else if (release) help.textContent = "При полном освобождении все три параметра равны нулю.";
       else help.textContent = "";
@@ -174,20 +205,23 @@ if (form) {
       const selected = resources.get(resourceId);
       const alternative = Boolean(target?.variants && resourceId === objectId);
       group("resource").querySelector("label").textContent = "Вариант";
-      group("resource").hidden = !target?.variants;
+      group("resource").hidden = !target?.variants && !group("resource").querySelector(".errorlist");
       group("amounts").hidden = !standard && !group("amounts").querySelector(".errorlist");
       setGroup(group("quantity"), standard);
       group("quantity").querySelector("label").textContent = equipment
         ? `Количество, ${target?.unit || "шт."}`
         : isWaf ? "Количество лицензий WAF"
           : `Количество${target?.unit ? ` · ${target.unit}` : ""}`;
-      if (standard) {
-        quantity.step = equipment || isWaf ? "1" : "any";
-        quantity.min = equipment || isWaf ? "1" : "0";
-      }
+      quantity.inputMode = equipment || isWaf ? "numeric" : "decimal";
       group("budget").hidden = !standard || release;
       const rate = selected?.rates[year.value];
-      group("budget").querySelector("input").value = rate == null || alternative ? "—" : format.format(Number(rate));
+      const price = rate && !alternative;
+      group("budget").querySelector("input").value = price
+        ? `${format.format(Number(rate.rate))} ${rate.currency === "RUB" ? "₽" : rate.currency}`
+        : "—";
+      row.querySelector("[data-rate-unit]").textContent = price
+        ? `За ${selected.unit} · ${rate.period === "year" ? "за год" : "разово"}`
+        : "";
       setGroup(group("alternative"), alternative);
       setGroup(group("quarter"), standard && !release && (equipment || ["ПО", "Лицензии"].includes(categories.get(categoryId))));
       group("vipnet").hidden = !isVipnet;
@@ -239,6 +273,8 @@ if (form) {
         }
       }
       renumber();
+      scheduleTotals();
+      if (checked) checked.hidden = true;
       addButton.focus();
     });
     if (deleted.checked) {
@@ -295,6 +331,22 @@ if (form) {
     row.dataset.index = index;
     bindPosition(row);
   }
+  function onEdit(event) {
+    if (checked) checked.hidden = true;
+    if (event.target === kind || container.contains(event.target)) scheduleTotals();
+  }
+  form.addEventListener("input", onEdit);
+  form.addEventListener("change", onEdit);
+  if (!checked && form.querySelector(".errorlist")) {
+    const visible = element => element.getClientRects().length && !element.disabled;
+    const invalid = [...form.querySelectorAll('[aria-invalid="true"]')].find(visible)
+      ?? [...form.querySelectorAll(".errorlist")].find(visible);
+    if (invalid) {
+      if (invalid.matches(".errorlist")) invalid.tabIndex = -1;
+      invalid.focus();
+    }
+  }
+  scheduleTotals();
   if (recipientForm) {
     const submit = recipientForm.querySelector('button[type="submit"]');
     const cancel = dialog.querySelector("[data-recipient-cancel]");
@@ -366,6 +418,8 @@ if (form) {
     }
     bindPosition(row);
     renumber();
+    scheduleTotals();
+    if (checked) checked.hidden = true;
     row.querySelector('select[name$="-category"]').focus();
   });
 }

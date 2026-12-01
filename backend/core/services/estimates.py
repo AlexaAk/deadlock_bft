@@ -89,8 +89,13 @@ def resource_prices(resource_ids, years):
         for tariff in _year_tariffs(year).filter(resource_id__in=resource_ids):
             tariffs[tariff.resource_id].append(tariff)
         for resource_id, candidates in tariffs.items():
-            if len(candidates) == 1 and candidates[0].currency == "RUB":
-                prices[resource_id][year] = str(candidates[0].rate)
+            if len(candidates) == 1:
+                tariff = candidates[0]
+                prices[resource_id][year] = {
+                    "rate": str(tariff.rate),
+                    "currency": tariff.currency,
+                    "period": tariff.billing_period,
+                }
     return prices
 
 
@@ -153,7 +158,11 @@ def estimate_component(department_id, kind, year, row, *, pending=ZERO):
             if allocated is not None and annual is not None:
                 covered = min(to_provide, max(ZERO, annual - allocated - pending))
                 additional = to_provide - covered
-    tariff = None if kind == RequestKind.RELEASE else resource_tariff(resource, year)
+    tariff = (
+        resource_tariff(resource, year)
+        if kind != RequestKind.RELEASE and not resource.has_variants
+        else None
+    )
     priced_qty = quantity if kind == RequestKind.ANNUAL else to_provide
     return Estimate(
         resource,

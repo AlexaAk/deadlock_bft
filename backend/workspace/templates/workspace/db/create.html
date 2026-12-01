@@ -5,13 +5,14 @@
 {% block content %}
   <h1 class="bft-page-header__title" id="request-title">{% if entry.status == "rework" %}Доработка БФТ-{{ entry.pk }}{% elif entry %}Черновик БФТ-{{ entry.pk }}{% else %}Новая заявка{% endif %}</h1>
   {% if return_reason %}<p>Причина возврата: {{ return_reason.comment }}</p>{% endif %}
-  {% if entry.status == "rework" %}<p>Последняя отправленная версия: {{ entry.version }}. Для исключения позиций отметьте их в форме и укажите причину. Если исключены все позиции, заявку проверит ДИТ.</p>{% endif %}
+  {% if entry.status == "rework" %}<p>Последняя отправленная версия: {{ entry.version }}. Чтобы исключить позицию, нажмите «Убрать позицию» и укажите причину. Если исключены все позиции, заявку проверит ДИТ.</p>{% endif %}
   <form class="ws-db-form ws-request-form" method="post" action="{{ form_url }}" aria-labelledby="request-title" data-db-request>
     {% csrf_token %}
     {{ form.non_field_errors }}
     {{ form.revision }}
     {{ form.revision.errors }}
     {{ form.year.errors }}
+    <div class="ws-request-main">
     <section class="bft-card ws-request-section" aria-labelledby="request-info">
       <h2 class="bft-h4" id="request-info">Основная информация</h2>
       <dl class="ws-request-grid ws-request-meta">
@@ -50,36 +51,10 @@
       <button class="bft-btn bft-btn--secondary" type="button" data-db-add-row hidden>Добавить позицию</button>
       {% if entry.status == "rework" %}<div class="bft-field">{{ form.exclusion_reason.as_field_group }}</div>{% endif %}
     </section>
-    <div class="ws-inline-form">
-      <button class="bft-btn bft-btn--secondary" type="submit" name="action" value="preview">Рассчитать</button>
-      {% if entry.status != "rework" %}<button class="bft-btn bft-btn--secondary" type="submit" name="action" value="draft">Сохранить черновик</button>{% endif %}
-      <button class="bft-btn bft-btn--primary" type="submit" name="action" value="submit">{% if entry.status == "rework" %}Отправить повторно{% else %}Подать заявку{% endif %}</button>
-      {% if not entry %}<a class="bft-btn bft-btn--ghost" href="{% url 'workspace-db:request-create' %}">Очистить</a>{% endif %}
-    </div>
-  </form>
-  {{ catalog|json_script:"workspace-position-catalog" }}
-  {% if recipient_creation_token %}
-    <dialog class="bft-card ws-recipient-dialog" aria-labelledby="recipient-title" data-recipient-dialog>
-      <h2 id="recipient-title">Новый получатель</h2>
-      <p>Подразделение: {{ user.department.name }}</p>
-      <form class="ws-db-form" method="post" action="{% url 'workspace-db:employee-create' %}" data-recipient-create>
-        {% csrf_token %}
-        <input type="hidden" name="creation_token" value="{{ recipient_creation_token }}">
-        <div><label for="recipient-name">ФИО</label><input id="recipient-name" name="full_name" required maxlength="255" autofocus></div>
-        <p role="alert" data-recipient-error></p>
-        <div class="ws-inline-form">
-          <button class="bft-btn bft-btn--primary" type="submit">Добавить</button>
-          <button class="bft-btn bft-btn--ghost" type="button" data-recipient-cancel>Отмена</button>
-        </div>
-      </form>
-    </dialog>
-  {% endif %}
-  {% if estimates %}
-    <section aria-labelledby="estimates-title" class="bft-card">
-      <h2 id="estimates-title">Предварительный расчёт</h2>
-      {% if form.cleaned_data.kind != "release" %}
-        {% include "workspace/db/cost_totals.html" %}
-      {% endif %}
+  {% if checked %}
+    <section aria-labelledby="estimates-title" class="bft-card ws-request-section">
+      <h2 class="bft-h4" id="estimates-title" tabindex="-1" autofocus>Предварительный расчёт</h2>
+      <p>Поля прошли проверку. Заявка ещё не отправлена.</p>
       {% for estimate in estimates %}
         <h3>{{ estimate.resource.name }} ({{ estimate.resource.unit }})</h3>
         <p>Выделено: {{ estimate.allocated|default_if_none:"нет данных" }}.
@@ -104,6 +79,35 @@
         {% endif %}
       {% endfor %}
     </section>
+  {% endif %}
+    </div>
+    <aside class="bft-card ws-request-summary" aria-labelledby="request-summary">
+      <h2 class="bft-h4" id="request-summary">Предварительный итог</h2>
+      <div role="status" data-request-totals>{% include "workspace/db/cost_totals.html" %}</div>
+      <div class="ws-request-actions">
+        <button class="bft-btn bft-btn--secondary" type="submit" name="action" value="preview" formnovalidate>Проверить перед отправкой</button>
+        {% if entry.status != "rework" %}<button class="bft-btn bft-btn--secondary" type="submit" name="action" value="draft">Сохранить черновик</button>{% endif %}
+        <button class="bft-btn bft-btn--primary" type="submit" name="action" value="submit">{% if entry.status == "rework" %}Отправить повторно{% else %}Подать заявку{% endif %}</button>
+        {% if not entry %}<a class="bft-btn bft-btn--ghost" href="{% url 'workspace-db:request-create' %}">Очистить</a>{% endif %}
+      </div>
+    </aside>
+  </form>
+  {{ catalog|json_script:"workspace-position-catalog" }}
+  {% if recipient_creation_token %}
+    <dialog class="bft-card ws-recipient-dialog" aria-labelledby="recipient-title" data-recipient-dialog>
+      <h2 id="recipient-title">Новый получатель</h2>
+      <p>Подразделение: {{ user.department.name }}</p>
+      <form class="ws-db-form" method="post" action="{% url 'workspace-db:employee-create' %}" data-recipient-create>
+        {% csrf_token %}
+        <input type="hidden" name="creation_token" value="{{ recipient_creation_token }}">
+        <div><label for="recipient-name">ФИО</label><input id="recipient-name" name="full_name" required maxlength="255" autofocus></div>
+        <p role="alert" data-recipient-error></p>
+        <div class="ws-inline-form">
+          <button class="bft-btn bft-btn--primary" type="submit">Добавить</button>
+          <button class="bft-btn bft-btn--ghost" type="button" data-recipient-cancel>Отмена</button>
+        </div>
+      </form>
+    </dialog>
   {% endif %}
 {% endblock %}
 
