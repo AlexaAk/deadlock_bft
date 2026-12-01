@@ -1,0 +1,11 @@
+{{ fields.non_field_errors }}
+{{ fields.resource.as_field_group }}
+{{ fields.quantity.as_field_group }}
+{{ fields.basis.as_field_group }}
+<div data-recipients>
+  {{ fields.recipients.as_field_group }}
+  {% if recipient_creation_token %}
+    <button class="bft-btn bft-btn--secondary" type="button" data-recipient-new hidden>Новый получатель</button>
+  {% endif %}
+</div>
+{{ fields.DELETE.as_field_group }}

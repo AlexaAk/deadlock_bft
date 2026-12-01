@@ -127,6 +127,9 @@ def save_request(actor, data, rows, entry=None):
             status=entry.status,
             submission_version=entry.version,
         )
+        recipients = list(row.get("recipients", ()))
+        if recipients:
+            item.recipients.set(recipients)
         component = RequestComponent.objects.create(
             item=item,
             resource=resource,
@@ -141,6 +144,9 @@ def save_request(actor, data, rows, entry=None):
                 "quantity": str(row["quantity"]),
                 "basis": row["basis"],
                 "reason": item.reason,
+                "recipients": [
+                    {"id": person.pk, "name": person.full_name} for person in recipients
+                ],
                 "unit": resource.unit,
                 "allocated": _decimal_snapshot(estimate.allocated),
                 "annual": _decimal_snapshot(estimate.annual),

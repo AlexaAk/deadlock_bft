@@ -1,9 +1,12 @@
 import logging
+from uuid import UUID, uuid4
 
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import DatabaseError, IntegrityError, transaction
-from django.http import Http404, HttpResponse, HttpResponseBadRequest
+from django.db.models import F
+from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -58,7 +61,13 @@ from core.services.workflow import (
     status_choices,
 )
 
-from workspace.db_forms import Components, EmployeeForm, RequestForm, WorkflowForm
+from workspace.db_forms import (
+    ACCOUNT_UNAVAILABLE,
+    Components,
+    EmployeeForm,
+    RequestForm,
+    WorkflowForm,
+)
 
 logger = logging.getLogger(__name__)
 DASHBOARD_YEARS = (2025, 2026, 2027)
@@ -122,41 +131,109 @@ def dashboard(request):
 
 @login_required(login_url="workspace-db:login")
 @require_http_methods(["GET", "POST"])
-def employees(request, pk=None):
+def employees(request, pk=None, *, create=False):
     actor = request.user
     if not (has_role(actor, DEPARTMENT_MANAGER) or has_role(actor, DIT)):
         raise PermissionDenied
     scope = Employee.objects.filter(department_id=actor.department_id).select_related(
         "account"
     )
+    department = request.GET.get("department", str(actor.department_id))
+    if department != str(actor.department_id):
+        raise Http404
+    ajax = create and request.headers.get("Accept") == "application/json"
+    if pk is None and not create and request.method == "GET":
+        try:
+            listing = list(scope)
+        except DatabaseError:
+            logger.exception("Ошибка чтения списка сотрудников")
+            return render(
+                request, "workspace/db/employees.html", {"load_error": True}, status=503
+            )
+        return render(request, "workspace/db/employees.html", {"employees": listing})
+
     employee = get_object_or_404(scope, pk=pk) if pk is not None else Employee()
+    current_login = employee.account.username if employee.account_id else None
     form = EmployeeForm(
         request.POST if request.method == "POST" else None,
         instance=employee,
         department_id=actor.department_id,
+        initial={"revision": employee.revision}
+        if pk is not None
+        else {"creation_token": uuid4()},
     )
+    form.fields["creation_token"].required = create
+    if ajax:
+        form.fields["account"].queryset = form.fields["account"].queryset.none()
+    status = 400
+    token = None
+    if pk is None and request.method == "POST":
+        try:
+            token = UUID(request.POST.get("creation_token", ""))
+        except ValueError:
+            pass
+        if token:
+            replay = scope.filter(creation_token=token).first()
+            if replay:
+                return _employee_saved(request, replay, ajax)
     if form.is_valid():
+        account_id = form.instance.account_id
         try:
             with transaction.atomic():
-                employee = form.save(commit=False)
-                employee.department_id = actor.department_id
-                employee.save()
+                if pk is not None:
+                    if not scope.filter(
+                        pk=pk, revision=form.cleaned_data["revision"]
+                    ).update(
+                        full_name=form.instance.full_name,
+                        account_id=account_id,
+                        revision=F("revision") + 1,
+                    ):
+                        form.add_error(None, "Запись уже изменена. Откройте её заново.")
+                        status = 409
+                else:
+                    employee = form.save(commit=False)
+                    employee.department_id = actor.department_id
+                    employee.creation_token = token
+                    employee.save()
         except IntegrityError:
-            form.add_error(
-                "account", "Логин уже занят или недоступен. Выберите другой."
-            )
-        else:
-            return redirect("workspace-db:employees")
+            replay = scope.filter(creation_token=token).first() if token else None
+            if replay:
+                employee = replay
+            else:
+                form.add_error("account", ACCOUNT_UNAVAILABLE)
+                status = 409
+        except DatabaseError:
+            logger.exception("Ошибка сохранения сотрудника")
+            form.add_error(None, "Не удалось сохранить сотрудника. Повторите попытку.")
+            status = 503
+        if not form.errors:
+            return _employee_saved(request, employee, ajax)
+    elif (create or pk is not None) and (
+        form.has_error("account", "unique")
+        or form.has_error("account", "invalid_choice")
+    ):
+        status = 409
+    if ajax:
+        return JsonResponse({"errors": form.errors.get_json_data()}, status=status)
     return render(
         request,
         "workspace/db/employees.html",
         {
-            "employees": scope,
             "form": form,
             "employee": employee,
+            "current_login": current_login,
         },
-        status=400 if request.method == "POST" else 200,
+        status=status if request.method == "POST" else 200,
     )
+
+
+def _employee_saved(request, employee, ajax):
+    if ajax:
+        return JsonResponse(
+            {"id": employee.pk, "name": employee.full_name, "next_token": uuid4()}
+        )
+    messages.success(request, "Запись сотрудника сохранена.")
+    return redirect("workspace-db:employees")
 
 
 @login_required(login_url="workspace-db:login")
@@ -359,13 +436,19 @@ def request_create(request, pk=None):
                 "resource": component.resource_id,
                 "quantity": component.requested_qty,
                 "basis": component.quantity_basis,
+                "recipients": [recipient.pk for recipient in item.recipients.all()],
             }
             for item in items
             for component in item.components.all()
         ]
     data = request.POST if request.method == "POST" else None
     form = RequestForm(data, initial=initial)
-    rows = Components(data, initial=initial_rows, prefix="rows")
+    rows = Components(
+        data,
+        initial=initial_rows,
+        prefix="rows",
+        form_kwargs={"department_id": request.user.department_id},
+    )
     is_rework = entry is not None and entry.status == RequestStatus.REWORK
     if is_rework:
         rows.min_num = 0
@@ -442,6 +525,12 @@ def request_create(request, pk=None):
             "annual_year": target_year(RequestKind.ANNUAL),
             "entry": entry,
             "return_reason": return_reason,
+            "recipient_creation_token": uuid4()
+            if (
+                has_role(request.user, DEPARTMENT_MANAGER)
+                or has_role(request.user, DIT)
+            )
+            else None,
             "form_url": reverse("workspace-db:request-create")
             if entry is None
             else reverse("workspace-db:request-edit", args=[entry.pk]),
@@ -459,7 +548,11 @@ def _valid_post_fields(data, form, rows):
         for source in (form, rows.management_form, *rows.forms)
         for field in source
     }
-    return all(key in allowed and len(values) == 1 for key, values in data.lists())
+    multiple = {row["recipients"].html_name for row in rows}
+    return all(
+        key in allowed and (key in multiple or len(values) == 1)
+        for key, values in data.lists()
+    )
 
 
 @login_required(login_url="workspace-db:login")

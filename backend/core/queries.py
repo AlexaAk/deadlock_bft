@@ -99,7 +99,7 @@ def _current_items():
 
 
 def with_current_items(requests):
-    items = _current_items().prefetch_related("components__resource")
+    items = _current_items().prefetch_related("components__resource", "recipients")
     return requests.prefetch_related(
         Prefetch("items", queryset=items, to_attr="current_items"),
     )

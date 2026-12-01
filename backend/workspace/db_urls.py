@@ -48,6 +48,7 @@ urlpatterns = [
     ),
     path("requests/<int:pk>/", db_views.request_detail, name="request-detail"),
     path("users/", db_views.employees, name="employees"),
+    path("users/new/", db_views.employees, {"create": True}, name="employee-create"),
     path("users/<int:pk>/edit/", db_views.employees, name="employee-edit"),
     path("resources/", db_views.resources, name="resources"),
     path("costs/", db_views.costs, name="costs"),

@@ -12,6 +12,8 @@ from core.models import (
 from core.services.requests import target_year
 from core.services.workflow import STAGES
 
+ACCOUNT_UNAVAILABLE = "Логин уже занят или недоступен. Выберите другой."
+
 
 class RequestForm(forms.Form):
     kind = forms.ChoiceField(
@@ -58,21 +60,50 @@ class RequestForm(forms.Form):
         return data
 
 
+class ResourceSelect(forms.Select):
+    def create_option(self, name, value, label, selected, index, **kwargs):
+        option = super().create_option(name, value, label, selected, index, **kwargs)
+        if value and value.instance.category.code.upper() in {"A", "А"}:
+            option["attrs"]["data-equipment"] = ""
+        return option
+
+
 class ComponentForm(forms.Form):
     resource = forms.ModelChoiceField(
         label="Ресурс",
-        queryset=Resource.objects.filter(is_active=True),
+        queryset=Resource.objects.filter(is_active=True).select_related("category"),
+        widget=ResourceSelect,
     )
     quantity = forms.DecimalField(
         label="Количество", min_value=0, max_digits=18, decimal_places=4
     )
     basis = forms.ChoiceField(label="Смысл количества", choices=QuantityBasis.choices)
+    recipients = forms.ModelMultipleChoiceField(
+        label="Получатели оборудования",
+        queryset=Employee.objects.none(),
+        required=False,
+        help_text="Необязательно. Выберите сотрудников своего подразделения.",
+    )
+
+    def __init__(self, *args, department_id, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["recipients"].queryset = Employee.objects.filter(
+            department_id=department_id
+        )
 
     def clean(self):
         data = super().clean()
         resource = data.get("resource")
         quantity = data.get("quantity")
         basis = data.get("basis")
+        if (
+            resource
+            and data.get("recipients")
+            and resource.category.code.upper() not in {"A", "А"}
+        ):
+            self.add_error(
+                "recipients", "Получатели указываются только для оборудования."
+            )
         if resource and quantity == 0 and resource.category.code.upper() in {"A", "А"}:
             self.add_error("quantity", "Введите положительное количество оборудования.")
         if (
@@ -155,13 +186,35 @@ class WorkflowForm(forms.Form):
 
 
 class EmployeeForm(forms.ModelForm):
+    revision = forms.IntegerField(required=False, min_value=1, widget=forms.HiddenInput)
+    creation_token = forms.UUIDField(required=False, widget=forms.HiddenInput)
+
     class Meta:
         model = Employee
         fields = ("full_name", "account")
+        error_messages = {
+            "account": {
+                "unique": ACCOUNT_UNAVAILABLE,
+                "invalid_choice": ACCOUNT_UNAVAILABLE,
+            }
+        }
 
     def __init__(self, *args, department_id, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["revision"].required = bool(self.instance.pk)
+        self.fields["account"].empty_label = (
+            "Не изменять связь" if self.instance.pk else "Без привязки"
+        )
+        self.initial["account"] = None
         self.fields["account"].queryset = AppUser.objects.filter(
             department_id=department_id,
-        ).filter(Q(employee__isnull=True) | Q(pk=self.instance.account_id))
+        ).filter(
+            Q(employee__isnull=True, is_active=True) | Q(pk=self.instance.account_id)
+        )
         self.fields["account"].label_from_instance = lambda account: account.username
+
+    def clean_account(self):
+        account = self.cleaned_data["account"]
+        if account is None and self.instance.account_id:
+            return self.instance.account
+        return account

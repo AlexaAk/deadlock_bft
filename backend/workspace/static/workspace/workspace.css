@@ -136,6 +136,41 @@ body.bft-app {
   max-inline-size: 100%;
   white-space: normal;
 }
+.ws-employee-directory {
+  container-type: inline-size;
+}
+.ws-employee-table {
+  table-layout: fixed;
+}
+.ws-employee-table :is(th, td) {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.ws-employee-department {
+  max-inline-size: 100%;
+}
+.ws-recipient-dialog {
+  width: min(32rem, calc(100% - 2rem));
+}
+.ws-employee-login-label {
+  display: none;
+}
+@container (width < 30rem) {
+  .ws-employee-table thead {
+    display: none;
+  }
+  .ws-employee-table,
+  .ws-employee-table :is(tbody, tr, th, td) {
+    display: block;
+    height: auto;
+  }
+  .ws-employee-table tr + tr {
+    margin-block-start: var(--bft-space-12);
+  }
+  .ws-employee-login-label {
+    display: inline;
+  }
+}
 .ws-inline-form {
   display: flex;
   align-items: center;

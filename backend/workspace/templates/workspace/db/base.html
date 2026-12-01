@@ -26,7 +26,7 @@
       {% if access.requests %}<a class="bft-nav__item" href="{% url 'workspace-db:request-list' %}"{% if request.resolver_match.url_name == "request-list" %} aria-current="page"{% endif %}>Список заявок</a>{% endif %}
       {% if access.dit %}<a class="bft-nav__item" href="{% url 'workspace-db:resources' %}"{% if request.resolver_match.url_name == "resources" %} aria-current="page"{% endif %}>Ресурсы</a>
       {% elif access.applicant %}<a class="bft-nav__item" href="{% url 'workspace-db:costs' %}"{% if request.resolver_match.url_name == "costs" %} aria-current="page"{% endif %}>Ресурсы</a>{% endif %}
-      {% if access.employees %}<a class="bft-nav__item" href="{% url 'workspace-db:employees' %}"{% if request.resolver_match.url_name == "employees" or request.resolver_match.url_name == "employee-edit" %} aria-current="page"{% endif %}>Пользователи</a>{% endif %}
+      {% if access.employees %}<a class="bft-nav__item" href="{% url 'workspace-db:employees' %}"{% if request.resolver_match.url_name == "employees" or request.resolver_match.url_name == "employee-edit" or request.resolver_match.url_name == "employee-create" %} aria-current="page"{% endif %}>Пользователи</a>{% endif %}
     </nav>
   {% endif %}
 {% endblock %}

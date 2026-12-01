@@ -28,12 +28,12 @@
       {% for row in rows %}
         <fieldset>
           <legend>Позиция {{ forloop.counter }}</legend>
-          {{ row.as_div }}
+          {% include "workspace/db/request_row.html" with fields=row %}
         </fieldset>
       {% endfor %}
     </div>
     <template data-db-empty-row>
-      <fieldset><legend>Позиция</legend>{{ rows.empty_form.as_div }}</fieldset>
+      <fieldset><legend>Позиция</legend>{% include "workspace/db/request_row.html" with fields=rows.empty_form %}</fieldset>
     </template>
     <div class="ws-inline-form">
       <button class="bft-btn bft-btn--secondary" type="button" data-db-add-row hidden>Добавить позицию</button>
@@ -43,6 +43,22 @@
       {% if not entry %}<a class="bft-btn bft-btn--ghost" href="{% url 'workspace-db:request-create' %}">Очистить</a>{% endif %}
     </div>
   </form>
+  {% if recipient_creation_token %}
+    <dialog class="bft-card ws-recipient-dialog" aria-labelledby="recipient-title" data-recipient-dialog>
+      <h2 id="recipient-title">Новый получатель</h2>
+      <p>Подразделение: {{ user.department.name }}</p>
+      <form class="ws-db-form" method="post" action="{% url 'workspace-db:employee-create' %}" data-recipient-create>
+        {% csrf_token %}
+        <input type="hidden" name="creation_token" value="{{ recipient_creation_token }}">
+        <div><label for="recipient-name">ФИО</label><input id="recipient-name" name="full_name" required maxlength="255" autofocus></div>
+        <p role="alert" data-recipient-error></p>
+        <div class="ws-inline-form">
+          <button class="bft-btn bft-btn--primary" type="submit">Добавить</button>
+          <button class="bft-btn bft-btn--ghost" type="button" data-recipient-cancel>Отмена</button>
+        </div>
+      </form>
+    </dialog>
+  {% endif %}
   {% if estimates %}
     <section aria-labelledby="estimates-title" class="bft-card">
       <h2 id="estimates-title">Предварительный расчёт</h2>

@@ -36,6 +36,9 @@
     <section class="bft-card">
       <h3>{{ item.category.name }}</h3>
       <p>{{ item.reason }}</p>
+      {% with recipients=item.recipients.all %}
+        {% if recipients %}<p>Получатели: {{ recipients|join:", " }}</p>{% endif %}
+      {% endwith %}
       {% if item.pk in approved_items %}<p>Позиция согласована.</p>{% endif %}
       <ul>
         {% for component in item.components.all %}

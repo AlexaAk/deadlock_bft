@@ -1,24 +1,64 @@
 {% extends "workspace/db/base.html" %}
+{% load static %}
 
 {% block title %}Пользователи{% endblock %}
 {% block content %}
   <h1>Пользователи</h1>
-  <p>{{ user.department.name }} · В пределах доступа</p>
-  <section class="bft-card">
-    <h2 id="employee-form-title">{% if employee.pk %}Редактировать сотрудника{% else %}Добавить сотрудника{% endif %}</h2>
-    <form class="ws-db-form" method="post" aria-labelledby="employee-form-title" action="{% if employee.pk %}{% url 'workspace-db:employee-edit' employee.pk %}{% else %}{% url 'workspace-db:employees' %}{% endif %}">
-      {% csrf_token %}
-      {{ form.as_div }}
-      <button class="bft-btn bft-btn--primary" type="submit">Сохранить</button>
-      {% if employee.pk %}<a href="{% url 'workspace-db:employees' %}">К списку</a>{% endif %}
-    </form>
-  </section>
-  <h2>Сотрудники</h2>
-  <ul>
-    {% for row in employees %}
-      <li><a href="{% url 'workspace-db:employee-edit' row.pk %}">{{ row.full_name }}</a> · {{ row.account.username|default:"Без логина" }}</li>
-    {% empty %}
-      <li>Записей пока нет.</li>
-    {% endfor %}
-  </ul>
+  {% if form %}
+    <section class="bft-card">
+      <h2 id="employee-form-title">{% if employee.pk %}Изменить сотрудника{% else %}Добавить сотрудника{% endif %}</h2>
+      <p>Подразделение: {{ user.department.name }}</p>
+      {% if employee.pk %}<p>Текущий логин: {{ current_login|default:"Не привязан" }}</p>{% endif %}
+      <form class="ws-db-form" method="post" aria-labelledby="employee-form-title" data-employee-save>
+        {% csrf_token %}
+        {{ form.as_div }}
+        <div class="ws-inline-form">
+          <button class="bft-btn bft-btn--primary" type="submit">Сохранить</button>
+          <a class="bft-btn bft-btn--ghost" href="{% url 'workspace-db:employees' %}">Отмена</a>
+        </div>
+        <p role="status" data-employee-status></p>
+      </form>
+    </section>
+    <script defer src="{% static 'workspace/employee_save.js' %}"></script>
+  {% else %}
+    {% for message in messages %}<p role="status">{{ message }}</p>{% endfor %}
+    <section class="bft-card" aria-labelledby="employees-title">
+      <div class="ws-inline-form">
+        <h2 id="employees-title">Сотрудники</h2>
+        {% if not load_error %}
+          <a class="bft-btn bft-btn--primary" href="{% url 'workspace-db:employee-create' %}">Добавить сотрудника</a>
+        {% endif %}
+      </div>
+      <form class="ws-inline-form" method="get">
+        <label for="employee-department">Подразделение</label>
+        <select class="bft-select ws-employee-department" id="employee-department" name="department">
+          <option value="{{ user.department_id|stringformat:'d' }}">{{ user.department.name }}</option>
+        </select>
+        <button class="bft-btn bft-btn--secondary" type="submit">Показать</button>
+      </form>
+      {% if load_error %}
+        <p role="alert">Не удалось загрузить список сотрудников.</p>
+        <a class="bft-btn bft-btn--secondary" href="{% url 'workspace-db:employees' %}">Повторить</a>
+      {% elif employees %}
+        <div class="ws-employee-directory">
+          <table class="bft-table ws-employee-table" role="table">
+            <thead>
+              <tr><th scope="col">ФИО</th><th scope="col">Логин</th><th scope="col">Действие</th></tr>
+            </thead>
+            <tbody role="rowgroup">
+              {% for row in employees %}
+                <tr role="row">
+                  <th scope="row" role="rowheader">{{ row.full_name }}</th>
+                  <td role="cell"><span class="ws-employee-login-label">Логин: </span>{{ row.account.username|default:"Не привязан" }}</td>
+                  <td role="cell"><a class="bft-btn bft-btn--secondary bft-btn--sm" href="{% url 'workspace-db:employee-edit' row.pk %}" aria-label="Изменить: {{ row.full_name }}">Изменить</a></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p>Сотрудников пока нет.</p>
+      {% endif %}
+    </section>
+  {% endif %}
 {% endblock %}

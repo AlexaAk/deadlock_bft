@@ -224,6 +224,77 @@ class ProvisionWorkflowTests(TestCase):
         self.client.force_login(self.peer)
         self.assertEqual(self.client.get(url).status_code, 403)
 
+    def test_employee_list_opens_a_separate_create_form_and_retries_safely(self):
+        manager = Role.objects.create(code="department_manager", name="Ответственный")
+        self.author.roles.add(manager)
+        self.client.force_login(self.author)
+        listing = self.client.get("/workspace/users/")
+        self.assertNotContains(listing, 'name="full_name"')
+        url = "/workspace/users/new/"
+        form = self.client.get(url).context["form"]
+        data = {
+            "full_name": "Учебный сотрудник",
+            "account": self.peer.pk,
+            "creation_token": form.initial["creation_token"],
+        }
+        for _ in range(2):
+            self.assertRedirects(self.client.post(url, data), "/workspace/users/")
+        self.assertEqual(
+            Employee.objects.filter(full_name=data["full_name"]).count(), 1
+        )
+
+    def test_employee_edit_preserves_link_and_rejects_stale_form(self):
+        self.client.force_login(self.reviewer)
+        employee = Employee.objects.create(
+            full_name="Учебный сотрудник",
+            department=self.reviewer.department,
+            account=self.executor,
+        )
+        url = f"/workspace/users/{employee.pk}/edit/"
+        form = self.client.get(url).context["form"]
+        data = {
+            "full_name": "Новое имя",
+            "revision": form.initial["revision"],
+            "account": "",
+        }
+        self.assertRedirects(self.client.post(url, data), "/workspace/users/")
+        self.assertContains(
+            self.client.post(url, data), "Запись уже изменена", status_code=409
+        )
+        employee.refresh_from_db()
+        self.assertEqual(employee.account_id, self.executor.pk)
+        self.assertEqual(employee.full_name, "Новое имя")
+
+    def test_equipment_recipients_use_department_registry_and_survive_draft(self):
+        self.client.force_login(self.author)
+        equipment = Resource.objects.create(
+            name="Учебный монитор",
+            category=Category.objects.create(code="A", name="Оборудование"),
+            unit="шт.",
+        )
+        people = Employee.objects.bulk_create(
+            [
+                Employee(full_name="Первый", department=self.author.department),
+                Employee(full_name="Второй", department=self.author.department),
+                Employee(full_name="Чужой", department=self.reviewer.department),
+            ]
+        )
+        url = "/workspace/requests/new/"
+        data = self.payload(
+            action="draft",
+            **{"rows-0-resource": equipment.pk, "rows-0-recipients": [people[2].pk]},
+        )
+        self.assertContains(self.client.post(url, data), "Выберите корректный вариант")
+        self.assertFalse(Request.objects.exists())
+        data["rows-0-recipients"] = [person.pk for person in people[:2]]
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        entry = Request.objects.get()
+        self.assertCountEqual(entry.items.get().recipients.all(), people[:2])
+        edit = self.client.get(f"/workspace/requests/{entry.pk}/edit/")
+        self.assertCountEqual(
+            edit.context["rows"].initial[0]["recipients"], data["rows-0-recipients"]
+        )
+
     def test_staff_login_uses_database_role_and_aggregate_scope(self):
         entry = self.submit()
         Request.objects.create(

@@ -183,6 +183,8 @@ class UserRole(models.Model):
 class Employee(models.Model):
     full_name = models.CharField("ФИО", max_length=255)
     department = models.ForeignKey(Department, on_delete=models.PROTECT)
+    revision = models.PositiveIntegerField(default=1, editable=False)
+    creation_token = models.UUIDField(null=True, unique=True, editable=False)
     account = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -515,6 +517,7 @@ class RequestItem(models.Model):
         default=RequestStatus.DRAFT,
     )
     reason = models.TextField("основание")
+    recipients = models.ManyToManyField(Employee, blank=True)
     submission_version = models.PositiveIntegerField("версия подачи", default=0)
     form_data = models.JSONField(
         "поля формы по категории",
