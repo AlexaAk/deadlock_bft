@@ -1,20 +1,22 @@
-{% with component_id=component.pk|stringformat:"d" %}
+{% with component_id=component.pk|stringformat:"d" defaults=component.estimate_defaults %}
 <details class="ws-card-estimate" data-estimate-component="{{ component_id }}"{% if failed_estimate_component == component_id %} open{% endif %}>
   <summary id="estimate-{{ component_id }}">Уточнить стоимость в ₽</summary>
   <form class="ws-card-form" method="post" action="{% url 'workspace-db:request-workflow' entry.pk %}" aria-labelledby="estimate-{{ component_id }}">
     {% include "workspace/db/workflow_token.html" %}
     <input type="hidden" name="component" value="{{ component_id }}">
     <label for="estimate-rate-{{ component_id }}">Ставка за единицу</label>
-    <input class="bft-input" id="estimate-rate-{{ component_id }}" name="rate" type="number" step="0.0001" min="0" value="{% if failed_estimate_component == component_id %}{{ workflow_form.rate.value|default_if_none:'' }}{% endif %}" required>
+    <input class="bft-input" id="estimate-rate-{{ component_id }}" name="rate" type="number" step="0.0001" min="0" value="{{ defaults.rate }}"{% if defaults.foreign_currency %} aria-describedby="estimate-currency-{{ component_id }}"{% endif %} required>
+    {% if defaults.foreign_currency %}<p class="bft-caption" id="estimate-currency-{{ component_id }}">Текущая валюта: {{ defaults.foreign_currency }}. Введите ставку в рублях.</p>{% endif %}
     <label for="estimate-period-{{ component_id }}">Период оценки</label>
     <select class="bft-select" id="estimate-period-{{ component_id }}" name="period" required>
-      <option value="year">Год</option>
-      <option value="once"{% if failed_estimate_component == component_id and workflow_form.period.value == "once" %} selected{% endif %}>Разово</option>
+      <option value="" disabled{% if defaults.period != "year" and defaults.period != "once" %} selected{% endif %}>Выберите период</option>
+      <option value="year"{% if defaults.period == "year" %} selected{% endif %}>Год</option>
+      <option value="once"{% if defaults.period == "once" %} selected{% endif %}>Разово</option>
     </select>
     <label for="estimate-source-{{ component_id }}">Источник</label>
-    <input class="bft-input" id="estimate-source-{{ component_id }}" name="source" maxlength="255" value="{% if failed_estimate_component == component_id %}{{ workflow_form.source.value|default_if_none:'' }}{% endif %}" required>
+    <input class="bft-input" id="estimate-source-{{ component_id }}" name="source" maxlength="255" value="{{ defaults.source }}" required>
     <label for="estimate-comment-{{ component_id }}">Основание оценки</label>
-    <textarea class="bft-textarea" id="estimate-comment-{{ component_id }}" name="comment" maxlength="2500" required rows="3">{% if failed_estimate_component == component_id %}{{ workflow_form.comment.value|default_if_none:"" }}{% endif %}</textarea>
+    <textarea class="bft-textarea" id="estimate-comment-{{ component_id }}" name="comment" maxlength="2500" required rows="3">{{ defaults.comment }}</textarea>
     <button type="submit" class="bft-btn bft-btn--secondary" name="action" value="estimate">Сохранить оценку</button>
   </form>
 </details>

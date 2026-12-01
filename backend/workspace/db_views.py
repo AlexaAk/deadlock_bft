@@ -1,5 +1,6 @@
 import logging
 from collections import defaultdict
+from decimal import Decimal
 from uuid import UUID, uuid4
 
 from django.contrib import messages
@@ -351,26 +352,23 @@ def _request_detail(request, pk, *, error=None, form=None, status=200):
     for item in entry.current_items:
         item.feedback = position_notes.get(item.pk, ())
         item.decision = decisions.get(item.pk)
-        item.decision_value = {
-            RequestAction.ITEM_APPROVED: "approve_item",
-            RequestAction.ITEM_REJECTED: "reject_item",
-        }.get(item.decision.action if item.decision else None, "")
         if str(item.pk) == submitted_item and submitted_action in (
             "approve_item",
             "reject_item",
             "note",
         ):
-            item.decision_value = submitted_action
+            item.failed_decision = submitted_action
             item.decision_comment = form["comment"].value() or ""
     approved_items = {
         item_id
         for item_id, decision in decisions.items()
         if decision.action == RequestAction.ITEM_APPROVED
     }
-    reasons = {item.reason for item in entry.current_items}
-    request_reason = next(iter(reasons)) if len(reasons) == 1 else ""
+    reasons = defaultdict(list)
     quarters = defaultdict(list)
     for number, item in enumerate(entry.current_items, 1):
+        if item.reason:
+            reasons[item.reason].append(str(number))
         if quarter := item.form_data.get("quarter"):
             quarters[quarter].append(str(number))
     actions = available_actions(request.user, entry)
@@ -382,6 +380,18 @@ def _request_detail(request, pk, *, error=None, form=None, status=200):
         submitted_component = form["component"].value()
         if any(str(component.pk) == submitted_component for component in components):
             failed_estimate_component = submitted_component
+    if "estimate" in actions:
+        _set_estimate_defaults(components, events)
+        if failed_estimate_component:
+            component = next(
+                row for row in components if str(row.pk) == failed_estimate_component
+            )
+            component.estimate_defaults.update(
+                {
+                    name: form[name].value() or ""
+                    for name in ("rate", "period", "source", "comment")
+                }
+            )
     status_action = next(
         (
             action
@@ -433,8 +443,9 @@ def _request_detail(request, pk, *, error=None, form=None, status=200):
         {
             "entry": entry,
             "totals": totals,
-            "cost_items": components,
-            "request_reason": request_reason,
+            "request_reasons": [
+                (reason, ", ".join(positions)) for reason, positions in reasons.items()
+            ],
             "quarters": [
                 (quarter, ", ".join(positions))
                 for quarter, positions in quarters.items()
@@ -456,6 +467,39 @@ def _request_detail(request, pk, *, error=None, form=None, status=200):
         },
         status=status,
     )
+
+
+def _set_estimate_defaults(components, events):
+    submission_quotes = {}
+    price_events = {}
+    for event in events:
+        if event.action == RequestAction.SUBMITTED:
+            submission_quotes.update(
+                (row["component_id"], row)
+                for row in event.after_data.get("components", ())
+                if "component_id" in row
+            )
+        elif event.action == RequestAction.PRICE_ESTIMATED:
+            price_events[event.after_data.get("component_id")] = event
+    for component in components:
+        last_event = price_events.get(component.pk)
+        quote = submission_quotes.get(component.pk, {})
+        rate = (
+            Decimal(last_event.after_data["rate"])
+            if last_event is not None
+            else component.tariff_rate
+        )
+        currency = component.provided_estimate_currency or component.tariff_currency
+        component.estimate_defaults = {
+            "rate": format(rate.normalize(), "f")
+            if rate is not None and currency == "RUB"
+            else "",
+            "period": component.provided_estimate_period or component.tariff_period,
+            "source": component.provided_estimate_source
+            or quote.get("tariff_source", ""),
+            "comment": last_event.comment if last_event is not None else "",
+            "foreign_currency": currency if currency != "RUB" else "",
+        }
 
 
 def _position_feedback(events, decisions):

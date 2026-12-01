@@ -1,16 +1,25 @@
 {% with item_id=item.pk|stringformat:"d" %}
+{% if item.decision.action == "item_approved" %}
+  <details class="ws-card-decision-change"{% if item.failed_decision == "reject_item" %} open{% endif %}>
+    <summary class="bft-btn bft-btn--danger">Отклонить с замечанием</summary>
+{% endif %}
 <form class="ws-card-form" method="post" action="{% url 'workspace-db:request-workflow' entry.pk %}" aria-label="Решение по позиции {{ number }}">
   {% include "workspace/db/workflow_token.html" %}
   <input type="hidden" name="item" value="{{ item_id }}">
-  <label for="decision-{{ item_id }}">Решение по позиции {{ number }}</label>
-  <select id="decision-{{ item_id }}" class="bft-select" name="action" required>
-    <option value="" disabled{% if not item.decision_value %} selected{% endif %}>Выберите решение</option>
-    <option value="approve_item"{% if item.decision_value == "approve_item" %} selected{% endif %}>Одобрено</option>
-    <option value="reject_item"{% if item.decision_value == "reject_item" %} selected{% endif %}>Отклонено</option>
-    <option value="note"{% if item.decision_value == "note" %} selected{% endif %}>Только замечание</option>
-  </select>
-  <label for="decision-comment-{{ item_id }}">Замечание к позиции (обязательно при отклонении)</label>
-  <textarea class="bft-textarea" id="decision-comment-{{ item_id }}" name="comment" maxlength="2500" rows="2">{{ item.decision_comment|default:"" }}</textarea>
-  <button type="submit" class="bft-btn bft-btn--secondary">Сохранить решение</button>
+  {% if item.decision.action != "item_approved" %}
+    <div class="ws-inline-form">
+      <button type="submit" class="bft-btn bft-btn--secondary" name="action" value="approve_item" formnovalidate>Согласовать позицию {{ number }}</button>
+      <button type="submit" class="bft-btn bft-btn--danger" name="action" value="reject_item" aria-describedby="decision-hint-{{ item_id }}">Отклонить с замечанием</button>
+    </div>
+  {% endif %}
+  <label for="decision-comment-{{ item_id }}">Замечание к позиции {{ number }}</label>
+  <p class="bft-caption" id="decision-hint-{{ item_id }}">Заполните замечание перед отклонением.</p>
+  <textarea class="bft-textarea" id="decision-comment-{{ item_id }}" name="comment" maxlength="2500" rows="2" required aria-describedby="decision-hint-{{ item_id }}">{{ item.decision_comment|default:"" }}</textarea>
+  {% if item.decision.action == "item_approved" %}
+    <button type="submit" class="bft-btn bft-btn--danger" name="action" value="reject_item">Подтвердить отклонение</button>
+  {% else %}
+    <button type="submit" class="bft-btn bft-btn--secondary" name="action" value="note">Сохранить замечание</button>
+  {% endif %}
 </form>
+{% if item.decision.action == "item_approved" %}</details>{% endif %}
 {% endwith %}

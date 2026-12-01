@@ -146,10 +146,16 @@ body.bft-app:has(.ws-request-form, .ws-request-detail) {
 .ws-request-detail .ws-card-total {
   display: grid;
   gap: var(--bft-space-8);
-  background: var(--bft-blue);
+}
+.ws-request-detail .ws-card-total,
+.ws-request-form .ws-request-summary {
+  --bft-focus: var(--bft-white);
+  background: var(--bft-blue) url("bft-footer-bg.svg") center / cover no-repeat;
+  background-blend-mode: soft-light;
   color: var(--bft-white);
 }
-.ws-card-total :is(h2, .bft-caption) {
+.ws-card-total :is(h2, .bft-caption),
+.ws-request-summary h2 {
   color: inherit;
 }
 .ws-card-total > ul {
@@ -159,13 +165,43 @@ body.bft-app:has(.ws-request-form, .ws-request-detail) {
   font-weight: 600;
 }
 .ws-card-total .ws-card-cost-items {
-  border-block-start: 1px solid currentColor;
+  border-block-start: 1px solid rgb(255 255 255 / 45%);
   padding-block-start: var(--bft-space-8);
   font-size: var(--bft-fs-14);
   font-weight: 400;
 }
-.ws-card-cost-items li + li {
+.ws-card-cost-items > li + li {
   margin-block-start: var(--bft-space-8);
+  border-block-start: 1px solid rgb(255 255 255 / 30%);
+  padding-block-start: var(--bft-space-8);
+}
+.ws-card-cost-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--bft-space-4);
+  margin-block-end: var(--bft-space-4);
+}
+.ws-card-cost-heading a {
+  color: inherit;
+}
+.ws-card-cost-components {
+  display: grid;
+  gap: var(--bft-space-4);
+  list-style: none;
+  padding: 0;
+}
+.ws-card-cost-components li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--bft-space-8);
+}
+@media (min-width: 761px) {
+  .ws-card-cost-items {
+    max-block-size: min(12rem, 27vh);
+    overflow: auto;
+  }
 }
 .ws-card-components,
 .ws-card-feedback ul {
@@ -214,6 +250,13 @@ body.bft-app:has(.ws-request-form, .ws-request-detail) {
 .ws-card-form textarea {
   resize: vertical;
 }
+.ws-card-decision-change > summary {
+  inline-size: fit-content;
+  max-inline-size: 100%;
+}
+.ws-card-decision-change[open] > summary {
+  margin-block-end: var(--bft-space-12);
+}
 .ws-card-form button {
   justify-self: start;
   white-space: normal;
@@ -229,7 +272,7 @@ body.bft-app:has(.ws-request-form, .ws-request-detail) {
 .ws-card-history li + li {
   margin-block-start: var(--bft-space-12);
 }
-.ws-request-detail :is(#workflow-title, .ws-card-estimate > summary, [role="alert"]) {
+.ws-request-detail :is(#workflow-title, .ws-card-layout section[id], .ws-card-estimate > summary, [role="alert"]) {
   scroll-margin-block-start: calc(var(--bft-app-topbar) + var(--bft-space-24));
 }
 .ws-card-action-link {
@@ -317,7 +360,10 @@ body.bft-app:has(.ws-request-form, .ws-request-detail) {
   text-align: end;
 }
 .ws-request-summary [aria-busy="true"] {
-  color: var(--bft-text-secondary);
+  opacity: 0.8;
+}
+.ws-request-summary .bft-btn--ghost:not(:hover) {
+  color: inherit;
 }
 .ws-request-actions {
   gap: var(--bft-space-8);

@@ -22,6 +22,30 @@ from core.models import (
 
 
 class ProvisionWorkflowTests(TestCase):
+    def test_estimate_form_is_prefilled_from_current_component(self):
+        entry = self.submit()
+        component = entry.items.get().components.get()
+        self.client.force_login(self.reviewer)
+        url = f"/workspace/requests/{entry.pk}/"
+        card = self.client.get(url)
+        self.assertContains(card, 'value="1500"')
+        self.assertContains(card, 'value="year" selected')
+        self.assertContains(card, 'value="Синтетика"')
+        self.action(
+            entry,
+            self.reviewer,
+            "estimate",
+            component=component.pk,
+            rate="125",
+            period="once",
+            source="Контрольный тариф",
+            comment="Контрольное основание",
+        )
+        card = self.client.get(url)
+        self.assertContains(card, 'value="125"')
+        self.assertContains(card, 'value="once" selected')
+        self.assertContains(card, 'value="Контрольный тариф"')
+
     def test_author_requests_cancellation_and_assigned_dit_finalizes_it(self):
         entry = self.submit()
         self.assertEqual(len(entry._meta.get_field("status").choices), 11)
@@ -133,6 +157,14 @@ class ProvisionWorkflowTests(TestCase):
         item = entry.items.get()
         self.action(entry, self.reviewer, "review")
         self.action(entry, self.director, "approve_item", item=item.pk)
+        self.action(
+            entry,
+            self.director,
+            "reject_item",
+            item=item.pk,
+            comment="  ",
+            expected=400,
+        )
         self.action(
             entry,
             self.director,
