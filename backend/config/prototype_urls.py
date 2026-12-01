@@ -8,6 +8,11 @@ urlpatterns = [
         name="prototype-list",
     ),
     # Карточка и решение согласующего (UC-05).
+    path(
+        "requests/demo-1042/",
+        TemplateView.as_view(template_name="prototypes/request_detail.html"),
+        name="prototype-detail",
+    ),
 
     # Повторная подача (UC-06).
 
