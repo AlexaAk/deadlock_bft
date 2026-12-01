@@ -141,12 +141,14 @@ def status_choices(entry, actions, approved_items, *, actor):
         guarded = actions.intersection({"review", "approve", "start", "fulfill"})
         try:
             components = _components(entry)
-            states = _resource_state(entry, components, lock=False)
+            states = _resource_state(
+                entry, components, lock=False, for_review="review" in guarded
+            )
             if entry.kind != RequestKind.RELEASE:
                 _check_price(entry, states)
             if "review" in guarded:
                 financial = entry.kind == RequestKind.ANNUAL or any(
-                    s[-1] for s in states
+                    allocation is None or extra for _, allocation, _, _, extra in states
                 )
                 targets[S.ON_APPROVAL if financial else S.APPROVED] = "review"
                 if financial and not _can_send_to_approval(actor, entry):
@@ -177,9 +179,10 @@ def status_choices(entry, actions, approved_items, *, actor):
         except WorkflowConflict as error:
             blockers.update(dict.fromkeys(guarded, str(error)))
             if "review" in guarded:
-                if entry.kind != RequestKind.RELEASE:
-                    targets[S.ON_APPROVAL] = "review"
-                targets[S.APPROVED] = "review"
+                target = (
+                    S.APPROVED if entry.kind == RequestKind.RELEASE else S.ON_APPROVAL
+                )
+                targets[target] = "review"
     if "cancel" in actions:
         try:
             _check_cancellation(entry)
@@ -364,7 +367,7 @@ def _vm_changes(entry, components, *, lock):
     return changes.values()
 
 
-def _resource_state(entry, components, *, lock=True):
+def _resource_state(entry, components, *, lock=True, for_review=False):
     if lock:
         list(
             Resource.objects.select_for_update()
@@ -388,7 +391,9 @@ def _resource_state(entry, components, *, lock=True):
             allocation = Allocation.objects.filter(
                 department_id=entry.department_id, resource_id=row.resource_id
             ).first()
-            if allocation is None:
+            if allocation is None and (
+                not for_review or entry.kind == RequestKind.RELEASE
+            ):
                 raise WorkflowConflict(
                     "Нет подтверждённого текущего выделения ресурса."
                 )
@@ -399,7 +404,6 @@ def _resource_state(entry, components, *, lock=True):
             ).first()
             resource_state[row.resource_id] = (allocation, limit)
         allocation, limit = resource_state[row.resource_id]
-        already_requested = previous[row.resource_id]
         if row.resource.form_role in VM_FIELDS and not _has_vm(row.item):
             raise WorkflowConflict(
                 "Для изменения ВМ нужна выбранная машина и её конфигурация."
@@ -407,6 +411,11 @@ def _resource_state(entry, components, *, lock=True):
         held = limit.approved_qty if limit else ZERO
         if row.quantity_basis not in QuantityBasis.values:
             raise WorkflowConflict("Не указан смысл количества ресурса.")
+        if allocation is None:
+            # Пока факт неизвестен, направляем на согласование без расчёта лимита.
+            result.append((row, None, limit, None, None))
+            continue
+        already_requested = previous[row.resource_id]
         if entry.kind == RequestKind.RELEASE:
             if (
                 not row.resource.release_allowed
@@ -480,7 +489,9 @@ def _check_price(entry, states):
             or (
                 entry.kind == RequestKind.OPERATIONAL
                 and row.quantity_basis == QuantityBasis.TOTAL
-                and row.base_allocated_qty != allocation.quantity
+                and (
+                    allocation is None or row.base_allocated_qty != allocation.quantity
+                )
             )
         ):
             raise WorkflowConflict("Не все позиции оценены. Уточните стоимость в ДИТ.")
@@ -488,7 +499,11 @@ def _check_price(entry, states):
 
 def _scope_snapshot(states):
     return {
-        str(row.pk): [str(value) for value in (allocation.quantity, requested, extra)]
+        str(row.pk): (
+            None
+            if allocation is None
+            else [str(value) for value in (allocation.quantity, requested, extra)]
+        )
         for row, allocation, _, requested, extra in states
     }
 
@@ -645,11 +660,8 @@ def _fulfill(entry, actor, states, pools, comment):
     )
 
 
-def _price(entry, actor, states, fields):
-    row, allocation, _, quantity, _ = next(
-        (state for state in states if state[0].pk == fields.get("component")),
-        (None,) * 5,
-    )
+def _price(entry, actor, components, fields):
+    row = next((row for row in components if row.pk == fields.get("component")), None)
     rate, period, source = (fields.get(key) for key in ("rate", "period", "source"))
     if (
         row is None
@@ -659,9 +671,30 @@ def _price(entry, actor, states, fields):
         or period not in ("year", "once")
     ):
         raise ValidationError("Укажите компонент, ставку, источник и период оценки.")
-    amount = rate * (
-        row.requested_qty if entry.kind == RequestKind.ANNUAL else quantity
+    Resource.objects.select_for_update().get(pk=row.resource_id)
+    allocated = (
+        Allocation.objects.filter(
+            department_id=entry.department_id, resource_id=row.resource_id
+        )
+        .values_list("quantity", flat=True)
+        .first()
     )
+    quantity = row.requested_qty
+    if (
+        entry.kind == RequestKind.OPERATIONAL
+        and row.quantity_basis == QuantityBasis.TOTAL
+    ):
+        if allocated is None:
+            raise WorkflowConflict("Для оценки общего объёма нужно текущее выделение.")
+        previous_total = sum(
+            component.requested_qty
+            for component in components
+            if component.resource_id == row.resource_id
+            and component.quantity_basis == QuantityBasis.TOTAL
+            and component.pk < row.pk
+        )
+        quantity = quantity_above_allocation(quantity, allocated, previous_total)
+    amount = rate * quantity
     if amount >= Decimal("1e16") or amount != amount.quantize(Decimal("0.01")):
         raise ValidationError("Сумма должна помещаться в поле и быть точной до копеек.")
     previous = row.provided_estimate_amount
@@ -671,7 +704,7 @@ def _price(entry, actor, states, fields):
     row.provided_estimate_currency = "RUB"
     row.provided_estimate_period = period
     row.provided_estimate_source = source
-    row.base_allocated_qty = allocation.quantity
+    row.base_allocated_qty = allocated
     row.save(
         update_fields=[
             "provided_estimate_amount",
@@ -775,15 +808,18 @@ def apply_workflow(actor, pk, fields):
         return entry
 
     components = _components(entry)
-    states = _resource_state(entry, components)
-    if entry.kind != RequestKind.RELEASE and action != "estimate":
-        _check_price(entry, states)
     if action == "estimate":
         if entry.kind == RequestKind.RELEASE:
             raise WorkflowConflict("Для освобождения денежная оценка не требуется.")
-        _price(entry, actor, states, fields)
-    elif action == "review":
-        if entry.kind == RequestKind.ANNUAL or any(state[-1] for state in states):
+        _price(entry, actor, components, fields)
+        return entry
+    states = _resource_state(entry, components, for_review=action == "review")
+    if entry.kind != RequestKind.RELEASE:
+        _check_price(entry, states)
+    if action == "review":
+        if entry.kind == RequestKind.ANNUAL or any(
+            allocation is None or extra for _, allocation, _, _, extra in states
+        ):
             if not _can_send_to_approval(actor, entry):
                 raise WorkflowConflict("Не назначен ИТ-директор.")
             _event(

@@ -6,6 +6,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from core.access import APPLICANT, DEPARTMENT_MANAGER
+from core.demo_labels import DEMO_SOURCE
 from core.management.commands.seed_workspace_demo import CONTROL_ACCOUNTS
 from core.models import (
     Allocation,
@@ -26,7 +27,6 @@ from core.models import (
     VirtualMachine,
 )
 
-SOURCE = "Синтетический каталог БФТ; учебные ставки"
 DIRECTORATES = (
     (
         "dev",
@@ -124,14 +124,18 @@ def demo_resource(
             resource=resource,
             billing_period=period,
             valid_from=date(2026, 1, 1),
-            source_ref=SOURCE,
+            source_ref=DEMO_SOURCE,
             defaults={"rate": rate},
         )
     return resource
 
 
+def demo_employee_token(key):
+    return uuid5(NAMESPACE_URL, f"deadlock_bft/demo/employee/{key}")
+
+
 def seed_employee(department, key, name, account=None, *, legacy_name=None):
-    token = uuid5(NAMESPACE_URL, f"deadlock_bft/demo/employee/{key}")
+    token = demo_employee_token(key)
     if legacy_name:
         Employee.objects.filter(
             department=department, creation_token=token, full_name=legacy_name

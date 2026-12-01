@@ -9,10 +9,17 @@ from core.access import (
     IT_DIRECTOR,
     is_administrator,
 )
+from core.demo_labels import demo_source_label
 
 from workspace.demo import STATUS_TONES
 
 register = template.Library()
+register.filter("source_label", demo_source_label)
+
+
+@register.filter
+def short_unit(value):
+    return "лиц." if value.casefold() == "лицензия" else value
 
 
 @register.simple_tag

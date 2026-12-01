@@ -29,6 +29,7 @@ from core.access import (
     visible_requests,
     workflow_visible_requests,
 )
+from core.demo_labels import demo_source_label
 from core.models import (
     Allocation,
     AnnualLimit,
@@ -504,8 +505,9 @@ def _set_estimate_defaults(components, events):
             if rate is not None and currency == "RUB"
             else "",
             "period": component.provided_estimate_period or component.tariff_period,
-            "source": component.provided_estimate_source
-            or quote.get("tariff_source", ""),
+            "source": demo_source_label(
+                component.provided_estimate_source or quote.get("tariff_source", "")
+            ),
             "comment": last_event.comment if last_event is not None else "",
             "foreign_currency": currency if currency != "RUB" else "",
         }

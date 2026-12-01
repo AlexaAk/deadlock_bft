@@ -362,6 +362,19 @@ body.bft-app:has(.ws-request-form, .ws-request-detail) {
 .ws-request-summary [aria-busy="true"] {
   opacity: 0.8;
 }
+#request-checked {
+  border-inline-start: 2px solid transparent;
+  padding-inline-start: var(--bft-space-8);
+}
+#request-checked:focus-visible {
+  outline: none;
+  border-inline-start-color: currentColor;
+}
+@media (forced-colors: active) {
+  #request-checked:focus-visible {
+    border-inline-start-color: Highlight;
+  }
+}
 .ws-request-summary .bft-btn--ghost:not(:hover) {
   color: inherit;
 }

@@ -82,9 +82,29 @@ class DemoSeedTests(TestCase):
         self.assertEqual(employee.full_name, "Изменённое учебное имя")
         self.assertEqual(Employee.objects.count(), count)
         self.assertEqual(Resource.objects.count(), 40)
-        entry = Request.objects.get()
+        self.assertEqual(Request.objects.count(), 2)
+        entry = Request.objects.get(author__username="workspace-demo-a")
         self.assertEqual(Department.objects.count(), 5)
         self.assertEqual(entry.status, RequestStatus.ON_REVIEW)
         self.assertEqual(entry.reviewer.username, "workspace-demo-reviewer")
         self.assertEqual(entry.approver.username, "workspace-demo-approver")
         self.assertEqual(entry.executor.username, "workspace-demo-executor")
+        calls = Request.objects.get(title="Для созвонов")
+        self.assertEqual(calls.status, RequestStatus.ON_REVIEW)
+        self.assertEqual(calls.department.name, "Дирекция ИТ")
+        self.assertEqual(calls.contact, "Зайцева Елена Игоревна")
+        self.assertEqual(
+            [
+                (
+                    item.recipients.count(),
+                    component.requested_qty,
+                    component.provided_estimate_amount,
+                )
+                for item in calls.items.order_by("pk")
+                for component in item.components.all()
+            ],
+            [(3, 3, 12600), (3, 3, 11700), (0, 3, 4500)],
+        )
+        self.assertEqual(
+            set(Tariff.objects.values_list("source_ref", flat=True)), {"Демо-данные"}
+        )

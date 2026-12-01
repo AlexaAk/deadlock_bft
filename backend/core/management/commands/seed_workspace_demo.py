@@ -5,6 +5,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from core.access import APPLICANT
+from core.demo_labels import DEMO_SOURCE, LEGACY_DEMO_SOURCES
 from core.models import (
     Allocation,
     AppUser,
@@ -29,7 +30,9 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **options):
-        source = "Синтетический контрольный набор БФТ"
+        Tariff.objects.filter(
+            resource__name__startswith="Демо:", source_ref__in=LEGACY_DEMO_SOURCES
+        ).update(source_ref=DEMO_SOURCE)
         applicant, _ = Role.objects.get_or_create(
             code=APPLICANT,
             defaults={"name": "Заявитель"},
@@ -50,13 +53,13 @@ class Command(BaseCommand):
             resource=resource,
             billing_period="year",
             valid_from=date(2027, 1, 1),
-            source_ref=source,
+            source_ref=DEMO_SOURCE,
             defaults={"rate": 1500, "valid_to": date(2027, 12, 31)},
         )
         snapshot, _ = StateImport.objects.get_or_create(
             source_batch_key="workspace-demo-initial",
             defaults={
-                "source_ref": source,
+                "source_ref": DEMO_SOURCE,
                 "snapshot_at": timezone.now(),
                 "covered_through_seq": 0,
             },

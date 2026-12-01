@@ -1,4 +1,5 @@
 {% extends "workspace/db/base.html" %}
+{% load workspace_ui %}
 
 {% block title %}Стоимость ресурсов{% endblock %}
 {% block content %}
@@ -13,7 +14,7 @@
           <td>{{ tariff.rate }} {{ tariff.currency }}</td>
           <td>{% if tariff.billing_period == "year" %}Год{% elif tariff.billing_period == "once" %}Разово{% else %}{{ tariff.billing_period }}{% endif %}</td>
           <td>{{ tariff.valid_from }} — {{ tariff.valid_to|default_if_none:"без даты окончания" }}</td>
-          <td>{{ tariff.source_ref|default:"Не указан" }}</td>
+          <td>{{ tariff.source_ref|source_label|default:"Не указан" }}</td>
         </tr>
       {% empty %}
         <tr><td colspan="5">Ставок в каталоге пока нет.</td></tr>

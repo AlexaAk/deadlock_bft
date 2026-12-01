@@ -22,6 +22,33 @@ from core.models import (
 
 
 class ProvisionWorkflowTests(TestCase):
+    def test_missing_allocation_does_not_block_estimating_or_sending_for_approval(self):
+        Allocation.objects.filter(resource=self.resource).delete()
+        entry = self.submit()
+        item = entry.items.get()
+        component = item.components.get()
+        self.action(
+            entry,
+            self.reviewer,
+            "estimate",
+            component=component.pk,
+            rate="4000",
+            period="once",
+            source="Демо-данные",
+            comment="Уточнение цены",
+        )
+        component.refresh_from_db()
+        self.assertEqual(component.provided_estimate_amount, 8000)
+        self.assertIsNone(component.base_allocated_qty)
+        self.assertFalse(Allocation.objects.exists())
+        card = self.client.get(f"/workspace/requests/{entry.pk}/")
+        self.assertIn(("На согласовании", "review", ""), card.context["status_choices"])
+        self.assertNotContains(card, 'value="approve_item"')
+        self.action(entry, self.reviewer, "review")
+        self.assertEqual(entry.status, "on_approval")
+        self.action(entry, self.director, "approve_item", item=item.pk)
+        self.action(entry, self.director, "approve", expected=409)
+
     def test_estimate_form_is_prefilled_from_current_component(self):
         entry = self.submit()
         component = entry.items.get().components.get()

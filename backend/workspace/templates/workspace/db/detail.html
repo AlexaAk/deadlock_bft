@@ -84,7 +84,7 @@
                   <p>Оценка: {{ component.provided_estimate_amount|floatformat:"-2g" }} {% if component.provided_estimate_currency == "RUB" %}₽{% else %}{{ component.provided_estimate_currency }}{% endif %} · {% if component.provided_estimate_period == "year" %}за год{% else %}разово{% endif %}</p>
                   {% if component.provided_estimate_stage == "dit_estimated" %}<p class="bft-caption">Ставка уточнена ДИТ.</p>
                   {% elif component.tariff_rate is not None %}<p>Ставка: {{ component.tariff_rate|floatformat:"-4g" }} за {{ component.tariff_unit }}</p>{% endif %}
-                  <p class="bft-caption">Источник: {{ component.provided_estimate_source }}.</p>
+                  <p class="bft-caption">Источник: {{ component.provided_estimate_source|source_label }}.</p>
                 {% elif entry.kind != "release" %}
                   <p>Стоимость не рассчитана.</p>
                 {% endif %}
@@ -150,7 +150,7 @@
                     <ul class="ws-card-cost-components">
                       {% for component in item.components.all %}
                         <li>
-                          <span>{{ component.resource.name|cut:"Демо: " }} × {{ component.requested_qty|floatformat:"-4g" }} {{ component.resource.unit }}</span>
+                          <span>{{ component.resource.name|cut:"Демо: " }} × {{ component.requested_qty|floatformat:"-4g" }} {{ component.resource.unit|short_unit }}</span>
                           <strong>{% if component.provided_estimate_amount is not None %}{{ component.provided_estimate_amount|floatformat:"-2g" }} {% if component.provided_estimate_currency == "RUB" %}₽{% else %}{{ component.provided_estimate_currency }}{% endif %}{% else %}—{% endif %}</strong>
                         </li>
                       {% endfor %}
