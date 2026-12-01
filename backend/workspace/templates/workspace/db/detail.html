@@ -24,7 +24,7 @@
       <div><dt>Согласующий</dt><dd>{{ entry.approver.display_name|default:"Не назначен" }}</dd></div>
       <div><dt>Исполнитель</dt><dd>{{ entry.executor.display_name|default:"Не назначен" }}</dd></div>
     </dl>
-    {% if entry.author_id == user.pk and not closed_year %}
+    {% if can_edit and not closed_year %}
       {% if entry.status == "draft" or entry.status == "rework" %}
         <div><a class="bft-btn bft-btn--primary" href="{% url 'workspace-db:request-edit' entry.pk %}">{% if entry.status == "draft" %}Открыть черновик{% else %}Исправить заявку{% endif %}</a></div>
       {% endif %}

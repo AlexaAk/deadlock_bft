@@ -4,7 +4,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from core.access import require_applicant
+from core.access import may_edit_request, require_applicant
 from core.models import (
     Employee,
     Request,
@@ -51,7 +51,7 @@ def save_request(actor, data, rows, entry=None):
     excluded = []
     if existing:
         entry = Request.objects.select_for_update().get(pk=entry.pk)
-        if entry.author_id != actor.pk or entry.department_id != actor.department_id:
+        if not may_edit_request(actor, entry):
             raise PermissionDenied
         if entry.year < target_year(RequestKind.OPERATIONAL):
             raise DraftConflict

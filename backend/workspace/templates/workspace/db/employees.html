@@ -7,14 +7,14 @@
   {% if form %}
     <section class="bft-card">
       <h2 id="employee-form-title">{% if employee.pk %}Изменить сотрудника{% else %}Добавить сотрудника{% endif %}</h2>
-      <p>Подразделение: {{ user.department.name }}</p>
+      <p>Подразделение: {{ department.name }}</p>
       {% if employee.pk %}<p>Текущий логин: {{ current_login|default:"Не привязан" }}</p>{% endif %}
       <form class="ws-db-form" method="post" aria-labelledby="employee-form-title" data-employee-save>
         {% csrf_token %}
         {{ form.as_div }}
         <div class="ws-inline-form">
           <button class="bft-btn bft-btn--primary" type="submit">Сохранить</button>
-          <a class="bft-btn bft-btn--ghost" href="{% url 'workspace-db:employees' %}">Отмена</a>
+          <a class="bft-btn bft-btn--ghost" href="{% url 'workspace-db:employees' %}?department={{ department.pk|stringformat:'d' }}">Отмена</a>
         </div>
         <p role="status" data-employee-status></p>
       </form>
@@ -26,13 +26,15 @@
       <div class="ws-inline-form">
         <h2 id="employees-title">Сотрудники</h2>
         {% if not load_error %}
-          <a class="bft-btn bft-btn--primary" href="{% url 'workspace-db:employee-create' %}">Добавить сотрудника</a>
+          <a class="bft-btn bft-btn--primary" href="{% url 'workspace-db:employee-create' %}?department={{ department.pk|stringformat:'d' }}">Добавить сотрудника</a>
         {% endif %}
       </div>
       <form class="ws-inline-form" method="get">
         <label for="employee-department">Подразделение</label>
         <select class="bft-select ws-employee-department" id="employee-department" name="department">
-          <option value="{{ user.department_id|stringformat:'d' }}">{{ user.department.name }}</option>
+          {% for team in departments %}
+            <option value="{{ team.pk|stringformat:'d' }}"{% if team == department %} selected{% endif %}>{{ team.name }}</option>
+          {% endfor %}
         </select>
         <button class="bft-btn bft-btn--secondary" type="submit">Показать</button>
       </form>

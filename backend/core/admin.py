@@ -18,11 +18,13 @@ from .models import (
     RequestStatus,
     Resource,
     ResourceBalance,
+    ResourceHistory,
     ResourceOperation,
     Role,
     StateImport,
     Tariff,
     UserRole,
+    VirtualMachine,
 )
 
 
@@ -83,6 +85,12 @@ class DepartmentAdmin(admin.ModelAdmin):
 class RoleAdmin(admin.ModelAdmin):
     list_display = ("code", "name")
     search_fields = ("code", "name")
+
+
+@admin.register(ResourceHistory)
+class ResourceHistoryAdmin(admin.ModelAdmin):
+    list_display = ("department", "resource", "year", "quantity")
+    list_filter = ("year", "department")
 
 
 @admin.register(UserRole)
@@ -194,7 +202,7 @@ class RequestItemInline(admin.TabularInline):
     show_change_link = True
 
 
-class ReadOnlyRequestHistory:
+class ReadOnlyAdmin:
     def has_add_permission(self, request, obj=None):
         return False
 
@@ -205,7 +213,14 @@ class ReadOnlyRequestHistory:
         return False
 
 
-class RequestEventInline(ReadOnlyRequestHistory, admin.TabularInline):
+@admin.register(VirtualMachine)
+class VirtualMachineAdmin(ReadOnlyAdmin, admin.ModelAdmin):
+    list_display = ("name", "department", "vcpu", "ram", "hdd")
+    list_filter = ("department",)
+    search_fields = ("name",)
+
+
+class RequestEventInline(ReadOnlyAdmin, admin.TabularInline):
     model = RequestEvent
     extra = 0
     show_change_link = True
@@ -261,7 +276,7 @@ class RequestComponentAdmin(admin.ModelAdmin):
 
 
 @admin.register(RequestEvent)
-class RequestEventAdmin(ReadOnlyRequestHistory, admin.ModelAdmin):
+class RequestEventAdmin(ReadOnlyAdmin, admin.ModelAdmin):
     list_display = ("request", "item", "actor", "action", "occurred_at")
     list_filter = ("action",)
     search_fields = ("request__department__name", "actor__display_name", "comment")

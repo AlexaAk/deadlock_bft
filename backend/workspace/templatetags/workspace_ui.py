@@ -2,7 +2,13 @@ from decimal import Decimal
 
 from django import template
 
-from core.access import APPLICANT, DEPARTMENT_MANAGER, DIT, IT_DIRECTOR
+from core.access import (
+    APPLICANT,
+    DEPARTMENT_MANAGER,
+    DIT,
+    IT_DIRECTOR,
+    is_administrator,
+)
 
 from workspace.demo import STATUS_TONES
 
@@ -15,12 +21,17 @@ def workspace_access(actor):
         list(actor.roles.all()) if actor.is_authenticated and actor.is_active else []
     )
     codes = {role.code for role in roles}
+    administrator = is_administrator(actor)
+    names = [role.name for role in roles]
+    if administrator:
+        names.insert(0, "Администратор")
     return {
-        "names": [role.name for role in roles],
-        "applicant": APPLICANT in codes,
-        "requests": bool(codes & {APPLICANT, DIT, IT_DIRECTOR}),
-        "employees": bool(codes & {DEPARTMENT_MANAGER, DIT}),
-        "dit": DIT in codes,
+        "names": names,
+        "administrator": administrator,
+        "applicant": administrator or APPLICANT in codes,
+        "requests": administrator or bool(codes & {APPLICANT, DIT, IT_DIRECTOR}),
+        "employees": administrator or bool(codes & {DEPARTMENT_MANAGER, DIT}),
+        "dit": administrator or DIT in codes,
     }
 
 

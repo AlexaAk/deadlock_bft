@@ -5,7 +5,14 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Max
 
-from core.access import APPLICANT, DIT, IT_DIRECTOR, has_role, workflow_visible_requests
+from core.access import (
+    APPLICANT,
+    DIT,
+    IT_DIRECTOR,
+    has_role,
+    is_administrator,
+    workflow_visible_requests,
+)
 from core.models import (
     Allocation,
     AnnualApprovalChange,
@@ -60,6 +67,8 @@ def _year_allows_workflow(entry):
 
 
 def _permitted(actor, entry, action):
+    if is_administrator(actor):
+        return True
     if action == "request_cancel" or (
         action == "close" and entry.kind != RequestKind.RELEASE
     ):
@@ -98,7 +107,13 @@ def available_actions(actor, entry):
     }
 
 
-def status_choices(entry, actions, approved_items):
+def _can_send_to_approval(actor, entry):
+    return is_administrator(actor) or (
+        entry.approver_id is not None and has_role(entry.approver, IT_DIRECTOR)
+    )
+
+
+def status_choices(entry, actions, approved_items, *, actor):
     targets = {
         S.REWORK: "return",
         S.APPROVED: "approve",
@@ -122,9 +137,7 @@ def status_choices(entry, actions, approved_items):
                     s[-1] for s in states
                 )
                 targets[S.ON_APPROVAL if financial else S.APPROVED] = "review"
-                if financial and (
-                    not entry.approver_id or not has_role(entry.approver, IT_DIRECTOR)
-                ):
+                if financial and not _can_send_to_approval(actor, entry):
                     blockers["review"] = "Не назначен ИТ-директор."
             if "approve" in guarded:
                 if {row.item_id for row in components} != approved_items:
@@ -709,7 +722,7 @@ def apply_workflow(actor, pk, fields):
         _price(entry, actor, states, fields)
     elif action == "review":
         if entry.kind == RequestKind.ANNUAL or any(state[-1] for state in states):
-            if entry.approver_id is None or not has_role(entry.approver, IT_DIRECTOR):
+            if not _can_send_to_approval(actor, entry):
                 raise WorkflowConflict("Не назначен ИТ-директор.")
             _event(
                 entry,

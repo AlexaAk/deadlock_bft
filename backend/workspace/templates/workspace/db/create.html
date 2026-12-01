@@ -16,7 +16,7 @@
     <section class="bft-card ws-request-section" aria-labelledby="request-info">
       <h2 class="bft-h4" id="request-info">Основная информация</h2>
       <dl class="ws-request-grid ws-request-meta">
-        <div><dt>Подразделение</dt><dd>{{ user.department.name }}</dd></div>
+        <div><dt>Подразделение</dt><dd>{{ department.name }}</dd></div>
         <div><dt>Год заявки</dt><dd><output for="id_kind" data-current-year="{{ current_year|stringformat:'d' }}" data-annual-year="{{ annual_year|stringformat:'d' }}">{% if form.kind.value == "annual" %}{{ annual_year }}{% else %}{{ current_year }}{% endif %}</output></dd></div>
       </dl>
       <div class="ws-request-grid">
@@ -96,8 +96,8 @@
   {% if recipient_creation_token %}
     <dialog class="bft-card ws-recipient-dialog" aria-labelledby="recipient-title" data-recipient-dialog>
       <h2 id="recipient-title">Новый получатель</h2>
-      <p>Подразделение: {{ user.department.name }}</p>
-      <form class="ws-db-form" method="post" action="{% url 'workspace-db:employee-create' %}" data-recipient-create>
+      <p>Подразделение: {{ department.name }}</p>
+      <form class="ws-db-form" method="post" action="{{ recipient_create_url }}" data-recipient-create>
         {% csrf_token %}
         <input type="hidden" name="creation_token" value="{{ recipient_creation_token }}">
         <div><label for="recipient-name">ФИО</label><input id="recipient-name" name="full_name" required maxlength="255" autofocus></div>

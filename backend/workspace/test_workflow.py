@@ -128,6 +128,53 @@ class ProvisionWorkflowTests(TestCase):
         self.action(entry, self.author, "close")
         self.assertEqual(entry.status, "closed")
 
+    def test_administrator_processes_an_unassigned_request_without_changing_author(
+        self,
+    ):
+        entry = self.submit(kind="annual", **{"rows-0-basis": "total"})
+        entry.reviewer = entry.approver = entry.executor = None
+        entry.save(update_fields=["reviewer", "approver", "executor"])
+        self.unassigned.is_staff = True
+        self.unassigned.save(update_fields=["is_staff"])
+        self.client.force_login(self.unassigned)
+        url = f"/workspace/requests/{entry.pk}/"
+        self.assertEqual(self.client.get(url).status_code, 404)
+        administrator = AppUser.objects.create_superuser(
+            username="administrator",
+            display_name="Администратор",
+            department=Department.objects.create(name="Администрация"),
+        )
+        self.client.force_login(administrator)
+        self.assertContains(self.client.get("/workspace/requests/"), url)
+        self.action(entry, administrator, "return", comment="Уточнение")
+        form_url = f"{url}edit/"
+        self.assertEqual(self.client.get(form_url).status_code, 200)
+        response = self.client.post(
+            form_url,
+            self.payload(
+                kind="annual",
+                revision=entry.events.latest("pk").pk,
+                **{"rows-0-basis": "total", "rows-INITIAL_FORMS": 1},
+            ),
+        )
+        self.assertRedirects(response, url)
+        self.assertIn(
+            ("На согласовании", "review", ""),
+            self.client.get(url).context["status_choices"],
+        )
+        self.action(entry, administrator, "review", expected=409, revision=1)
+        self.action(entry, administrator, "review")
+        current_item = entry.items.get(submission_version=entry.version)
+        self.action(entry, administrator, "approve_item", item=current_item.pk)
+        self.action(entry, administrator, "approve")
+        self.action(entry, administrator, "start")
+        self.action(entry, administrator, "fulfill", comment="Выдано")
+        self.action(entry, administrator, "close")
+        self.assertEqual(entry.status, "closed")
+        self.assertEqual(entry.author, self.author)
+        self.assertEqual(entry.department, self.author.department)
+        self.assertEqual(entry.events.latest("pk").actor, administrator)
+
     def test_annual_vm_approval_options_use_the_new_department_total(self):
         department = self.author.department
         category = Category.objects.create(code="vm", name="Виртуализация")

@@ -5,6 +5,7 @@ from core.access import (
     APPLICANT,
     DIT,
     has_role,
+    is_administrator,
     require_applicant,
     workflow_visible_requests,
 )
@@ -25,6 +26,12 @@ from core.models import (
 
 
 def department_resources(actor, year):
+    if is_administrator(actor):
+        return [
+            row
+            for department in Department.objects.all()
+            for row in _department_resources(department, year)
+        ]
     applicant, dit = has_role(actor, APPLICANT), has_role(actor, DIT)
     if not (applicant or dit):
         raise PermissionDenied
@@ -165,12 +172,15 @@ def submitted_for_summary(entries):
 
 
 def dashboard_allocations(actor, year):
+    administrator = is_administrator(actor)
     applicant, dit = has_role(actor, APPLICANT), has_role(actor, DIT)
     if not (applicant or dit):
         return []
     scope = workflow_visible_requests(actor)
-    access = Q(department_id=actor.department_id) if applicant else Q(pk__in=())
-    if dit:
+    access = Q()
+    if not administrator:
+        access = Q(department_id=actor.department_id) if applicant else Q(pk__in=())
+    if dit and not administrator:
         assigned = scope.filter(
             Q(reviewer_id=actor.pk) | Q(executor_id=actor.pk),
             year=year,

@@ -22,6 +22,8 @@ from core.access import (
     DEPARTMENT_MANAGER,
     DIT,
     has_role,
+    is_administrator,
+    may_edit_request,
     require_applicant,
     visible_requests,
     workflow_visible_requests,
@@ -29,6 +31,7 @@ from core.access import (
 from core.models import (
     Allocation,
     AnnualLimit,
+    Department,
     Employee,
     Request,
     RequestAction,
@@ -97,9 +100,13 @@ def dashboard(request):
         return HttpResponseBadRequest("Неизвестный раздел сводки.")
     future = year > current_year
     context = {
-        "department": request.user.department.name
-        if is_applicant
-        else "Назначенные заявки",
+        "department": (
+            "Все подразделения"
+            if is_administrator(request.user)
+            else request.user.department.name
+            if is_applicant
+            else "Назначенные заявки"
+        ),
         "years": DASHBOARD_YEARS,
         "year": year,
         "mode": "Будущий год"
@@ -141,12 +148,27 @@ def employees(request, pk=None, *, create=False):
     actor = request.user
     if not (has_role(actor, DEPARTMENT_MANAGER) or has_role(actor, DIT)):
         raise PermissionDenied
-    scope = Employee.objects.filter(department_id=actor.department_id).select_related(
-        "account"
+    administrator = is_administrator(actor)
+    departments = (
+        list(Department.objects.all()) if administrator else [actor.department]
     )
-    department = request.GET.get("department", str(actor.department_id))
-    if department != str(actor.department_id):
+    requested = request.GET.get("department", str(actor.department_id))
+    department = next((team for team in departments if str(team.pk) == requested), None)
+    if department is None:
         raise Http404
+    directory = Employee.objects.select_related("account", "department")
+    employee = (
+        get_object_or_404(
+            directory if administrator else directory.filter(department=department),
+            pk=pk,
+        )
+        if pk is not None
+        else Employee()
+    )
+    if employee.pk:
+        department = employee.department
+    scope = directory.filter(department=department)
+    context = {"departments": departments, "department": department}
     ajax = create and request.headers.get("Accept") == "application/json"
     if pk is None and not create and request.method == "GET":
         try:
@@ -154,16 +176,20 @@ def employees(request, pk=None, *, create=False):
         except DatabaseError:
             logger.exception("Ошибка чтения списка сотрудников")
             return render(
-                request, "workspace/db/employees.html", {"load_error": True}, status=503
+                request,
+                "workspace/db/employees.html",
+                {**context, "load_error": True},
+                status=503,
             )
-        return render(request, "workspace/db/employees.html", {"employees": listing})
+        return render(
+            request, "workspace/db/employees.html", {**context, "employees": listing}
+        )
 
-    employee = get_object_or_404(scope, pk=pk) if pk is not None else Employee()
     current_login = employee.account.username if employee.account_id else None
     form = EmployeeForm(
         request.POST if request.method == "POST" else None,
         instance=employee,
-        department_id=actor.department_id,
+        department_id=department.pk,
         initial={"revision": employee.revision}
         if pk is not None
         else {"creation_token": uuid4()},
@@ -198,7 +224,7 @@ def employees(request, pk=None, *, create=False):
                         status = 409
                 else:
                     employee = form.save(commit=False)
-                    employee.department_id = actor.department_id
+                    employee.department_id = department.pk
                     employee.creation_token = token
                     employee.save()
         except IntegrityError:
@@ -225,6 +251,7 @@ def employees(request, pk=None, *, create=False):
         request,
         "workspace/db/employees.html",
         {
+            **context,
             "form": form,
             "employee": employee,
             "current_login": current_login,
@@ -239,6 +266,10 @@ def _employee_saved(request, employee, ajax):
             {"id": employee.pk, "name": employee.full_name, "next_token": uuid4()}
         )
     messages.success(request, "Запись сотрудника сохранена.")
+    if is_administrator(request.user):
+        return redirect(
+            reverse("workspace-db:employees") + f"?department={employee.department_id}"
+        )
     return redirect("workspace-db:employees")
 
 
@@ -324,7 +355,9 @@ def _request_detail(request, pk, *, error=None, form=None, status=200):
         component for item in entry.current_items for component in item.components.all()
     ]
     actions = available_actions(request.user, entry)
-    choices, blockers = status_choices(entry, actions, approved_items)
+    choices, blockers = status_choices(
+        entry, actions, approved_items, actor=request.user
+    )
     submitted_action = form["action"].value() if form is not None else None
     failed_estimate_component = None
     if submitted_action == "estimate":
@@ -383,6 +416,7 @@ def _request_detail(request, pk, *, error=None, form=None, status=200):
             "entry": entry,
             "totals": totals,
             "closed_year": entry.year < timezone.localdate().year,
+            "can_edit": may_edit_request(request.user, entry),
             "actions": actions,
             "status_choices": choices,
             "status_action": status_action,
@@ -436,7 +470,7 @@ def request_create(request, pk=None):
             with_current_items(visible_requests(request.user)),
             pk=pk,
         )
-        if entry.author_id != request.user.pk:
+        if not may_edit_request(request.user, entry):
             raise PermissionDenied
         if entry.year < timezone.localdate().year:
             return HttpResponse(
@@ -462,8 +496,9 @@ def request_create(request, pk=None):
             "revision": latest.pk,
         }
         initial_rows = [initial_position(item) for item in items]
+    department = entry.department if entry else request.user.department
     data = request.POST if request.method == "POST" else None
-    form = RequestForm(data, initial=initial, department_id=request.user.department_id)
+    form = RequestForm(data, initial=initial, department_id=department.pk)
     if data is not None:
         form.is_valid()
     kind = form.cleaned_data.get("kind") if data is not None else initial["kind"]
@@ -471,7 +506,7 @@ def request_create(request, pk=None):
         data,
         initial=initial_rows,
         prefix="rows",
-        form_kwargs={"department_id": request.user.department_id, "kind": kind},
+        form_kwargs={"department_id": department.pk, "kind": kind},
     )
     is_rework = entry is not None and entry.status == RequestStatus.REWORK
     if is_rework:
@@ -491,7 +526,7 @@ def request_create(request, pk=None):
                     request, "workspace/db/cost_totals.html", {"not_applicable": True}
                 )
             estimates = (
-                _request_estimates(request.user.department_id, kind, year, rows)
+                _request_estimates(department.pk, kind, year, rows)
                 if kind and year
                 else []
             )
@@ -529,7 +564,7 @@ def request_create(request, pk=None):
                 if form.cleaned_data["action"] == "preview":
                     checked = True
                     estimates = _request_estimates(
-                        request.user.department_id,
+                        department.pk,
                         kind,
                         form.cleaned_data["year"],
                         rows,
@@ -567,7 +602,10 @@ def request_create(request, pk=None):
             "annual_year": target_year(RequestKind.ANNUAL),
             "entry": entry,
             "return_reason": return_reason,
-            "catalog": position_catalog(request.user.department_id),
+            "catalog": position_catalog(department.pk),
+            "department": department,
+            "recipient_create_url": reverse("workspace-db:employee-create")
+            + f"?department={department.pk}",
             "recipient_creation_token": uuid4()
             if (
                 has_role(request.user, DEPARTMENT_MANAGER)
@@ -716,19 +754,20 @@ def _valid_post_fields(data, form, rows):
 def resources(request):
     year = _selected_year(request)
     resource_rows = department_resources(request.user, year)
+    administrator = is_administrator(request.user)
+    machines = VirtualMachine.objects.filter(vcpu__gt=0).select_related("department")
     return render(
         request,
         "workspace/db/resources.html",
         {
             "year": year,
             "resource_rows": resource_rows,
-            "virtual_machines": (
-                VirtualMachine.objects.filter(
-                    department_id=request.user.department_id, vcpu__gt=0
-                )
-                if has_role(request.user, APPLICANT)
-                else []
-            ),
+            "administrator": administrator,
+            "virtual_machines": machines
+            if administrator
+            else machines.filter(department_id=request.user.department_id)
+            if has_role(request.user, APPLICANT)
+            else [],
         },
     )
 
