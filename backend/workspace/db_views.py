@@ -72,6 +72,7 @@ from core.services.workflow import (
     available_actions,
     item_decisions,
     status_choices,
+    workflow_comment_labels,
 )
 
 from workspace.db_forms import (
@@ -375,6 +376,12 @@ def _request_detail(request, pk, *, error=None, form=None, status=200):
     choices, blockers = status_choices(
         entry, actions, approved_items, actor=request.user
     )
+    labels = workflow_comment_labels(entry, decisions)
+    comment_labels = {
+        action: labels[action]
+        for _, action, reason in choices
+        if not reason and action in labels
+    }
     failed_estimate_component = None
     if submitted_action == "estimate":
         submitted_component = form["component"].value()
@@ -455,6 +462,8 @@ def _request_detail(request, pk, *, error=None, form=None, status=200):
             "actions": actions,
             "status_choices": choices,
             "status_action": status_action,
+            "workflow_comment_labels": comment_labels,
+            "workflow_comment_label": comment_labels.get(status_action),
             "show_status_panel": any(action in actions for _, action, _ in choices),
             "can_change_status": any(not reason for _, _, reason in choices),
             "action_blockers": blockers,
@@ -607,7 +616,14 @@ def request_create(request, pk=None):
         data,
         initial=initial_rows,
         prefix="rows",
-        form_kwargs={"department_id": department.pk, "kind": kind},
+        form_kwargs={
+            "department_id": department.pk,
+            "kind": kind,
+            "validate_recipient_count": (
+                data is not None
+                and form.cleaned_data.get("action") in ("preview", "submit")
+            ),
+        },
     )
     is_rework = entry is not None and entry.status == RequestStatus.REWORK
     if is_rework:

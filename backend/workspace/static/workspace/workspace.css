@@ -238,7 +238,7 @@ body.bft-app:has(.ws-request-form, .ws-request-detail) {
 .ws-card-history[open] > summary {
   margin-block-end: var(--bft-space-12);
 }
-.ws-card-form {
+.ws-card-form:not([hidden]) {
   display: grid;
   gap: var(--bft-space-8);
   min-inline-size: 0;

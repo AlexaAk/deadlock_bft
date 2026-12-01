@@ -53,6 +53,15 @@ STAGES = {
     "request_cancel": (S.ON_REVIEW, S.REWORK, S.ON_APPROVAL, S.APPROVED),
     "cancel": (S.OBSOLETE, S.ON_REVIEW, S.IN_PROGRESS),
 }
+COMMENT_LABELS = {
+    "return": "Причина возврата",
+    "fulfill": "Результат исполнения",
+    "request_cancel": "Причина запроса на отмену",
+    "cancel": "Причина отмены",
+    "estimate": "Основание оценки",
+    "note": "Замечание к позиции",
+    "reject_item": "Замечание к отклонённой позиции",
+}
 
 
 class WorkflowConflict(Exception):
@@ -229,6 +238,19 @@ def item_decisions(entry, events=None):
         if event.action in (A.ITEM_APPROVED, A.ITEM_REJECTED)
         and event.after_data.get("version") == entry.version
     }
+
+
+def workflow_comment_labels(entry, decisions=None):
+    if entry.status == S.ON_APPROVAL:
+        if decisions is None:
+            decisions = item_decisions(entry)
+        if any(event.action == A.ITEM_REJECTED for event in decisions.values()):
+            return {
+                action: label
+                for action, label in COMMENT_LABELS.items()
+                if action != "return"
+            }
+    return COMMENT_LABELS
 
 
 def _check_cancellation(entry):
@@ -706,25 +728,10 @@ def apply_workflow(actor, pk, fields):
     ):
         raise WorkflowConflict("Этап уже изменился или действие не разрешено.")
     comment = fields.get("comment", "")
-    if action == "return" and entry.status == S.ON_APPROVAL and not comment:
-        if any(
-            event.action == A.ITEM_REJECTED for event in item_decisions(entry).values()
-        ):
-            comment = "Проверьте замечания к отклонённым позициям."
-    if (
-        action
-        in (
-            "return",
-            "fulfill",
-            "estimate",
-            "note",
-            "cancel",
-            "request_cancel",
-            "reject_item",
-        )
-        and not comment
-    ):
-        raise ValidationError("Укажите причину или результат действия.")
+    if not comment and action in COMMENT_LABELS:
+        if action != "return" or action in workflow_comment_labels(entry):
+            raise ValidationError("Укажите причину или результат действия.")
+        comment = "Проверьте замечания к отклонённым позициям."
     if action == "request_cancel":
         _event(
             entry, actor, A.CANCELLATION_REQUESTED, status=S.OBSOLETE, comment=comment

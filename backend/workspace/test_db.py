@@ -310,6 +310,28 @@ class DatabaseWorkspaceTests(TestCase):
         self.assertIn("quantity", response.context["rows"].forms[0].errors)
         self.assertFalse(Request.objects.exists())
 
+    def test_equipment_checks_selected_recipients_on_preview_and_submit(self):
+        coworker = Employee.objects.create(
+            department=self.author.department, full_name="Получатель из отдела"
+        )
+        self.client.force_login(self.author)
+        url = "/workspace/requests/new/"
+        for action in ("preview", "submit"):
+            with self.subTest(action=action):
+                response = self.client.post(
+                    url,
+                    self.payload(action=action, **{"rows-0-recipients": [coworker.pk]}),
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(
+                    response.context["rows"].forms[0].has_error("recipients")
+                )
+                self.assertNotContains(response, "Поля прошли проверку")
+                self.assertFalse(Request.objects.exists())
+        self.assertEqual(
+            self.client.post(url, self.payload(action="submit")).status_code, 302
+        )
+
     def test_preview_calculates_cost_and_deficit_without_saving(self):
         self.client.force_login(self.author)
         Allocation.objects.create(

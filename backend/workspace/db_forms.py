@@ -178,14 +178,20 @@ class ComponentForm(forms.Form):
         label="Получатели оборудования",
         queryset=Employee.objects.none(),
         required=False,
-        help_text="Необязательно. Выберите сотрудников своего подразделения.",
+        help_text=(
+            "Если указываете получателей, выберите по одному сотруднику "
+            "своего отдела на единицу."
+        ),
         error_messages={"invalid_choice": "Выберите сотрудника своего подразделения."},
     )
 
-    def __init__(self, *args, department_id, kind, **kwargs):
+    def __init__(
+        self, *args, department_id, kind, validate_recipient_count=False, **kwargs
+    ):
         super().__init__(*args, **kwargs)
         self.department_id = department_id
         self.kind = kind
+        self.validate_recipient_count = validate_recipient_count
         today = timezone.localdate()
         year = today.year + (kind == RequestKind.ANNUAL)
         first_quarter = (today.month - 1) // 3 + 1 if year == today.year else 1
@@ -293,6 +299,12 @@ class ComponentForm(forms.Form):
         basis = data.get("basis")
         if not resource or data.get("DELETE"):
             return data
+        equipment = resource.category.code.upper() in {"A", "А"}
+        recipients = data.get("recipients")
+        if recipients and not equipment:
+            self.add_error(
+                "recipients", "Получатели указываются только для оборудования."
+            )
         selected_category = data.get("category")
         selected_object = data.get("object")
         if (
@@ -341,7 +353,6 @@ class ComponentForm(forms.Form):
         data["quantity"] = quantity
         data["basis"] = basis
         data["form_data"] = {}
-        equipment = resource.category.code.upper() in {"A", "А"}
         if (
             data.get("quarter")
             and self.kind != RequestKind.RELEASE
@@ -361,9 +372,20 @@ class ComponentForm(forms.Form):
                     "year": history.year,
                     "quantity": history.quantity,
                 }
-        if resource and data.get("recipients") and not equipment:
+        if (
+            self.validate_recipient_count
+            and equipment
+            and recipients
+            and quantity is not None
+            and quantity > 0
+            and quantity == quantity.to_integral_value()
+            and len(recipients) != quantity
+        ):
             self.add_error(
-                "recipients", "Получатели указываются только для оборудования."
+                "recipients",
+                f"Указано единиц: {int(quantity)}. "
+                f"Выбрано получателей: {len(recipients)}. "
+                "Выберите по одному получателю на единицу или снимите выбор.",
             )
         if quantity == 0 and (equipment or resource.form_role == ResourceFormRole.WAF):
             self.add_error("quantity", "Введите положительное количество.")

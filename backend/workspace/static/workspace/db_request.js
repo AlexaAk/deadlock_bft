@@ -138,7 +138,7 @@ if (form) {
         else node.setAttribute("aria-pressed", String(option.selected));
         node.addEventListener("click", () => {
           option.selected = !option.selected;
-          updateRecipients();
+          recipients.dispatchEvent(new Event("change", { bubbles: true }));
           options.children[[...recipients.options].indexOf(option)]?.focus();
         });
         return node;
@@ -408,7 +408,7 @@ if (form) {
           const id = String(data.id);
           if (![...select.options].some((option) => option.value === id)) {
             select.add(new Option(data.name, id, false, select === recipientSelect));
-            select.dispatchEvent(new Event("change"));
+            select.dispatchEvent(new Event("change", { bubbles: true }));
           }
         }
         const contacts = form.elements.contact;

@@ -1,5 +1,5 @@
 {% extends "workspace/db/base.html" %}
-{% load workspace_ui %}
+{% load static workspace_ui %}
 
 {% block title %}БФТ-{{ entry.pk }}{% endblock %}
 {% block content %}
@@ -174,9 +174,12 @@
                   <option value="{{ action|default_if_none:'' }}"{% if reason %} disabled{% elif status_action == action %} selected{% endif %}>{{ label }}{% if reason %} — {{ reason }}{% endif %}</option>
                 {% endfor %}
               </select>
-              {% if "return" in actions or "fulfill" in actions or "request_cancel" in actions or "cancel" in actions %}
-                <label for="workflow-comment">Причина возврата, отмены или результат исполнения</label>
-                <textarea class="bft-textarea" id="workflow-comment" name="comment" maxlength="2500" rows="3">{% if status_action %}{{ workflow_form.comment.value|default_if_none:"" }}{% endif %}</textarea>
+              {% if workflow_comment_labels %}
+                <div class="ws-card-form" data-workflow-comment>
+                  <label for="workflow-comment">{{ workflow_comment_label|default:"Комментарий к действию" }}</label>
+                  <textarea class="bft-textarea" id="workflow-comment" name="comment" maxlength="2500" rows="3"{% if workflow_comment_label %} required{% endif %}>{% if workflow_comment_label %}{{ workflow_form.comment.value|default_if_none:"" }}{% endif %}</textarea>
+                </div>
+                {{ workflow_comment_labels|json_script:"workspace-workflow-comments" }}
               {% endif %}
               {% for reason in action_blockers.values %}<p class="bft-caption">{{ reason }}</p>{% endfor %}
               <button class="bft-btn bft-btn--primary" type="submit"{% if not can_change_status %} disabled{% endif %}>Применить действие</button>
@@ -208,4 +211,8 @@
     </ol>
   </details>
 </div>
+{% endblock %}
+
+{% block scripts %}
+  {% if workflow_comment_labels %}<script src="{% static 'workspace/detail_workflow.js' %}" defer></script>{% endif %}
 {% endblock %}

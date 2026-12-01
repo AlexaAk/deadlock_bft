@@ -156,6 +156,10 @@ class ProvisionWorkflowTests(TestCase):
         entry = self.submit(kind="annual", **{"rows-0-basis": "total"})
         item = entry.items.get()
         self.action(entry, self.reviewer, "review")
+        url = f"/workspace/requests/{entry.pk}/"
+        self.client.force_login(self.director)
+        defaults = self.client.get(url).context["workflow_comment_labels"]
+        self.assertEqual(defaults, {"return": "Причина возврата"})
         self.action(entry, self.director, "approve_item", item=item.pk)
         self.action(
             entry,
@@ -172,6 +176,7 @@ class ProvisionWorkflowTests(TestCase):
             item=item.pk,
             comment="Уточните вариант",
         )
+        self.assertEqual(self.client.get(url).context["workflow_comment_labels"], {})
         self.action(entry, self.director, "approve", expected=409)
         self.action(entry, self.director, "return")
         self.client.force_login(self.author)
