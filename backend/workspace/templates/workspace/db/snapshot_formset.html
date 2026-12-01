@@ -1,0 +1,12 @@
+<fieldset class="ws-snapshot-group" data-snapshot-formset>
+  <legend class="bft-h4">{{ title }}</legend>
+  {{ formset.management_form }}
+  {{ formset.non_form_errors }}
+  <div data-snapshot-rows>
+    {% for row in formset %}
+      {% include "workspace/db/snapshot_row.html" %}
+    {% endfor %}
+  </div>
+  <template>{% include "workspace/db/snapshot_row.html" with row=formset.empty_form %}</template>
+  <button class="bft-btn bft-btn--secondary" type="button" data-snapshot-add hidden>{{ add_label }}</button>
+</fieldset>

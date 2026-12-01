@@ -1,48 +1,81 @@
-{% extends "workspace/db/base.html" %}
+{% extends "workspace/db/resource_base.html" %}
 {% load l10n %}
-
-{% block title %}Ресурсы отдела{% endblock %}
+{% block title %}Ресурсы отделов{% endblock %}
 {% block content %}
-  <h1>Ресурсы подразделений</h1>
-  <p>В пределах доступа</p>
+<header class="ws-resource-head">
+  <div>
+    <p class="bft-caption">Учёт выделенных ресурсов</p>
+    <h1 class="bft-h2">Ресурсы отделов</h1>
+    <p>Подразделения и ресурсы в пределах вашего доступа</p>
+  </div>
+  {% if can_edit and department %}
+    <a class="bft-btn bft-btn--primary" href="{% url 'workspace-db:resource-state' department.pk %}?year={{ year|unlocalize }}">Указать текущее состояние</a>
+  {% elif can_edit %}
+    <button class="bft-btn bft-btn--secondary" type="button" disabled aria-describedby="select-department-hint">Указать текущее состояние</button>
+  {% endif %}
+</header>
+<nav class="ws-resource-actions" aria-label="Разделы ресурсов">
+  <span class="bft-btn bft-btn--primary" aria-current="page">Ресурсы отделов</span>
+  <a class="bft-btn bft-btn--secondary" href="{% url 'workspace-db:costs' %}">Каталог ресурсов</a>
+</nav>
+<section class="bft-card ws-resource-panel" aria-label="Фильтры">
   <search>
-    <form method="get" action="{% url 'workspace-db:resources' %}" aria-label="Год согласования">
-      <label for="resource-year">Год согласования</label>
-      <input class="bft-input" type="number" id="resource-year" name="year" min="2000" max="2100" value="{{ year|unlocalize }}" required>
+    <form method="get" action="{% url 'workspace-db:resources' %}" class="ws-resource-filters">
+      <div>
+        <label class="bft-label" for="resource-year">Год согласования</label>
+        <input class="bft-input" type="number" id="resource-year" name="year" min="2000" max="2100" value="{{ year|unlocalize }}" required>
+      </div>
+      <div>
+        <label class="bft-label" for="resource-department">Подразделение</label>
+        <select class="bft-select" id="resource-department" name="department">
+          <option value="">Все доступные</option>
+          {% for option in departments %}
+            <option value="{{ option.pk }}" {% if option == department %}selected{% endif %}>{{ option.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
       <button class="bft-btn bft-btn--secondary" type="submit">Применить</button>
     </form>
   </search>
-  <p>Выделение и остаток показаны по последним доступным данным. Год относится к согласованию.</p>
-  <div class="bft-table-scroll" tabindex="0" role="region" aria-label="Таблица ресурсов подразделений">
+  {% if can_edit and not department %}<p id="select-department-hint">Для ввода текущего состояния выберите одно подразделение и нажмите «Применить».</p>{% endif %}
+</section>
+<p class="ws-resource-note">Год относится к согласованному объёму. Свободный пул — общий остаток ресурса, его значения по отделам не суммируются.</p>
+<section class="bft-card ws-resource-panel" aria-labelledby="department-resources-title">
+  <h2 class="bft-h4" id="department-resources-title">{% if department %}{{ department.name }}{% else %}Ресурсы подразделений{% endif %}</h2>
+  <div class="ws-resource-table" tabindex="0" role="region" aria-labelledby="department-resources-title">
     <table class="bft-table">
-      <thead><tr><th scope="col">Ресурс</th><th scope="col">Текущее выделение</th><th scope="col">Согласовано на {{ year }} год</th><th scope="col">Свободный пул</th></tr></thead>
+      <thead><tr><th scope="col">Категория / объект</th><th scope="col">Единица</th><th scope="col">Согласовано на {{ year }} год</th><th scope="col">Выделено сейчас</th><th scope="col">Свободный пул</th></tr></thead>
       <tbody>
       {% for row in resource_rows %}
+        {% ifchanged row.department.pk %}<tr class="ws-resource-department"><th colspan="5">{{ row.department.name }}</th></tr>{% endifchanged %}
         <tr>
-          <th scope="row">{{ row.resource.name }} ({{ row.resource.unit }})<br>{{ row.department.name }}</th>
-          <td>{% if row.allocation %}{{ row.allocation.quantity }}{% if row.allocation.state_import %}<br>Базовый срез: {{ row.allocation.state_import.snapshot_at }}{% endif %}{% else %}Нет данных{% endif %}</td>
-          <td>{% if row.annual %}{{ row.annual.approved_qty }}{% else %}Нет основания{% endif %}</td>
-          <td>{% if not row.resource.check_free_balance %}Не применяется{% elif row.balance %}{{ row.balance.quantity }}{% if row.balance.state_import %}<br>Базовый срез: {{ row.balance.state_import.snapshot_at }}{% endif %}{% else %}Неизвестен{% endif %}</td>
+          <th scope="row">{{ row.resource.name }}<small>{{ row.resource.category.name }}{% if not row.resource.is_active %} · В архиве{% endif %}</small></th>
+          <td>{{ row.resource.unit }}</td>
+          <td>{% if row.restricted %}—{% elif row.annual %}<strong class="ws-resource-value">{{ row.annual.approved_qty }}</strong>{% else %}Нет основания{% endif %}</td>
+          <td>
+            {% if row.allocation %}<strong class="ws-resource-value">{{ row.allocation.quantity }}</strong>
+              {% if row.allocation.state_import %}<small>Базовый срез: {{ row.allocation.state_import.snapshot_at|date:"d.m.Y H:i" }}</small>{% endif %}
+            {% else %}Нет данных{% endif %}
+          </td>
+          <td>
+            {% if row.restricted %}—
+            {% elif not row.resource.check_free_balance %}Не применяется
+            {% elif row.balance %}<strong class="ws-resource-value">{{ row.balance.quantity }}</strong>
+              {% if row.balance.state_import %}<small>Базовый срез: {{ row.balance.state_import.snapshot_at|date:"d.m.Y H:i" }}</small>{% endif %}
+            {% else %}Неизвестен{% endif %}
+          </td>
         </tr>
       {% empty %}
-        <tr><td colspan="4">Нет сведений по ресурсам подразделения.</td></tr>
+        <tr><td class="ws-resource-empty" colspan="5">Нет сведений по ресурсам подразделения. Отсутствие данных не означает нулевой объём.</td></tr>
       {% endfor %}
       </tbody>
     </table>
   </div>
-  {% if virtual_machines %}
-    <section class="bft-card" aria-labelledby="workspace-vm-title">
-      <h2 class="bft-h4" id="workspace-vm-title">{% if administrator %}Текущие ВМ подразделений{% else %}Текущие ВМ подразделения{% endif %}</h2>
-      <div class="bft-table-scroll" tabindex="0" role="region" aria-labelledby="workspace-vm-title">
-        <table class="bft-table">
-          <thead><tr><th scope="col">Имя ВМ</th>{% if administrator %}<th scope="col">Подразделение</th>{% endif %}<th scope="col">vCPU</th><th scope="col">RAM, ГБ</th><th scope="col">HDD, ГБ</th></tr></thead>
-          <tbody>
-            {% for machine in virtual_machines %}
-              <tr><th scope="row">{{ machine.name }}</th>{% if administrator %}<td>{{ machine.department.name }}</td>{% endif %}<td>{{ machine.vcpu }}</td><td>{{ machine.ram }}</td><td>{{ machine.hdd }}</td></tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  {% endif %}
+</section>
+{% if virtual_machines %}
+  <details class="bft-card ws-resource-panel" open>
+    <summary class="bft-h4">Текущие виртуальные машины</summary>
+    {% include "workspace/db/resource_machines.html" with machines=virtual_machines %}
+  </details>
+{% endif %}
 {% endblock %}

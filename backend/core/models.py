@@ -362,6 +362,7 @@ class Tariff(models.Model):
     billing_period = models.CharField("период тарификации", max_length=32)
     valid_from = models.DateField("действует с")
     valid_to = models.DateField("действует по", null=True, blank=True)
+    superseded_at = models.DateTimeField("заменён", null=True, blank=True)
     source_ref = models.CharField("источник", max_length=255, blank=True)
 
     class Meta:
@@ -393,6 +394,21 @@ class StateImport(models.Model):
     snapshot_at = models.DateTimeField("момент снимка")
     covered_through_seq = models.BigIntegerField("покрыто по последовательности")
     loaded_at = models.DateTimeField("загружено", auto_now_add=True)
+    department = models.ForeignKey(
+        Department,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="state_imports",
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="state_imports",
+    )
+    audit = models.JSONField(default=dict, blank=True)
 
     class Meta:
         db_table = "state_import"

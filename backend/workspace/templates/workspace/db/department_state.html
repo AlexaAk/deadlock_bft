@@ -1,0 +1,37 @@
+{% extends "workspace/db/resource_base.html" %}
+{% load static %}
+{% block title %}Указать текущее состояние{% endblock %}
+{% block content %}
+<header class="ws-resource-head">
+  <div>
+    <p class="bft-caption">Учёт выделенных ресурсов · {{ department.name }}</p>
+    <h1 class="bft-h2" id="snapshot-title">Указать текущее состояние</h1>
+    <p>Заполните только позиции, по которым есть сведения. Пустое количество и удалённые из формы строки не меняют данные. Для нулевого объёма укажите 0.</p>
+  </div>
+</header>
+<section class="bft-card ws-resource-panel">
+  <form method="post" action="{{ request.get_full_path }}" class="ws-resource-form" aria-labelledby="snapshot-title">
+    {% csrf_token %}
+    {% if form.errors or rows.total_error_count or machines.total_error_count %}
+      <p class="bft-alert bft-alert--danger" role="alert" tabindex="-1" autofocus>Состояние не сохранено. Проверьте сообщения формы.</p>
+    {% endif %}
+    {{ form.as_div }}
+    {% include "workspace/db/snapshot_formset.html" with formset=rows title="Позиции каталога" row_label="Позиция" add_label="Добавить позицию" %}
+    {% include "workspace/db/snapshot_formset.html" with formset=machines title="Виртуализация" row_label="Виртуальная машина" add_label="Добавить ВМ" %}
+    <div class="ws-resource-actions">
+      <button class="bft-btn bft-btn--primary" type="submit">Сохранить состояние</button>
+      <a class="bft-btn bft-btn--secondary" href="{{ back_url }}">Отмена</a>
+    </div>
+  </form>
+</section>
+{% if allocations or existing_machines %}
+  <details class="bft-card ws-resource-panel">
+    <summary class="bft-h4">Что учтено сейчас</summary>
+    {% if allocations %}
+      <ul>{% for row in allocations %}<li>{{ row.resource.category.name }} / {{ row.resource.name }}: {{ row.quantity }} {{ row.resource.unit }}</li>{% endfor %}</ul>
+    {% endif %}
+    {% if existing_machines %}{% include "workspace/db/resource_machines.html" with machines=existing_machines %}{% endif %}
+  </details>
+{% endif %}
+{% endblock %}
+{% block scripts %}{{ block.super }}<script src="{% static 'workspace/resource_state.js' %}" defer></script>{% endblock %}

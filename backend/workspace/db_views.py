@@ -46,7 +46,6 @@ from core.models import (
     VirtualMachine,
 )
 from core.queries import (
-    catalog_tariffs,
     dashboard_allocations,
     dashboard_requests,
     department_resources,
@@ -909,21 +908,39 @@ def _valid_post_fields(data, form, rows):
 @require_safe
 def resources(request):
     year = _selected_year(request)
-    resource_rows = department_resources(request.user, year)
     administrator = is_administrator(request.user)
+    can_edit = has_role(request.user, DIT)
+    applicant = has_role(request.user, APPLICANT)
+    departments = (
+        list(Department.objects.all())
+        if can_edit
+        else [request.user.department]
+        if applicant
+        else []
+    )
+    department = next(
+        (row for row in departments if str(row.pk) == request.GET.get("department")),
+        None,
+    )
     machines = VirtualMachine.objects.filter(vcpu__gt=0).select_related("department")
+    if department:
+        machines = machines.filter(department=department)
+    elif not administrator:
+        machines = (
+            machines.filter(department_id=request.user.department_id)
+            if applicant
+            else []
+        )
     return render(
         request,
         "workspace/db/resources.html",
         {
             "year": year,
-            "resource_rows": resource_rows,
-            "administrator": administrator,
-            "virtual_machines": machines
-            if administrator
-            else machines.filter(department_id=request.user.department_id)
-            if has_role(request.user, APPLICANT)
-            else [],
+            "resource_rows": department_resources(request.user, year, department),
+            "departments": departments,
+            "department": department,
+            "can_edit": can_edit,
+            "virtual_machines": machines,
         },
     )
 
@@ -940,13 +957,3 @@ def _selected_year(request):
         if 2000 <= candidate <= 2100:
             year = candidate
     return year
-
-
-@login_required(login_url="workspace-db:login")
-@require_safe
-def costs(request):
-    return render(
-        request,
-        "workspace/db/costs.html",
-        {"tariffs": catalog_tariffs(request.user)},
-    )

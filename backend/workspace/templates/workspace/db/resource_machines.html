@@ -1,0 +1,10 @@
+<div class="ws-resource-table" tabindex="0" role="region" aria-label="Текущие виртуальные машины">
+  <table class="bft-table">
+    <thead><tr><th scope="col">Имя ВМ</th><th scope="col">Подразделение</th><th scope="col">vCPU</th><th scope="col">RAM, ГБ</th><th scope="col">HDD, ГБ</th></tr></thead>
+    <tbody>
+      {% for machine in machines %}
+        <tr><th scope="row">{{ machine.name }}</th><td>{{ machine.department.name }}</td><td>{{ machine.vcpu }}</td><td>{{ machine.ram }}</td><td>{{ machine.hdd }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

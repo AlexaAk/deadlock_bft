@@ -1,0 +1,13 @@
+<fieldset class="ws-snapshot-row" data-snapshot-row>
+  <legend>{{ row_label }}</legend>
+  {{ row.non_field_errors }}
+  <div class="ws-snapshot-fields">
+    {% for field in row.visible_fields %}
+      {% if field.name != "DELETE" %}
+        <div>{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
+      {% endif %}
+    {% endfor %}
+  </div>
+  <label class="ws-snapshot-delete">{{ row.DELETE }} Убрать строку из формы</label>
+  <button class="bft-btn bft-btn--ghost bft-btn--sm" type="button" data-snapshot-remove hidden>Убрать строку</button>
+</fieldset>

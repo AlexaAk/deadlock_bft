@@ -80,6 +80,7 @@ def _year_tariffs(year):
         Tariff.objects.filter(
             Q(valid_to__isnull=True) | Q(valid_to__gte=end),
             valid_from__lte=start,
+            superseded_at__isnull=True,
             billing_period__in=("once", "year"),
             resource__cost_method=CostMethod.TARIFF,
         )

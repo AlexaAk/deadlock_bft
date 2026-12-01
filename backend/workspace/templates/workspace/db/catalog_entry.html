@@ -1,0 +1,32 @@
+{% load workspace_ui %}
+<section class="ws-resource-catalog-row" aria-label="{{ resource.name }}">
+  <div>
+    <strong>{% if is_object %}Ставки объекта{% else %}{{ resource.name }}{% endif %}</strong>
+    <small>{{ resource.unit }}{% if not resource.is_active and not is_object %} · В архиве{% endif %}</small>
+  </div>
+  <div>
+    {% for tariff in resource.tariffs.all %}
+      <p>
+        <strong class="ws-resource-value">{{ tariff.rate }} {{ tariff.currency }}</strong>
+        / {{ resource.unit }} · {% if tariff.billing_period == "year" %}год{% elif tariff.billing_period == "once" %}разово{% elif tariff.billing_period == "month" %}месяц{% else %}{{ tariff.billing_period }}{% endif %}
+      </p>
+      <small>
+        {{ tariff.valid_from|date:"d.m.Y" }} — {{ tariff.valid_to|date:"d.m.Y"|default:"без даты окончания" }}
+        · {% if tariff.superseded_at %}Заменён {{ tariff.superseded_at|date:"d.m.Y H:i" }}{% elif tariff.valid_from > today %}Запланирован{% elif tariff.valid_to and tariff.valid_to < today %}История{% else %}Действует{% endif %}
+        · Источник: {{ tariff.source_ref|source_label|default:"не указан" }}
+      </small>
+    {% empty %}
+      <p>Стоимость не задана — уточняется ДИТ.</p>
+    {% endfor %}
+  </div>
+  {% if can_edit and resource.is_active %}
+    <div class="ws-resource-actions">
+      {% if is_object and resource.has_variants %}
+        <a class="bft-btn bft-btn--secondary bft-btn--sm" href="{% url 'workspace-db:catalog-variant' resource.pk %}">Добавить вариант</a>
+      {% endif %}
+      <a class="bft-btn bft-btn--secondary bft-btn--sm" href="{% url 'workspace-db:catalog-edit' resource.pk %}" aria-label="Изменить {{ resource.name }}">Изменить</a>
+      <a class="bft-btn bft-btn--secondary bft-btn--sm" href="{% url 'workspace-db:catalog-tariff' resource.pk %}" aria-label="Добавить ставку: {{ resource.name }}">Добавить ставку</a>
+      <a class="bft-btn bft-btn--secondary bft-btn--sm" href="{% url 'workspace-db:catalog-archive' resource.pk %}" aria-label="Архивировать {{ resource.name }}">Архивировать</a>
+    </div>
+  {% endif %}
+</section>

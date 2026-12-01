@@ -1,0 +1,19 @@
+{% extends "workspace/db/resource_base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<section class="bft-card ws-resource-panel">
+  <h1 class="bft-h2" id="resource-edit-title">{{ title }}</h1>
+  {% if hint %}<p>{{ hint }}</p>{% endif %}
+  <form method="post" action="{{ request.path }}" class="ws-resource-form" aria-labelledby="resource-edit-title">
+    {% csrf_token %}
+    {% if form.errors %}
+      <p class="bft-alert bft-alert--danger" role="alert" tabindex="-1" autofocus>Проверьте поля формы.</p>
+    {% endif %}
+    {{ form.as_div }}
+    <div class="ws-resource-actions">
+      <button class="bft-btn bft-btn--primary" type="submit">{% if archive %}Архивировать{% else %}Сохранить{% endif %}</button>
+      <a class="bft-btn bft-btn--secondary" href="{% url 'workspace-db:costs' %}">Отмена</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

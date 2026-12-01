@@ -6,7 +6,6 @@ from core.access import (
     DIT,
     has_role,
     is_administrator,
-    require_applicant,
     workflow_visible_requests,
 )
 from core.models import (
@@ -21,12 +20,13 @@ from core.models import (
     RequestStatus,
     Resource,
     ResourceOperation,
-    Tariff,
 )
 
 
-def department_resources(actor, year):
+def department_resources(actor, year, department=None):
     if is_administrator(actor):
+        if department is not None:
+            return _department_resources(department, year)
         return [
             row
             for department in Department.objects.all()
@@ -35,7 +35,10 @@ def department_resources(actor, year):
     applicant, dit = has_role(actor, APPLICANT), has_role(actor, DIT)
     if not (applicant or dit):
         raise PermissionDenied
-    result = _department_resources(actor.department, year) if applicant else []
+    own_department = applicant and (
+        department is None or department.pk == actor.department_id
+    )
+    result = _department_resources(actor.department, year) if own_department else []
     if not dit:
         return result
     assigned = workflow_visible_requests(actor).filter(
@@ -44,6 +47,8 @@ def department_resources(actor, year):
     )
     if applicant:
         assigned = assigned.exclude(department_id=actor.department_id)
+    if department is not None:
+        assigned = assigned.filter(department=department)
     pairs = (
         RequestComponent.objects.filter(
             item__request__in=assigned,
@@ -56,9 +61,25 @@ def department_resources(actor, year):
     by_department = {}
     for department_id, resource_id in pairs:
         by_department.setdefault(department_id, set()).add(resource_id)
-    for department in Department.objects.filter(pk__in=by_department):
+    for assigned_department in Department.objects.filter(pk__in=by_department):
         result.extend(
-            _department_resources(department, year, by_department[department.pk])
+            _department_resources(
+                assigned_department, year, by_department[assigned_department.pk]
+            )
+        )
+    if department is not None:
+        visible_ids = {row["resource"].pk for row in result}
+        allocations = department.allocations.exclude(resource_id__in=visible_ids)
+        result.extend(
+            {
+                "resource": allocation.resource,
+                "department": department,
+                "allocation": allocation,
+                "restricted": True,
+            }
+            for allocation in allocations.select_related(
+                "resource__category", "state_import"
+            )
         )
     return result
 
@@ -90,13 +111,6 @@ def _department_resources(department, year, resource_ids=None):
         }
         for resource in resources.select_related("category", "balance__state_import")
     ]
-
-
-def catalog_tariffs(actor):
-    require_applicant(actor)
-    return Tariff.objects.filter(resource__is_active=True).select_related(
-        "resource__category",
-    )
 
 
 def _current_items():

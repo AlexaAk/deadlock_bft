@@ -1,25 +1,62 @@
-{% extends "workspace/db/base.html" %}
-{% load workspace_ui %}
-
-{% block title %}Стоимость ресурсов{% endblock %}
+{% extends "workspace/db/resource_base.html" %}
+{% block title %}Каталог ресурсов{% endblock %}
 {% block content %}
-  <h1>Ставки из каталога</h1>
-  <div class="bft-table-wrap">
-    <table class="bft-table">
-      <thead><tr><th scope="col">Ресурс</th><th scope="col">Ставка за единицу</th><th scope="col">Период тарификации</th><th scope="col">Действие ставки</th><th scope="col">Источник</th></tr></thead>
-      <tbody>
-      {% for tariff in tariffs %}
-        <tr>
-          <th scope="row">{{ tariff.resource.name }} ({{ tariff.resource.unit }})</th>
-          <td>{{ tariff.rate }} {{ tariff.currency }}</td>
-          <td>{% if tariff.billing_period == "year" %}Год{% elif tariff.billing_period == "once" %}Разово{% else %}{{ tariff.billing_period }}{% endif %}</td>
-          <td>{{ tariff.valid_from }} — {{ tariff.valid_to|default_if_none:"без даты окончания" }}</td>
-          <td>{{ tariff.source_ref|source_label|default:"Не указан" }}</td>
-        </tr>
-      {% empty %}
-        <tr><td colspan="5">Ставок в каталоге пока нет.</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
+<header class="ws-resource-head">
+  <div>
+    <p class="bft-caption">Справочник ресурсов</p>
+    <h1 class="bft-h2">Каталог ресурсов</h1>
+    <p>Объекты, варианты и стоимость за единицу</p>
   </div>
+  {% if can_edit %}
+    <a class="bft-btn bft-btn--primary" href="{% url 'workspace-db:catalog-create' %}">Добавить объект</a>
+  {% else %}<span class="bft-badge">Просмотр каталога</span>{% endif %}
+</header>
+<nav class="ws-resource-actions" aria-label="Разделы ресурсов">
+  <span class="bft-btn bft-btn--primary" aria-current="page">Каталог ресурсов</span>
+  <a class="bft-btn bft-btn--secondary" href="{% url 'workspace-db:resources' %}">Ресурсы отделов</a>
+</nav>
+<section class="bft-card ws-resource-panel" aria-label="Каталог ресурсов">
+  <search>
+    <form method="get" action="{% url 'workspace-db:costs' %}" class="ws-resource-filters">
+      <div>
+        <label class="bft-label" for="catalog-category">Категория</label>
+        <select class="bft-select" id="catalog-category" name="category">
+          <option value="">Все категории</option>
+          {% for category in categories %}
+            <option value="{{ category.pk }}" {% if category.pk == category_id %}selected{% endif %}>{{ category.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% if can_edit %}<label><input type="checkbox" name="archived" value="1" {% if archived %}checked{% endif %}> Показать архив</label>{% endif %}
+      <button class="bft-btn bft-btn--secondary" type="submit">Применить</button>
+    </form>
+  </search>
+  {% for group in catalog_groups %}
+    <section>
+      <h2 class="bft-h4 ws-resource-category">{{ group.category.name }}</h2>
+      {% for entry in group.objects %}
+        <details class="ws-resource-object">
+          <summary>
+            <span>
+              <strong>{{ entry.resource.name }}</strong>
+              <small>{{ entry.resource.unit }}{% if not entry.resource.is_active %} · В архиве{% endif %}</small>
+            </span>
+            <small>{% if entry.resource.has_variants %}Активных вариантов: {{ entry.active_count }}{% else %}Объект / ресурс{% endif %}</small>
+            <strong class="ws-resource-value">{{ entry.price }}</strong>
+          </summary>
+          <div class="ws-resource-object-body">
+            {% include "workspace/db/catalog_entry.html" with resource=entry.resource is_object=True %}
+            {% for variant in entry.variants %}
+              {% include "workspace/db/catalog_entry.html" with resource=variant is_object=False %}
+            {% empty %}
+              {% if entry.resource.has_variants %}<p>Варианты пока не добавлены.</p>{% endif %}
+            {% endfor %}
+          </div>
+        </details>
+      {% endfor %}
+    </section>
+  {% empty %}
+    <p class="ws-resource-empty">В выбранной категории пока нет объектов.</p>
+  {% endfor %}
+</section>
 {% endblock %}

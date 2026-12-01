@@ -3,7 +3,7 @@ from django.urls import path, reverse_lazy
 
 from core.access import APPLICANT, DEPARTMENT_MANAGER, DIT, IT_DIRECTOR, has_role
 
-from workspace import db_views
+from workspace import db_views, resource_views
 
 app_name = "workspace-db"
 
@@ -52,5 +52,30 @@ urlpatterns = [
     path("users/new/", db_views.employees, {"create": True}, name="employee-create"),
     path("users/<int:pk>/edit/", db_views.employees, name="employee-edit"),
     path("resources/", db_views.resources, name="resources"),
-    path("costs/", db_views.costs, name="costs"),
+    path(
+        "resources/state/<int:pk>/",
+        resource_views.department_state,
+        name="resource-state",
+    ),
+    path("costs/", resource_views.costs, name="costs"),
+    path("costs/new/", resource_views.catalog_edit, name="catalog-create"),
+    path("costs/<int:pk>/edit/", resource_views.catalog_edit, name="catalog-edit"),
+    path(
+        "costs/<int:pk>/variants/new/",
+        resource_views.catalog_edit,
+        {"operation": "variant"},
+        name="catalog-variant",
+    ),
+    path(
+        "costs/<int:pk>/tariffs/new/",
+        resource_views.catalog_edit,
+        {"operation": "tariff"},
+        name="catalog-tariff",
+    ),
+    path(
+        "costs/<int:pk>/archive/",
+        resource_views.catalog_edit,
+        {"operation": "archive"},
+        name="catalog-archive",
+    ),
 ]
