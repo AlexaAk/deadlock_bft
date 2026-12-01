@@ -1,0 +1,10 @@
+# CATALOG-EDIT-PREVIEW-FORK-001
+02.12.2026 · Review · parent CATALOG-EDIT-PREVIEW-001.
+Прямое поручение: интерактивное локальное управление каталогом в отдельном превью. Единственный писатель — catalog_kit; координатор проверяет, пользователь принимает. Scope: собственные catalog-prefix preview/assets, handoff, этот task, рефлексия и local/context/catalog-kit-edit. Backend/Django readonly кандидат/стенд/БД не менять.
+Вход: родительский task прочитан целиком; текущий handoff, дизайн-превью. Выход: CRUD объектов/вариантов/цен с readonly-режимом, история, фильтр категорий и диапазоны. Приёмка: реальные UI-проверки создания/изменения/удаления/отмены/ошибок/unknown/0/readonly/соседей/последнего варианта; desktop/mobile smoke и просмотр PNG. Только учебный localStorage, не авторизация/серверная реализация. После результата Review, не Done/не интегрировать.
+
+Результат: обновлены docs/prototypes/catalog-kit-preview.html и новый catalog-kit-preview.js; handoff актуализирован; проверки/PNG в local/context/catalog-kit-edit; рефлексия tasks/history/2026-12-02-catalog-edit-preview.md. ДИТ по умолчанию, CRUD локально, архив сохраняет ставки, readonly обработчик блокирует запись даже из открытой формы. Реальные backend/БД и readonly Django-кандидат не менялись.
+
+Факт проверки: bundled Node smoke.cjs — 48 passed, Edge1440/390, 0 JS errors, overflow=false. form-shot.cjs — PNG формы; чистые desktop/mobile PNG и архив открыты и просмотрены. Первая попытка теста ошибочно трактовала пустое значение булева open как закрытый details; исправлен именно тест, финальный прогон успешен. Хэши: preview 4CD11C73A7411D8C25A4897B81A650856BC9328A4892BCEF1DD536748B909341; JS AA845154CD18F1008385AB6B714709F302D6EC2A588549321EBEC843E396D7ED. Кандидат Django SHA256 остался EF164B87320AEDF3D03C8FCF6B31B0E0C0B98F28FD4022FABFDD626ACE186C9B.
+
+Ограничение: это localStorage/учебная роль, не CRUD в Django/настоящая авторизация. Серверные операции для Стёпы перечислены в handoff. Принятие пользователя не получено; следующий шаг — просмотр, не автоматическая интеграция.

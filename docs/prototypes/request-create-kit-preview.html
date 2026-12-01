@@ -1,0 +1,662 @@
+
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Новая заявка · БФТ</title>
+  <link rel="stylesheet" href="../design-system/bft.css">
+  <link rel="stylesheet" href="../../backend/workspace/static/workspace/workspace.css">
+<script>document.addEventListener("submit",e=>{e.preventDefault();e.stopImmediatePropagation();alert("Это отдельное превью. Расчёт и отправку выполняет сервер Django после интеграции.")},true);document.addEventListener("click",e=>{const a=e.target.closest("a");if(a&&a.getAttribute("href").startsWith("/")){e.preventDefault();alert("Навигация в отдельном превью не подключена")}},true)</script></head>
+<body class="bft-app"><div style="padding:10px 24px;background:#fff3dc;color:#694000;font:13px Arial">ПРЕВЬЮ · синтетические данные · формы не отправляются на сервер</div>
+  <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11Z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9L9.2 3.9A2 2 0 0 0 7.5 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></symbol>
+    <symbol id="i-building" viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4v18M19 21V11l-7-4"/><path d="M9 9v.01M9 13v.01M9 17v.01M15 13v.01M15 17v.01"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M20 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"/><path d="M16 13h2"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1"/><rect x="3" y="13" width="18" height="7" rx="1"/><path d="M7 7h.01M7 16h.01"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.12.6.6 1.06 1.2 1.1H21a2 2 0 1 1 0 4h-.09A1.7 1.7 0 0 0 19.4 15Z"/></symbol>
+  </svg>
+
+  <header class="bft-topbar">
+    <a class="bft-brand" href="/workspace/">
+      <span class="bft-brand__mark">БФТ</span>
+      <span class="bft-brand__text">Ресурсы бизнеса</span>
+    </a>
+    <div class="bft-topbar__spacer"></div>
+    
+  
+    <form class="ws-db-account" method="post" action="/workspace/logout/" aria-label="Учётная запись">
+      <input type="hidden" name="csrfmiddlewaretoken" value="4VCx7AmKcn9SEEYUvVLtH0XbVq8CK2zWzTkry2TAWi40XFXVeRU9trNtqhSxmOn3">
+      
+      <span class="ws-db-account__identity">
+        <strong>Анна Иванова</strong>
+        <span class="bft-caption">Заявитель</span>
+      </span>
+      <button class="bft-btn bft-btn--ghost bft-btn--sm" type="submit">Выйти</button>
+    </form>
+  
+
+    
+      <a class="bft-btn bft-btn--ghost bft-btn--sm" href="/">На главную</a>
+    
+  </header>
+
+  <div class="bft-shell">
+    
+    <aside class="bft-sidebar" id="workspace-nav" data-bft-sidebar aria-label="Разделы workspace">
+      
+  
+    
+    <nav class="bft-nav">
+      <a class="bft-nav__item" href="/workspace/">Сводка</a>
+      <a class="bft-nav__item" href="/workspace/requests/new/" aria-current="page">Создание обращения</a>
+      <a class="bft-nav__item" href="/workspace/requests/">Список заявок</a>
+      <a class="bft-nav__item" href="/workspace/costs/">Ресурсы</a>
+      
+    </nav>
+  
+
+    </aside>
+    <div class="bft-sidebar-backdrop" data-bft-sidebar-backdrop></div>
+    
+
+    <main class="bft-main">
+      <div class="bft-page">
+        
+        <button class="bft-btn bft-btn--secondary bft-btn--sm bft-sidebar-toggle" type="button" data-bft-sidebar-toggle aria-expanded="false" aria-controls="workspace-nav">
+          <svg aria-hidden="true" style="width:1rem;height:1rem"><use href="#i-menu"></use></svg>
+          Меню
+        </button>
+        
+
+        
+
+        
+
+        
+        
+<style>
+.request-create-kit{--rck-line:var(--bft-gray-200,#dce1ea);color:var(--bft-navy,#031845)}
+.request-create-kit .rck-pagehead{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:24px}
+.request-create-kit .rck-pagehead h1{margin:0 0 8px;font-size:30px;line-height:1.2}.request-create-kit .rck-pagehead p{margin:0;color:#606b80}
+.request-create-kit .rck-layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;align-items:start}
+.request-create-kit .rck-main{min-width:0;display:grid;gap:24px}.request-create-kit .rck-main>.ws-request-section{margin:0;padding:24px}
+.request-create-kit .rck-summary{position:sticky;top:24px;display:grid;gap:16px;min-width:0}.request-create-kit .rck-summary>.bft-card{padding:24px;margin:0}
+.request-create-kit h2{margin:0 0 20px;font-size:20px}.request-create-kit h3{font-size:16px;line-height:1.4;margin:0 0 12px}.request-create-kit .rck-summary p{line-height:1.5;margin:8px 0 0}
+.request-create-kit .rck-summary-intro{background:var(--bft-blue,#052a77);color:white}.request-create-kit .rck-summary-intro .bft-caption{color:#d5e5ff}.request-create-kit .rck-summary-intro h2{color:white;margin:10px 0}
+.request-create-kit .ws-request-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.request-create-kit .ws-request-meta{margin:0 0 24px;padding:16px;background:#f4f6fa;border-radius:var(--bft-radius-sm,8px)}.request-create-kit dt{font-size:12px;color:#667085;margin-bottom:6px}.request-create-kit dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.request-create-kit .rck-info-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.request-create-kit .rck-readonly{display:block;min-height:44px;padding:11px 12px;background:#f2f4f8;border:1px solid #dce1ea;border-radius:8px;font-size:13px;overflow-wrap:anywhere}
+.request-create-kit .bft-field{min-width:0;margin:0 0 16px}.request-create-kit label,.request-create-kit .bft-label{display:block;font-weight:500;font-size:13px;margin:0 0 8px}.request-create-kit input:not([type=hidden]):not([type=checkbox]),.request-create-kit select,.request-create-kit textarea{width:100%;min-width:0;max-width:100%;border:1px solid #c8d0de;border-radius:var(--bft-radius-sm,8px);padding:11px 12px;min-height:44px;background:white;color:var(--bft-navy,#031845);font:inherit;font-size:14px}.request-create-kit input[readonly]{background:#f2f4f8;color:#596579}.request-create-kit input:focus,.request-create-kit select:focus,.request-create-kit textarea:focus{outline:2px solid var(--bft-blue-light,#cde3ff);outline-offset:1px}
+.request-create-kit .helptext,.request-create-kit .bft-caption{font-size:12px;line-height:1.5;color:#667085}.request-create-kit .helptext{margin-top:7px}.request-create-kit textarea{resize:vertical}.request-create-kit .errorlist{padding:10px 10px 10px 28px;background:var(--bft-red-tint,#fdecee);color:var(--bft-red-dark,#ad0100);border-radius:8px;font-size:13px;grid-column:1/-1}
+.request-create-kit .ws-position-list{display:grid;gap:20px;margin-bottom:20px}.request-create-kit .ws-position{min-width:0;margin:0;padding:20px;border:1px solid var(--rck-line);border-radius:var(--bft-radius-md,12px);background:#fff;position:relative}.request-create-kit .ws-position__legend{padding:0 10px;color:var(--bft-blue,#052a77);font-weight:600;font-size:15px}.request-create-kit .ws-position__remove{position:absolute;right:12px;top:-18px;background:white;padding:8px;min-height:32px}.request-create-kit .ws-position__remove svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}.request-create-kit .ws-position__amounts{grid-template-columns:repeat(3,minmax(0,1fr))}.request-create-kit .ws-position__components{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.request-create-kit .ws-position__group{padding:16px 0;border-top:1px solid #e8ebf1}.request-create-kit .ws-recipient-chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.request-create-kit .ws-recipient-chips button{border:1px solid #d5dfef;border-radius:6px;padding:7px;background:#eef3fc;color:#052a77}.request-create-kit details{border:1px solid #dce1ea;border-radius:8px;padding:12px}.request-create-kit summary{cursor:pointer;font-size:13px}.request-create-kit .ws-recipient-options{display:grid;gap:10px;max-height:220px;overflow:auto;padding:14px 0}.request-create-kit .ws-recipient-options label{display:flex;gap:8px;margin:0}.request-create-kit [data-position-delete]{font-size:12px}.request-create-kit [data-position-delete] label{display:inline}
+.request-create-kit .rck-actions .ws-inline-form{display:grid;gap:10px}.request-create-kit .rck-actions .bft-btn{width:100%;justify-content:center;white-space:normal}.request-create-kit .rck-actions button[value=submit]{grid-row:1}.request-create-kit .rck-summary ul{padding-left:20px}.request-create-kit .rck-summary li{margin:10px 0;font-weight:600}.request-create-kit [hidden]{display:none!important}.request-create-kit .rck-layout>input[type=hidden]{display:none}
+@media(max-width:1150px){.request-create-kit .rck-layout{grid-template-columns:minmax(0,1fr) 270px;gap:18px}.request-create-kit .rck-info-grid{grid-template-columns:1fr 1fr}.request-create-kit .ws-position__amounts{grid-template-columns:1fr 1fr}.request-create-kit .ws-position__amounts>[data-position-budget]{grid-column:1/-1}}
+@media(max-width:950px){.request-create-kit .rck-layout{grid-template-columns:1fr}.request-create-kit .rck-summary{position:static}.request-create-kit .rck-pagehead h1{font-size:26px}}
+@media(max-width:550px){.request-create-kit .rck-pagehead{flex-wrap:wrap}.request-create-kit .rck-main>.ws-request-section,.request-create-kit .rck-summary>.bft-card{padding:18px}.request-create-kit .ws-request-grid,.request-create-kit .ws-position__amounts,.request-create-kit .ws-position__components{grid-template-columns:1fr}.request-create-kit .ws-position{padding:16px}.request-create-kit .rck-layout{gap:16px}}
+</style>
+<div class="request-create-kit"><header class="rck-pagehead"><div>
+  <h1 class="bft-page-header__title" id="request-title">Новая заявка</h1>
+  <p>Потребности подразделения в ресурсах</p></div><a class="bft-btn bft-btn--ghost" href="/workspace/requests/new/">Очистить</a></header>
+  
+  
+  <form class="ws-db-form ws-request-form rck-layout" method="post" action="/workspace/requests/new/" aria-labelledby="request-title" data-db-request>
+    <input type="hidden" name="csrfmiddlewaretoken" value="4VCx7AmKcn9SEEYUvVLtH0XbVq8CK2zWzTkry2TAWi40XFXVeRU9trNtqhSxmOn3">
+    
+    <input type="hidden" name="revision" id="id_revision">
+    
+    
+    <div class="rck-main"><section class="bft-card ws-request-section" aria-labelledby="request-info">
+      <h2 class="bft-h4" id="request-info">Основная информация</h2>
+      <div class="ws-request-grid rck-info-grid">
+        <div class="bft-field"><label for="id_kind">Тип обращения:</label>
+
+
+
+<select name="kind" id="id_kind">
+  <option value="provide" selected>Предоставление</option>
+
+  <option value="annual">Осенний бюджет</option>
+
+  <option value="release">Освобождение</option>
+
+</select></div>
+        <div class="bft-field"><label>Целевой год</label><output class="rck-readonly" for="id_kind" data-current-year="2026" data-annual-year="2027">2026</output></div>
+        <div class="bft-field"><label>Подразделение</label><div class="rck-readonly">Дирекция заказных разработок</div></div>
+        <div class="bft-field"><label for="id_title">Название заявки:</label>
+
+
+
+<input type="text" name="title" value="Рабочие места для команды" maxlength="160" id="id_title"></div>
+        <div class="bft-field">
+          <label for="id_contact">Контактное лицо:</label>
+
+
+
+<select name="contact" id="id_contact">
+  <option value="">Выберите контактное лицо</option>
+
+  <option value="1" selected>Анна Иванова</option>
+
+  <option value="2">Иван Петров</option>
+
+</select>
+          
+        </div>
+        <div class="bft-field">
+          <label for="id_desired_date">Желаемая дата исполнения:</label>
+          <input type="date" name="desired_date" value="2026-12-20" aria-describedby="id_desired_date_helptext" id="id_desired_date">
+          <div class="helptext" id="id_desired_date_helptext">Плановая дата. Она не определяет период оплаты.</div>
+          
+        </div>
+      </div>
+    </section>
+    
+    <input type="hidden" name="rows-TOTAL_FORMS" value="1" id="id_rows-TOTAL_FORMS"><input type="hidden" name="rows-INITIAL_FORMS" value="1" id="id_rows-INITIAL_FORMS"><input type="hidden" name="rows-MIN_NUM_FORMS" value="1" id="id_rows-MIN_NUM_FORMS"><input type="hidden" name="rows-MAX_NUM_FORMS" value="50" id="id_rows-MAX_NUM_FORMS">
+    
+    <section class="bft-card ws-request-section" aria-labelledby="request-resources">
+      <h2 class="bft-h4" id="request-resources">Ресурсы и объём</h2>
+      <div class="ws-position-list" data-db-rows>
+        
+          <fieldset class="ws-position">
+  <legend class="ws-position__legend">Позиция 1</legend>
+  <button class="bft-btn bft-btn--ghost bft-btn--sm ws-position__remove" type="button" data-position-remove aria-label="Убрать позицию" hidden>
+    <svg aria-hidden="true"><use href="#i-close"></use></svg>
+  </button>
+  
+  <div class="ws-request-grid" data-position-catalog hidden>
+    <div class="bft-field">
+      <label for="id_rows-0-category">Категория:</label>
+
+
+
+<select name="rows-0-category" id="id_rows-0-category">
+  <option value="">Выберите категорию</option>
+
+  <option value="1" selected>Оборудование</option>
+
+  <option value="2">Виртуализация</option>
+
+  <option value="3">Лицензии</option>
+
+  <option value="4">Доступ к ИИ</option>
+
+</select>
+    </div>
+    <div class="bft-field" data-position-object-group>
+      <label for="id_rows-0-object">Объект / ресурс:</label>
+
+
+
+<select name="rows-0-object" id="id_rows-0-object">
+  <option value="">Выберите объект</option>
+
+  <option value="10" selected>Ноутбук</option>
+
+  <option value="20">Виртуальная машина</option>
+
+  <option value="30">Figma</option>
+
+  <option value="40">Нейрошлюз</option>
+
+</select>
+    </div>
+  </div>
+  
+  <div class="ws-request-grid ws-position__amounts" data-position-amounts>
+    <div class="bft-field" data-position-quantity>
+      <label for="id_rows-0-quantity">Количество:</label>
+
+
+
+<input type="number" name="rows-0-quantity" value="2" min="0" step="0.0001" id="id_rows-0-quantity">
+    </div>
+    <div class="bft-field" data-position-resource>
+      <label for="id_rows-0-resource">Ресурс:</label>
+      <select name="rows-0-resource" id="id_rows-0-resource">
+  <option value="">Выберите вариант</option>
+
+  <option value="11" selected>Lenovo — учебный вариант</option>
+
+  <option value="12">MacBook — учебный вариант</option>
+
+  <option value="20">vCPU</option>
+
+  <option value="21">RAM</option>
+
+  <option value="22">HDD</option>
+
+  <option value="30">Figma</option>
+
+  <option value="40">Пользователи</option>
+
+  <option value="41">Токены</option>
+
+</select>
+    </div>
+    <div class="bft-field" data-position-budget hidden>
+      <label for="id_rows-0-resource-budget">Бюджет ₽/ед.</label>
+      <input id="id_rows-0-resource-budget" type="text" value="—" readonly>
+    </div>
+  </div>
+  <p class="bft-caption" data-position-waf hidden></p>
+  <p class="bft-alert bft-alert--info" data-position-vipnet hidden>Доступ на подразделение целиком: Дирекция заказных разработок.</p>
+  <div class="bft-field" data-position-alternative hidden>
+    <label for="id_rows-0-alternative">Опишите, что нужно купить:</label>
+
+
+
+<textarea name="rows-0-alternative" cols="40" rows="3" maxlength="2500" id="id_rows-0-alternative">
+</textarea>
+    <p class="bft-caption">Стоимость уточняется ДИТ при рассмотрении.</p>
+  </div>
+  <div class="ws-position__group" data-position-vm hidden>
+    <div class="bft-field"><label for="id_rows-0-virtual_machine">Виртуальная машина:</label>
+
+
+
+<select name="rows-0-virtual_machine" id="id_rows-0-virtual_machine">
+  <option value="" selected>Выберите ВМ</option>
+
+  <option value="1">project-demo</option>
+
+  <option value="new">Новая</option>
+
+</select></div>
+    <div class="bft-field" data-position-vm-name><label for="id_rows-0-vm_name">Имя новой ВМ:</label>
+
+
+
+<input type="text" name="rows-0-vm_name" maxlength="160" id="id_rows-0-vm_name"></div>
+    <div class="bft-field" data-position-vm-existing hidden>
+      <label for="id_rows-0-resource-vm-name">Имя ВМ</label>
+      <input id="id_rows-0-resource-vm-name" readonly>
+    </div>
+    <div class="ws-position__components" data-position-vm-current hidden>
+      <div class="bft-field">
+        <label for="id_rows-0-vcpu-current">Выделено сейчас · vCPU</label>
+        <input id="id_rows-0-vcpu-current" data-current="vcpu" readonly>
+      </div>
+      <div class="bft-field">
+        <label for="id_rows-0-ram-current">Выделено сейчас · RAM, ГБ</label>
+        <input id="id_rows-0-ram-current" data-current="ram" readonly>
+      </div>
+      <div class="bft-field">
+        <label for="id_rows-0-hdd-current">Выделено сейчас · HDD, ГБ</label>
+        <input id="id_rows-0-hdd-current" data-current="hdd" readonly>
+      </div>
+    </div>
+    <div class="ws-position__components" data-position-vm-deltas>
+      <div class="bft-field" data-delta="vcpu"><label for="id_rows-0-vcpu">vCPU:</label>
+
+
+
+<input type="number" name="rows-0-vcpu" min="0" step="0.0001" id="id_rows-0-vcpu"><p class="bft-caption"></p></div>
+      <div class="bft-field" data-delta="ram"><label for="id_rows-0-ram">RAM, ГБ:</label>
+
+
+
+<input type="number" name="rows-0-ram" min="0" step="0.0001" id="id_rows-0-ram"><p class="bft-caption"></p></div>
+      <div class="bft-field" data-delta="hdd"><label for="id_rows-0-hdd">HDD, ГБ:</label>
+
+
+
+<input type="number" name="rows-0-hdd" min="0" step="0.0001" id="id_rows-0-hdd"><p class="bft-caption"></p></div>
+    </div>
+    <p class="bft-caption" data-position-vm-help aria-live="polite"></p>
+  </div>
+  <div class="ws-position__group" data-position-llm hidden>
+    <div class="ws-request-grid">
+      <div class="bft-field"><label for="id_rows-0-llm_users">Число сотрудников:</label>
+
+
+
+<input type="number" name="rows-0-llm_users" min="1" max="99999999999999" id="id_rows-0-llm_users"></div>
+      <div class="bft-field"><label for="id_rows-0-llm_tokens">Токенов в день на сотрудника:</label>
+
+
+
+<input type="number" name="rows-0-llm_tokens" min="1" max="99999999999999" id="id_rows-0-llm_tokens"></div>
+    </div>
+    <div class="bft-field"><label for="id_rows-0-scenario">Сценарий использования / ожидаемая экономия:</label>
+
+
+
+<textarea name="rows-0-scenario" cols="40" rows="3" maxlength="2500" id="id_rows-0-scenario">
+</textarea></div>
+  </div>
+  <div class="ws-position__group" data-recipients>
+    <div class="bft-field" data-recipient-native><label for="id_rows-0-recipients">Получатели оборудования:</label>
+
+<div class="helptext" id="id_rows-0-recipients_helptext">Необязательно. Выберите сотрудников своего подразделения.</div>
+
+<select name="rows-0-recipients" aria-describedby="id_rows-0-recipients_helptext" id="id_rows-0-recipients" multiple>
+  <option value="1" selected>Анна Иванова</option>
+
+  <option value="2" selected>Иван Петров</option>
+
+</select></div>
+    <div data-recipient-picker hidden>
+      <p class="bft-label">Получатели подразделения</p>
+      <div class="ws-recipient-chips" data-recipient-chips></div>
+      <details>
+        <summary>Выбрать сотрудников подразделения</summary>
+        <div class="ws-recipient-options" data-recipient-options></div>
+        
+          <button class="bft-btn bft-btn--secondary bft-btn--sm" type="button" data-recipient-new>Новый получатель</button>
+        
+      </details>
+      <p class="bft-caption" data-recipient-count aria-live="polite"></p>
+    </div>
+  </div>
+  <div class="bft-field" data-position-quarter><label for="id_rows-0-quarter">Предполагаемый квартал закупки:</label>
+
+
+
+<select name="rows-0-quarter" id="id_rows-0-quarter">
+  <option value="">Не указан</option>
+
+  <option value="1">1</option>
+
+  <option value="2">2</option>
+
+  <option value="3">3</option>
+
+  <option value="4" selected>4</option>
+
+</select></div>
+  <input type="hidden" name="rows-0-basis" id="id_rows-0-basis">
+  
+  <div data-position-delete><label for="id_rows-0-DELETE">Исключить позицию:</label>
+
+
+
+<input type="checkbox" name="rows-0-DELETE" id="id_rows-0-DELETE"></div>
+</fieldset>
+
+        
+      </div>
+      <template data-db-empty-row>
+        <fieldset class="ws-position">
+  <legend class="ws-position__legend">Позиция</legend>
+  <button class="bft-btn bft-btn--ghost bft-btn--sm ws-position__remove" type="button" data-position-remove aria-label="Убрать позицию" hidden>
+    <svg aria-hidden="true"><use href="#i-close"></use></svg>
+  </button>
+  
+  <div class="ws-request-grid" data-position-catalog hidden>
+    <div class="bft-field">
+      <label for="id_rows-__prefix__-category">Категория:</label>
+
+
+
+<select name="rows-__prefix__-category" id="id_rows-__prefix__-category">
+  <option value="" selected>Выберите категорию</option>
+
+  <option value="1">Оборудование</option>
+
+  <option value="2">Виртуализация</option>
+
+  <option value="3">Лицензии</option>
+
+  <option value="4">Доступ к ИИ</option>
+
+</select>
+    </div>
+    <div class="bft-field" data-position-object-group>
+      <label for="id_rows-__prefix__-object">Объект / ресурс:</label>
+
+
+
+<select name="rows-__prefix__-object" id="id_rows-__prefix__-object">
+  <option value="" selected>Выберите объект</option>
+
+  <option value="10">Ноутбук</option>
+
+  <option value="20">Виртуальная машина</option>
+
+  <option value="30">Figma</option>
+
+  <option value="40">Нейрошлюз</option>
+
+</select>
+    </div>
+  </div>
+  
+  <div class="ws-request-grid ws-position__amounts" data-position-amounts>
+    <div class="bft-field" data-position-quantity>
+      <label for="id_rows-__prefix__-quantity">Количество:</label>
+
+
+
+<input type="number" name="rows-__prefix__-quantity" min="0" step="0.0001" id="id_rows-__prefix__-quantity">
+    </div>
+    <div class="bft-field" data-position-resource>
+      <label for="id_rows-__prefix__-resource">Ресурс:</label>
+      <select name="rows-__prefix__-resource" id="id_rows-__prefix__-resource">
+  <option value="" selected>Выберите вариант</option>
+
+  <option value="11">Lenovo — учебный вариант</option>
+
+  <option value="12">MacBook — учебный вариант</option>
+
+  <option value="20">vCPU</option>
+
+  <option value="21">RAM</option>
+
+  <option value="22">HDD</option>
+
+  <option value="30">Figma</option>
+
+  <option value="40">Пользователи</option>
+
+  <option value="41">Токены</option>
+
+</select>
+    </div>
+    <div class="bft-field" data-position-budget hidden>
+      <label for="id_rows-__prefix__-resource-budget">Бюджет ₽/ед.</label>
+      <input id="id_rows-__prefix__-resource-budget" type="text" value="—" readonly>
+    </div>
+  </div>
+  <p class="bft-caption" data-position-waf hidden></p>
+  <p class="bft-alert bft-alert--info" data-position-vipnet hidden>Доступ на подразделение целиком: Дирекция заказных разработок.</p>
+  <div class="bft-field" data-position-alternative hidden>
+    <label for="id_rows-__prefix__-alternative">Опишите, что нужно купить:</label>
+
+
+
+<textarea name="rows-__prefix__-alternative" cols="40" rows="3" maxlength="2500" id="id_rows-__prefix__-alternative">
+</textarea>
+    <p class="bft-caption">Стоимость уточняется ДИТ при рассмотрении.</p>
+  </div>
+  <div class="ws-position__group" data-position-vm hidden>
+    <div class="bft-field"><label for="id_rows-__prefix__-virtual_machine">Виртуальная машина:</label>
+
+
+
+<select name="rows-__prefix__-virtual_machine" id="id_rows-__prefix__-virtual_machine">
+  <option value="" selected>Выберите ВМ</option>
+
+  <option value="1">project-demo</option>
+
+  <option value="new">Новая</option>
+
+</select></div>
+    <div class="bft-field" data-position-vm-name><label for="id_rows-__prefix__-vm_name">Имя новой ВМ:</label>
+
+
+
+<input type="text" name="rows-__prefix__-vm_name" maxlength="160" id="id_rows-__prefix__-vm_name"></div>
+    <div class="bft-field" data-position-vm-existing hidden>
+      <label for="id_rows-__prefix__-resource-vm-name">Имя ВМ</label>
+      <input id="id_rows-__prefix__-resource-vm-name" readonly>
+    </div>
+    <div class="ws-position__components" data-position-vm-current hidden>
+      <div class="bft-field">
+        <label for="id_rows-__prefix__-vcpu-current">Выделено сейчас · vCPU</label>
+        <input id="id_rows-__prefix__-vcpu-current" data-current="vcpu" readonly>
+      </div>
+      <div class="bft-field">
+        <label for="id_rows-__prefix__-ram-current">Выделено сейчас · RAM, ГБ</label>
+        <input id="id_rows-__prefix__-ram-current" data-current="ram" readonly>
+      </div>
+      <div class="bft-field">
+        <label for="id_rows-__prefix__-hdd-current">Выделено сейчас · HDD, ГБ</label>
+        <input id="id_rows-__prefix__-hdd-current" data-current="hdd" readonly>
+      </div>
+    </div>
+    <div class="ws-position__components" data-position-vm-deltas>
+      <div class="bft-field" data-delta="vcpu"><label for="id_rows-__prefix__-vcpu">vCPU:</label>
+
+
+
+<input type="number" name="rows-__prefix__-vcpu" min="0" step="0.0001" id="id_rows-__prefix__-vcpu"><p class="bft-caption"></p></div>
+      <div class="bft-field" data-delta="ram"><label for="id_rows-__prefix__-ram">RAM, ГБ:</label>
+
+
+
+<input type="number" name="rows-__prefix__-ram" min="0" step="0.0001" id="id_rows-__prefix__-ram"><p class="bft-caption"></p></div>
+      <div class="bft-field" data-delta="hdd"><label for="id_rows-__prefix__-hdd">HDD, ГБ:</label>
+
+
+
+<input type="number" name="rows-__prefix__-hdd" min="0" step="0.0001" id="id_rows-__prefix__-hdd"><p class="bft-caption"></p></div>
+    </div>
+    <p class="bft-caption" data-position-vm-help aria-live="polite"></p>
+  </div>
+  <div class="ws-position__group" data-position-llm hidden>
+    <div class="ws-request-grid">
+      <div class="bft-field"><label for="id_rows-__prefix__-llm_users">Число сотрудников:</label>
+
+
+
+<input type="number" name="rows-__prefix__-llm_users" min="1" max="99999999999999" id="id_rows-__prefix__-llm_users"></div>
+      <div class="bft-field"><label for="id_rows-__prefix__-llm_tokens">Токенов в день на сотрудника:</label>
+
+
+
+<input type="number" name="rows-__prefix__-llm_tokens" min="1" max="99999999999999" id="id_rows-__prefix__-llm_tokens"></div>
+    </div>
+    <div class="bft-field"><label for="id_rows-__prefix__-scenario">Сценарий использования / ожидаемая экономия:</label>
+
+
+
+<textarea name="rows-__prefix__-scenario" cols="40" rows="3" maxlength="2500" id="id_rows-__prefix__-scenario">
+</textarea></div>
+  </div>
+  <div class="ws-position__group" data-recipients>
+    <div class="bft-field" data-recipient-native><label for="id_rows-__prefix__-recipients">Получатели оборудования:</label>
+
+<div class="helptext" id="id_rows-__prefix__-recipients_helptext">Необязательно. Выберите сотрудников своего подразделения.</div>
+
+<select name="rows-__prefix__-recipients" aria-describedby="id_rows-__prefix__-recipients_helptext" id="id_rows-__prefix__-recipients" multiple>
+  <option value="1">Анна Иванова</option>
+
+  <option value="2">Иван Петров</option>
+
+</select></div>
+    <div data-recipient-picker hidden>
+      <p class="bft-label">Получатели подразделения</p>
+      <div class="ws-recipient-chips" data-recipient-chips></div>
+      <details>
+        <summary>Выбрать сотрудников подразделения</summary>
+        <div class="ws-recipient-options" data-recipient-options></div>
+        
+          <button class="bft-btn bft-btn--secondary bft-btn--sm" type="button" data-recipient-new>Новый получатель</button>
+        
+      </details>
+      <p class="bft-caption" data-recipient-count aria-live="polite"></p>
+    </div>
+  </div>
+  <div class="bft-field" data-position-quarter><label for="id_rows-__prefix__-quarter">Предполагаемый квартал закупки:</label>
+
+
+
+<select name="rows-__prefix__-quarter" id="id_rows-__prefix__-quarter">
+  <option value="" selected>Не указан</option>
+
+  <option value="1">1</option>
+
+  <option value="2">2</option>
+
+  <option value="3">3</option>
+
+  <option value="4">4</option>
+
+</select></div>
+  <input type="hidden" name="rows-__prefix__-basis" id="id_rows-__prefix__-basis">
+  
+  <div data-position-delete><label for="id_rows-__prefix__-DELETE">Исключить позицию:</label>
+
+
+
+<input type="checkbox" name="rows-__prefix__-DELETE" id="id_rows-__prefix__-DELETE"></div>
+</fieldset>
+
+      </template>
+      <button class="bft-btn bft-btn--secondary" type="button" data-db-add-row hidden>Добавить позицию</button>
+      
+    </section>
+    <section class="bft-card ws-request-section" aria-labelledby="request-reason"><h2 class="bft-h4" id="request-reason">Обоснование</h2><div class="bft-field"><label for="id_reason">Обоснование:</label>
+
+
+
+<textarea name="reason" cols="40" rows="3" maxlength="2500" required id="id_reason">
+Оборудование для двух новых сотрудников.</textarea></div></section>
+    <button class="bft-btn bft-btn--secondary" type="submit" name="action" value="draft">Сохранить черновик</button>
+    </div><aside class="rck-summary"><section class="bft-card rck-summary-intro"><span class="bft-caption">Проверка перед отправкой</span><h2 class="bft-h4">Итоги заявки</h2><p>Проверьте состав позиций, получателей и обоснование.</p></section>
+  
+    <section class="bft-card rck-empty"><h3>Стоимость и наличие</h3><p>Нажмите «Рассчитать», чтобы получить расчёт по введённым данным.</p></section>
+    <section class="bft-card rck-actions">    <div class="ws-inline-form">
+      <button class="bft-btn bft-btn--secondary" type="submit" name="action" value="preview">Рассчитать</button>
+      
+      <button class="bft-btn bft-btn--primary" type="submit" name="action" value="submit">Подать заявку</button>
+      
+    </div>
+<p class="bft-caption">Расчёт, сохранение и отправку выполняет сервер.</p></section></aside>
+  </form>
+  <script id="workspace-position-catalog" type="application/json">{"resources": [{"id": 10, "name": "\u041d\u043e\u0443\u0442\u0431\u0443\u043a", "category": 1, "categoryName": "\u041e\u0431\u043e\u0440\u0443\u0434\u043e\u0432\u0430\u043d\u0438\u0435", "categoryCode": "A", "role": "", "parent": null, "variants": true, "unit": "\u0448\u0442.", "release": true, "basis": "additional", "rates": {"2026": 60000, "2027": 60000}}, {"id": 11, "name": "Lenovo \u2014 \u0443\u0447\u0435\u0431\u043d\u044b\u0439 \u0432\u0430\u0440\u0438\u0430\u043d\u0442", "category": 1, "categoryName": "\u041e\u0431\u043e\u0440\u0443\u0434\u043e\u0432\u0430\u043d\u0438\u0435", "categoryCode": "A", "role": "", "parent": 10, "variants": false, "unit": "\u0448\u0442.", "release": true, "basis": "additional", "rates": {"2026": 60000, "2027": 60000}}, {"id": 12, "name": "MacBook \u2014 \u0443\u0447\u0435\u0431\u043d\u044b\u0439 \u0432\u0430\u0440\u0438\u0430\u043d\u0442", "category": 1, "categoryName": "\u041e\u0431\u043e\u0440\u0443\u0434\u043e\u0432\u0430\u043d\u0438\u0435", "categoryCode": "A", "role": "", "parent": 10, "variants": false, "unit": "\u0448\u0442.", "release": true, "basis": "additional", "rates": {"2026": 200000, "2027": 200000}}, {"id": 20, "name": "\u0412\u0438\u0440\u0442\u0443\u0430\u043b\u044c\u043d\u0430\u044f \u043c\u0430\u0448\u0438\u043d\u0430", "category": 2, "categoryName": "\u0412\u0438\u0440\u0442\u0443\u0430\u043b\u0438\u0437\u0430\u0446\u0438\u044f", "categoryCode": "V", "role": "vm_cpu", "parent": null, "variants": false, "unit": "vCPU", "release": true, "basis": "additional", "rates": {"2026": 60000, "2027": 60000}}, {"id": 21, "name": "RAM", "category": 2, "categoryName": "\u0412\u0438\u0440\u0442\u0443\u0430\u043b\u0438\u0437\u0430\u0446\u0438\u044f", "categoryCode": "V", "role": "vm_ram", "parent": null, "variants": false, "unit": "\u0413\u0411", "release": true, "basis": "additional", "rates": {"2026": 60000, "2027": 60000}}, {"id": 22, "name": "HDD", "category": 2, "categoryName": "\u0412\u0438\u0440\u0442\u0443\u0430\u043b\u0438\u0437\u0430\u0446\u0438\u044f", "categoryCode": "V", "role": "vm_hdd", "parent": null, "variants": false, "unit": "\u0413\u0411", "release": true, "basis": "additional", "rates": {"2026": 60000, "2027": 60000}}, {"id": 30, "name": "Figma", "category": 3, "categoryName": "\u041b\u0438\u0446\u0435\u043d\u0437\u0438\u0438", "categoryCode": "V", "role": "", "parent": null, "variants": false, "unit": "\u043b\u0438\u0446\u0435\u043d\u0437\u0438\u044f", "release": true, "basis": "additional", "rates": {"2026": 2000, "2027": 2000}}, {"id": 40, "name": "\u041d\u0435\u0439\u0440\u043e\u0448\u043b\u044e\u0437", "category": 4, "categoryName": "\u0414\u043e\u0441\u0442\u0443\u043f \u043a \u0418\u0418", "categoryCode": "V", "role": "llm_users", "parent": null, "variants": false, "unit": "\u0447\u0435\u043b.", "release": true, "basis": "additional", "rates": {"2026": 60000, "2027": 60000}}, {"id": 41, "name": "\u0422\u043e\u043a\u0435\u043d\u044b", "category": 4, "categoryName": "\u0414\u043e\u0441\u0442\u0443\u043f \u043a \u0418\u0418", "categoryCode": "V", "role": "llm_tokens", "parent": null, "variants": false, "unit": "\u043c\u043b\u043d \u0442\u043e\u043a\u0435\u043d\u043e\u0432", "release": true, "basis": "additional", "rates": {"2026": 60000, "2027": 60000}}], "machines": [{"id": 1, "name": "project-demo", "vcpu": 4, "ram": 8, "hdd": 100}], "pools": {"vm_cpu": 100, "vm_ram": 300, "vm_hdd": 2000}, "waf": {"2025": 3, "2026": 5}}</script>
+  
+    <dialog class="bft-card ws-recipient-dialog" aria-labelledby="recipient-title" data-recipient-dialog>
+      <h2 id="recipient-title">Новый получатель</h2>
+      <p>Подразделение: Дирекция заказных разработок</p>
+      <form class="ws-db-form" method="post" action="/workspace/users/new/" data-recipient-create>
+        <input type="hidden" name="csrfmiddlewaretoken" value="4VCx7AmKcn9SEEYUvVLtH0XbVq8CK2zWzTkry2TAWi40XFXVeRU9trNtqhSxmOn3">
+        <input type="hidden" name="creation_token" value="synthetic-only">
+        <div><label for="recipient-name">ФИО</label><input id="recipient-name" name="full_name" required maxlength="255" autofocus></div>
+        <p role="alert" data-recipient-error></p>
+        <div class="ws-inline-form">
+          <button class="bft-btn bft-btn--primary" type="submit">Добавить</button>
+          <button class="bft-btn bft-btn--ghost" type="button" data-recipient-cancel>Отмена</button>
+        </div>
+      </form>
+    </dialog>
+  
+</div>
+
+      </div>
+    </main>
+  </div>
+
+  <script src="../design-system/bft.js"></script>
+  <script src="../../backend/workspace/static/workspace/workspace.js"></script>
+  <script src="../../backend/workspace/static/workspace/db_request.js" defer></script>
+</body>
+</html>

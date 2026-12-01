@@ -1,0 +1,134 @@
+{% extends "workspace/db/base.html" %}
+{% load static %}
+
+{% block title %}Новая заявка{% endblock %}
+{% block content %}
+<style>
+.request-create-kit{--rck-line:var(--bft-gray-200,#dce1ea);color:var(--bft-navy,#031845)}
+.request-create-kit .rck-pagehead{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:24px}
+.request-create-kit .rck-pagehead h1{margin:0 0 8px;font-size:30px;line-height:1.2}.request-create-kit .rck-pagehead p{margin:0;color:#606b80}
+.request-create-kit .rck-layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;align-items:start}
+.request-create-kit .rck-main{min-width:0;display:grid;gap:24px}.request-create-kit .rck-main>.ws-request-section{margin:0;padding:24px}
+.request-create-kit .rck-summary{position:sticky;top:24px;display:grid;gap:16px;min-width:0}.request-create-kit .rck-summary>.bft-card{padding:24px;margin:0}
+.request-create-kit h2{margin:0 0 20px;font-size:20px}.request-create-kit h3{font-size:16px;line-height:1.4;margin:0 0 12px}.request-create-kit .rck-summary p{line-height:1.5;margin:8px 0 0}
+.request-create-kit .rck-summary-intro{background:var(--bft-blue,#052a77);color:white}.request-create-kit .rck-summary-intro .bft-caption{color:#d5e5ff}.request-create-kit .rck-summary-intro h2{color:white;margin:10px 0}
+.request-create-kit .ws-request-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.request-create-kit .ws-request-meta{margin:0 0 24px;padding:16px;background:#f4f6fa;border-radius:var(--bft-radius-sm,8px)}.request-create-kit dt{font-size:12px;color:#667085;margin-bottom:6px}.request-create-kit dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.request-create-kit .rck-info-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.request-create-kit .rck-readonly{display:block;min-height:44px;padding:11px 12px;background:#f2f4f8;border:1px solid #dce1ea;border-radius:8px;font-size:13px;overflow-wrap:anywhere}
+.request-create-kit .bft-field{min-width:0;margin:0 0 16px}.request-create-kit label,.request-create-kit .bft-label{display:block;font-weight:500;font-size:13px;margin:0 0 8px}.request-create-kit input:not([type=hidden]):not([type=checkbox]),.request-create-kit select,.request-create-kit textarea{width:100%;min-width:0;max-width:100%;border:1px solid #c8d0de;border-radius:var(--bft-radius-sm,8px);padding:11px 12px;min-height:44px;background:white;color:var(--bft-navy,#031845);font:inherit;font-size:14px}.request-create-kit input[readonly]{background:#f2f4f8;color:#596579}.request-create-kit input:focus,.request-create-kit select:focus,.request-create-kit textarea:focus{outline:2px solid var(--bft-blue-light,#cde3ff);outline-offset:1px}
+.request-create-kit .helptext,.request-create-kit .bft-caption{font-size:12px;line-height:1.5;color:#667085}.request-create-kit .helptext{margin-top:7px}.request-create-kit textarea{resize:vertical}.request-create-kit .errorlist{padding:10px 10px 10px 28px;background:var(--bft-red-tint,#fdecee);color:var(--bft-red-dark,#ad0100);border-radius:8px;font-size:13px;grid-column:1/-1}
+.request-create-kit .ws-position-list{display:grid;gap:20px;margin-bottom:20px}.request-create-kit .ws-position{min-width:0;margin:0;padding:20px;border:1px solid var(--rck-line);border-radius:var(--bft-radius-md,12px);background:#fff;position:relative}.request-create-kit .ws-position__legend{padding:0 10px;color:var(--bft-blue,#052a77);font-weight:600;font-size:15px}.request-create-kit .ws-position__remove{position:absolute;right:12px;top:-18px;background:white;padding:8px;min-height:32px}.request-create-kit .ws-position__remove svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}.request-create-kit .ws-position__amounts{grid-template-columns:repeat(3,minmax(0,1fr))}.request-create-kit .ws-position__components{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.request-create-kit .ws-position__group{padding:16px 0;border-top:1px solid #e8ebf1}.request-create-kit .ws-recipient-chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.request-create-kit .ws-recipient-chips button{border:1px solid #d5dfef;border-radius:6px;padding:7px;background:#eef3fc;color:#052a77}.request-create-kit details{border:1px solid #dce1ea;border-radius:8px;padding:12px}.request-create-kit summary{cursor:pointer;font-size:13px}.request-create-kit .ws-recipient-options{display:grid;gap:10px;max-height:220px;overflow:auto;padding:14px 0}.request-create-kit .ws-recipient-options label{display:flex;gap:8px;margin:0}.request-create-kit [data-position-delete]{font-size:12px}.request-create-kit [data-position-delete] label{display:inline}
+.request-create-kit .rck-actions .ws-inline-form{display:grid;gap:10px}.request-create-kit .rck-actions .bft-btn{width:100%;justify-content:center;white-space:normal}.request-create-kit .rck-actions button[value=submit]{grid-row:1}.request-create-kit .rck-summary ul{padding-left:20px}.request-create-kit .rck-summary li{margin:10px 0;font-weight:600}.request-create-kit [hidden]{display:none!important}.request-create-kit .rck-layout>input[type=hidden]{display:none}
+@media(max-width:1150px){.request-create-kit .rck-layout{grid-template-columns:minmax(0,1fr) 270px;gap:18px}.request-create-kit .rck-info-grid{grid-template-columns:1fr 1fr}.request-create-kit .ws-position__amounts{grid-template-columns:1fr 1fr}.request-create-kit .ws-position__amounts>[data-position-budget]{grid-column:1/-1}}
+@media(max-width:950px){.request-create-kit .rck-layout{grid-template-columns:1fr}.request-create-kit .rck-summary{position:static}.request-create-kit .rck-pagehead h1{font-size:26px}}
+@media(max-width:550px){.request-create-kit .rck-pagehead{flex-wrap:wrap}.request-create-kit .rck-main>.ws-request-section,.request-create-kit .rck-summary>.bft-card{padding:18px}.request-create-kit .ws-request-grid,.request-create-kit .ws-position__amounts,.request-create-kit .ws-position__components{grid-template-columns:1fr}.request-create-kit .ws-position{padding:16px}.request-create-kit .rck-layout{gap:16px}}
+</style>
+<div class="request-create-kit"><header class="rck-pagehead"><div>
+  <h1 class="bft-page-header__title" id="request-title">{% if entry.status == "rework" %}Доработка БФТ-{{ entry.pk }}{% elif entry %}Черновик БФТ-{{ entry.pk }}{% else %}Новая заявка{% endif %}</h1>
+  <p>Потребности подразделения в ресурсах</p></div>{% if not entry %}<a class="bft-btn bft-btn--ghost" href="{% url 'workspace-db:request-create' %}">Очистить</a>{% endif %}</header>
+  {% if return_reason %}<p>Причина возврата: {{ return_reason.comment }}</p>{% endif %}
+  {% if entry.status == "rework" %}<p>Последняя отправленная версия: {{ entry.version }}. Для исключения позиций отметьте их в форме и укажите причину. Если исключены все позиции, заявку проверит ДИТ.</p>{% endif %}
+  <form class="ws-db-form ws-request-form rck-layout" method="post" action="{{ form_url }}" aria-labelledby="request-title" data-db-request>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {{ form.revision }}
+    {{ form.revision.errors }}
+    {{ form.year.errors }}
+    <div class="rck-main"><section class="bft-card ws-request-section" aria-labelledby="request-info">
+      <h2 class="bft-h4" id="request-info">Основная информация</h2>
+      <div class="ws-request-grid rck-info-grid">
+        <div class="bft-field">{{ form.kind.as_field_group }}</div>
+        <div class="bft-field"><label>Целевой год</label><output class="rck-readonly" for="id_kind" data-current-year="{{ current_year|stringformat:'d' }}" data-annual-year="{{ annual_year|stringformat:'d' }}">{% if form.kind.value == "annual" %}{{ annual_year }}{% else %}{{ current_year }}{% endif %}</output></div>
+        <div class="bft-field"><label>Подразделение</label><div class="rck-readonly">{{ user.department.name }}</div></div>
+        <div class="bft-field">{{ form.title.as_field_group }}</div>
+        <div class="bft-field">
+          {{ form.contact.as_field_group }}
+          {% if entry.contact and not entry.contact_employee_id %}<p class="bft-caption">Ранее указан: {{ entry.contact }}</p>{% endif %}
+        </div>
+        <div class="bft-field">
+          {{ form.desired_date.label_tag }}
+          {{ form.desired_date }}
+          <div class="helptext" id="{{ form.desired_date.auto_id }}_helptext">{{ form.desired_date.help_text }}</div>
+          {{ form.desired_date.errors }}
+        </div>
+      </div>
+    </section>
+    {{ form.action.errors }}
+    {{ rows.management_form }}
+    {{ rows.non_form_errors }}
+    <section class="bft-card ws-request-section" aria-labelledby="request-resources">
+      <h2 class="bft-h4" id="request-resources">Ресурсы и объём</h2>
+      <div class="ws-position-list" data-db-rows>
+        {% for row in rows %}
+          {% include "workspace/db/request-create-kit.row.html" with fields=row number=forloop.counter %}
+        {% endfor %}
+      </div>
+      <template data-db-empty-row>
+        {% include "workspace/db/request-create-kit.row.html" with fields=rows.empty_form %}
+      </template>
+      <button class="bft-btn bft-btn--secondary" type="button" data-db-add-row hidden>Добавить позицию</button>
+      {% if entry.status == "rework" %}<div class="bft-field">{{ form.exclusion_reason.as_field_group }}</div>{% endif %}
+    </section>
+    <section class="bft-card ws-request-section" aria-labelledby="request-reason"><h2 class="bft-h4" id="request-reason">Обоснование</h2><div class="bft-field">{{ form.reason.as_field_group }}</div></section>
+    {% if entry.status != "rework" %}<button class="bft-btn bft-btn--secondary" type="submit" name="action" value="draft">Сохранить черновик</button>{% endif %}
+    </div><aside class="rck-summary"><section class="bft-card rck-summary-intro"><span class="bft-caption">Проверка перед отправкой</span><h2 class="bft-h4">Итоги заявки</h2><p>Проверьте состав позиций, получателей и обоснование.</p></section>
+  {% if estimates %}
+    <section aria-labelledby="estimates-title" class="bft-card">
+      <h2 id="estimates-title">Предварительный расчёт</h2>
+      {% if form.cleaned_data.kind != "release" %}
+        {% include "workspace/db/cost_totals.html" %}
+      {% endif %}
+      {% for estimate in estimates %}
+        <h3>{{ estimate.resource.name }} ({{ estimate.resource.unit }})</h3>
+        <p>Выделено: {{ estimate.allocated|default_if_none:"нет данных" }}.
+          Согласовано на год: {{ estimate.annual|default_if_none:"нет основания" }}.</p>
+        {% if form.cleaned_data.kind == "operational" %}
+          <p>К выдаче: {{ estimate.to_provide|default_if_none:"нет данных" }}.
+            На допсогласование: {{ estimate.additional|default_if_none:"не определено" }}.</p>
+          {% if estimate.resource.check_free_balance %}
+            <p>Свободный остаток: {{ estimate.balance|default_if_none:"неизвестен" }}.
+              Дефицит: {{ estimate.deficit|default_if_none:"не определён" }}.</p>
+          {% endif %}
+          <p>Стоимость дополнительной части: {{ estimate.additional_cost|default_if_none:"не рассчитана" }} {{ estimate.tariff.currency }}.</p>
+        {% endif %}
+        {% if estimate.below_current %}<p>Общий запрос меньше текущего выделения.</p>{% endif %}
+        {% if estimate.provided_cost is not None %}
+          <p>Оценка стоимости: {{ estimate.provided_cost }} {{ estimate.tariff.currency }}.
+            Ставка: {{ estimate.tariff.rate }} за {{ estimate.resource.unit }},
+            {% if estimate.tariff.billing_period == "year" %}за год{% else %}разово{% endif %}.
+            Источник: {{ estimate.tariff.source_ref }}.</p>
+        {% elif form.cleaned_data.kind != "release" %}
+          <p>Стоимость не рассчитана.</p>
+        {% endif %}
+      {% endfor %}
+    </section>
+  {% endif %}
+    {% if not estimates %}<section class="bft-card rck-empty"><h3>Стоимость и наличие</h3><p>Нажмите «Рассчитать», чтобы получить расчёт по введённым данным.</p></section>{% endif %}
+    <section class="bft-card rck-actions">    <div class="ws-inline-form">
+      <button class="bft-btn bft-btn--secondary" type="submit" name="action" value="preview">Рассчитать</button>
+      
+      <button class="bft-btn bft-btn--primary" type="submit" name="action" value="submit">{% if entry.status == "rework" %}Отправить повторно{% else %}Подать заявку{% endif %}</button>
+      
+    </div>
+<p class="bft-caption">Расчёт, сохранение и отправку выполняет сервер.</p></section></aside>
+  </form>
+  {{ catalog|json_script:"workspace-position-catalog" }}
+  {% if recipient_creation_token %}
+    <dialog class="bft-card ws-recipient-dialog" aria-labelledby="recipient-title" data-recipient-dialog>
+      <h2 id="recipient-title">Новый получатель</h2>
+      <p>Подразделение: {{ user.department.name }}</p>
+      <form class="ws-db-form" method="post" action="{% url 'workspace-db:employee-create' %}" data-recipient-create>
+        {% csrf_token %}
+        <input type="hidden" name="creation_token" value="{{ recipient_creation_token }}">
+        <div><label for="recipient-name">ФИО</label><input id="recipient-name" name="full_name" required maxlength="255" autofocus></div>
+        <p role="alert" data-recipient-error></p>
+        <div class="ws-inline-form">
+          <button class="bft-btn bft-btn--primary" type="submit">Добавить</button>
+          <button class="bft-btn bft-btn--ghost" type="button" data-recipient-cancel>Отмена</button>
+        </div>
+      </form>
+    </dialog>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="{% static 'workspace/db_request.js' %}" defer></script>{% endblock %}

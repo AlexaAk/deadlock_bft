@@ -1,0 +1,93 @@
+{% extends "workspace/db/base.html" %}
+{% load static workspace_ui %}
+
+{% block title %}Заявки подразделений{% endblock %}
+{% block content %}
+<style>
+.rl-kit{min-width:0}.rl-kit .bft-page-header__title{color:var(--bft-blue)}.rl-kit .bft-btn--primary{background:var(--bft-red);border-color:var(--bft-red);color:var(--bft-white);border-radius:var(--bft-radius-button)}.rl-kit .bft-btn--primary:hover{background:var(--bft-red-dark);border-color:var(--bft-red-dark)}.rl-kit .bft-btn--secondary{background:var(--bft-white);color:var(--bft-blue);border:1px solid var(--bft-blue);border-radius:var(--bft-radius-button)}.rl-kit .bft-btn--secondary:hover{background:var(--bft-gray-btn)}.rl-kit .bft-page-header{align-items:flex-start;margin-bottom:24px}.rl-kit .rl-subtitle{margin:8px 0 0;color:var(--bft-text-secondary)}
+.rl-kit .rl-panel{padding:24px;border:1px solid var(--bft-border);border-radius:var(--bft-radius-container);background:var(--bft-surface);margin:0 0 20px;box-shadow:none}
+.rl-kit .rl-filter{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}.rl-kit .rl-field{display:flex;flex-direction:column;gap:8px;width:260px;max-width:100%;font-weight:600}.rl-kit .rl-field select{width:100%;font-weight:400}.rl-kit .ws-list-count{padding:12px 16px;margin:20px 0 0;border-radius:var(--bft-radius-chip);background:var(--bft-success-bg);color:var(--bft-success);font-size:14px}.rl-kit .rl-table-title{font-size:20px;color:var(--bft-blue);margin:0 0 20px;font-weight:600}.rl-kit .bft-table{min-width:850px;width:100%;table-layout:fixed}.rl-kit .bft-table th,.rl-kit .bft-table td{padding:18px 16px;vertical-align:top;overflow-wrap:anywhere}.rl-kit .bft-table thead th{background:var(--bft-surface-section);font-size:13px;font-weight:600}.rl-kit .bft-table th:nth-child(1){width:29%}.rl-kit .bft-table th:nth-child(2){width:20%}.rl-kit .bft-table th:nth-child(3){width:19%}.rl-kit .bft-table th:nth-child(4){width:15%}.rl-kit .bft-table th:nth-child(5){width:17%}.rl-kit .rl-request-link{display:flex;flex-direction:column;gap:7px;line-height:1.4;text-decoration:none}.rl-kit .rl-request-id{font-size:12px;font-weight:500;color:var(--bft-text-secondary)}.rl-kit .rl-request-title{font-size:15px;font-weight:600;color:var(--bft-blue)}.rl-kit .rl-request-link:hover .rl-request-title{text-decoration:underline}.rl-kit .ws-category-tag{display:inline-block;padding:4px 8px;margin:0 4px 6px 0;background:var(--bft-gray-btn);color:var(--bft-blue);border-radius:var(--bft-radius-chip);font-size:12px;line-height:1.4}.rl-kit .bft-badge{white-space:normal;line-height:1.35}.rl-kit .rl-scroll{overflow:auto;max-width:100%;border:1px solid var(--bft-border);border-radius:12px}.rl-kit .rl-empty{padding:32px 16px;color:var(--bft-text-secondary);text-align:center}.rl-kit [hidden]{display:none!important}
+@media(max-width:600px){.rl-kit .rl-panel{padding:16px}.rl-kit .bft-page-header{gap:16px;flex-direction:column}.rl-kit .bft-page-header__actions{margin:0;width:100%}.rl-kit .bft-page-header__actions a{width:100%}.rl-kit .rl-filter{align-items:stretch}.rl-kit .rl-field{width:100%}.rl-kit .rl-filter button{width:100%}.rl-kit .rl-table-title{font-size:18px}.rl-kit .bft-page-header__title{font-size:28px}}
+</style>
+  <div class="ws-request-list rl-kit" data-request-list>
+    <header class="bft-page-header">
+      <div><h1 class="bft-page-header__title">Заявки подразделений</h1><p class="rl-subtitle">Отслеживайте статус потребностей и историю решений.</p></div>
+      {% if can_create %}
+        <div class="bft-page-header__actions">
+          <a class="bft-btn bft-btn--primary ws-list-action" href="{% url 'workspace-db:request-create' %}">Новая заявка</a>
+        </div>
+      {% endif %}
+    </header>
+    {% if not access_denied and not detail_missing %}<p class="bft-caption">В пределах доступа</p>{% endif %}
+    {% if detail_missing %}
+      <p class="bft-card rl-panel">Заявка не найдена или недоступна. <a href="{% url 'workspace-db:request-list' %}">К списку заявок</a></p>
+    {% elif access_denied %}
+      <p class="bft-card rl-panel" role="alert">Нет доступа к списку заявок.</p>
+    {% else %}
+      <div class="rl-body">
+<section class="rl-panel">
+        <search>
+          <form method="get" class="rl-filter" action="{% url 'workspace-db:request-list' %}" aria-label="Фильтр заявок" data-request-list-filter>
+            <div class="rl-field"><label for="request-status">Статус заявки</label>
+            <select class="bft-select" name="status" id="request-status"{% if filter_error %} aria-invalid="true" aria-describedby="request-filter-error"{% endif %}>
+              <option value="">Все статусы</option>
+              {% for value, label in statuses %}
+                <option value="{{ value }}"{% if status == value %} selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select></div>
+            <button class="bft-btn bft-btn--secondary ws-list-action" type="submit">Показать</button>
+          </form>
+        </search>
+</section>
+        <p role="status" data-request-list-loading hidden>Загружаем заявки…</p>
+        <div data-request-list-result class="rl-panel">
+          {% if filter_error %}
+            <p id="request-filter-error" role="alert">Неизвестный статус заявки. Выберите значение из списка.</p>
+          {% elif load_error %}
+            <p role="alert">Не удалось загрузить список заявок.</p>
+            <a class="bft-btn bft-btn--secondary" data-request-list-retry href="{% url 'workspace-db:request-list' %}{% if status %}?status={{ status|urlencode }}{% endif %}">Повторить запрос</a>
+          {% else %}
+            <p class="bft-caption ws-list-count">Найдено: {{ found }}</p>
+<h2 class="rl-table-title" style="margin-top:24px">Найденные заявки</h2>
+            {% if rows %}
+              <div class="bft-table-scroll ws-list-scroll rl-scroll" tabindex="0" role="region" aria-label="Таблица заявок подразделений">
+                <table class="bft-table">
+                  <thead><tr>
+                    <th scope="col">Заявка</th>
+                    <th scope="col">Подразделение</th>
+                    <th scope="col">Категории ресурсов</th>
+                    <th scope="col">Вид заявки</th>
+                    <th scope="col">Статус</th>
+                  </tr></thead>
+                  <tbody>
+                    {% for row in rows %}
+                      <tr>
+                        <th scope="row"><a class="rl-request-link" href="{% url 'workspace-db:request-detail' row.entry.pk %}">
+                          <span class="rl-request-id">БФТ-{{ row.entry.pk }}</span><span class="rl-request-title">{{ row.entry.title|default:"Название не указано" }}</span>
+                        </a></th>
+                        <td>{{ row.entry.department.name }}</td>
+                        <td>
+                          {% for category in row.categories %}
+                            <span class="ws-category-tag">{{ category.name }}</span>
+                          {% empty %}—{% endfor %}
+                        </td>
+                        <td>{% if row.entry.kind == "annual" %}Годовая <span class="bft-caption">Осенний бюджет</span>{% elif row.entry.kind == "operational" %}Предоставление{% elif row.entry.kind == "release" %}Освобождение{% else %}—{% endif %}</td>
+                        <td><span class="bft-badge bft-badge--{{ row.status_label|status_tone }}">{{ row.status_label }}</span></td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% elif status %}
+              <p>Нет заявок с таким статусом. <a href="{% url 'workspace-db:request-list' %}">Все статусы</a></p>
+            {% else %}
+              <p>Заявок пока нет.</p>
+            {% endif %}
+          {% endif %}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}
+
+{% block scripts %}<script src="{% static 'workspace/request_list.js' %}" defer></script>{% endblock %}

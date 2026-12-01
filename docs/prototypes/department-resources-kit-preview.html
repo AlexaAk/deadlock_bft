@@ -1,0 +1,139 @@
+
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ресурсы отделов · БФТ</title>
+  <link rel="stylesheet" href="../design-system/bft.css">
+  <link rel="stylesheet" href="../../backend/workspace/static/workspace/workspace.css">
+</head>
+<body class="bft-app"><div style="padding:10px 24px;background:#fff4e5;color:#694000;font-size:13px">ПРЕВЬЮ · синтетические данные · формы и навигация не отправляют запросы</div>
+  <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></symbol>
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11Z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9L9.2 3.9A2 2 0 0 0 7.5 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></symbol>
+    <symbol id="i-building" viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4v18M19 21V11l-7-4"/><path d="M9 9v.01M9 13v.01M9 17v.01M15 13v.01M15 17v.01"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M20 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"/><path d="M16 13h2"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1"/><rect x="3" y="13" width="18" height="7" rx="1"/><path d="M7 7h.01M7 16h.01"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.88l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09A1.7 1.7 0 0 0 15 4.6a1.7 1.7 0 0 0 1.88-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.12.6.6 1.06 1.2 1.1H21a2 2 0 1 1 0 4h-.09A1.7 1.7 0 0 0 19.4 15Z"/></symbol>
+  </svg>
+
+  <header class="bft-topbar">
+    <a class="bft-brand" href="/workspace/">
+      <span class="bft-brand__mark">БФТ</span>
+      <span class="bft-brand__text">Ресурсы бизнеса</span>
+    </a>
+    <div class="bft-topbar__spacer"></div>
+    
+  
+    <form class="ws-db-account" method="post" action="/workspace/logout/" aria-label="Учётная запись">
+      <input type="hidden" name="csrfmiddlewaretoken" value="fwv6H2UXQUJHhRa5M3Su6JZu0OT8CqWsFEK1aQLhHiXGWPBHoDl9lMlGFqRfTIpj">
+      
+      <span class="ws-db-account__identity">
+        <strong>Анна Иванова</strong>
+        <span class="bft-caption">Ответственный подразделения, Сотрудник ДИТ</span>
+      </span>
+      <button class="bft-btn bft-btn--ghost bft-btn--sm" type="submit">Выйти</button>
+    </form>
+  
+
+    
+      <a class="bft-btn bft-btn--ghost bft-btn--sm" href="/">На главную</a>
+    
+  </header>
+
+  <div class="bft-shell">
+    
+    <aside class="bft-sidebar" id="workspace-nav" data-bft-sidebar aria-label="Разделы workspace">
+      
+  
+    
+    <nav class="bft-nav">
+      <a class="bft-nav__item" href="/workspace/">Сводка</a>
+      <a class="bft-nav__item" href="/workspace/requests/new/">Создание обращения</a>
+      <a class="bft-nav__item" href="/workspace/requests/">Список заявок</a>
+      <a class="bft-nav__item" href="/workspace/resources/" aria-current="page">Ресурсы</a>
+      
+      <a class="bft-nav__item" href="/workspace/users/">Пользователи</a>
+    </nav>
+  
+
+    </aside>
+    <div class="bft-sidebar-backdrop" data-bft-sidebar-backdrop></div>
+    
+
+    <main class="bft-main">
+      <div class="bft-page">
+        
+        <button class="bft-btn bft-btn--secondary bft-btn--sm bft-sidebar-toggle" type="button" data-bft-sidebar-toggle aria-expanded="false" aria-controls="workspace-nav">
+          <svg aria-hidden="true" style="width:1rem;height:1rem"><use href="#i-menu"></use></svg>
+          Меню
+        </button>
+        
+
+        
+
+        
+
+        
+        
+<style>
+.dr{color:var(--bft-ink)}.dr h1{font-size:clamp(28px,3vw,38px);color:var(--bft-blue);margin:0 0 8px}.dr h2{font-size:21px;margin:0 0 8px}.dr p{margin:8px 0;line-height:1.55}.dr .dr-head{display:flex;align-items:start;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:24px}.dr .dr-tabs{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px}.dr .dr-toolbar{display:flex;gap:18px;align-items:end;flex-wrap:wrap}.dr .dr-filter{display:flex;gap:10px;align-items:end;flex-wrap:wrap}.dr label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}.dr .bft-card{padding:24px;border:1px solid var(--bft-gray-border);box-shadow:none;margin:0 0 24px;min-width:0}.dr .dr-intro{background:var(--bft-gray-section);border-radius:16px;padding:16px 20px;margin:20px 0 24px;font-size:14px}.dr .dr-muted{font-size:13px;color:var(--bft-muted-text)}.dr .bft-table-scroll{overflow:auto;max-width:100%}.dr table{width:100%;min-width:760px;font-size:14px}.dr td,.dr th{padding:17px 14px;vertical-align:top}.dr td small,.dr th small{display:block;font-size:12px;font-weight:400;color:var(--bft-muted-text);margin-top:5px}.dr .dr-quantity{font-size:19px;font-weight:600;color:var(--bft-blue)}.dr .dr-state{display:inline-block;border:1px solid var(--bft-gray-border);border-radius:6px;padding:4px 8px;font-size:12px;color:var(--bft-muted-text)}.dr .dr-dept{background:var(--bft-gray-section)}.dr .dr-dept th{font-size:16px;color:var(--bft-blue)}.dr .dr-empty{text-align:center;padding:35px;color:var(--bft-muted-text)}.dr .dr-vm table{min-width:560px}.dr .dr-vm summary{cursor:pointer;font-size:20px;font-weight:600;color:var(--bft-blue);padding:4px 0 20px}.dr button:disabled{opacity:.55;cursor:not-allowed}.dr .dr-actions{display:flex;gap:10px;flex-wrap:wrap}.dr .dr-zero{color:var(--bft-blue)}@media(max-width:760px){.dr .bft-card{padding:16px}.dr .dr-toolbar,.dr .dr-filter{align-items:stretch;width:100%}.dr .dr-filter>div{flex:1;min-width:130px}.dr .dr-toolbar>div{width:100%}.dr .dr-head{gap:14px}.dr .dr-actions{width:100%}.dr .dr-actions button{width:100%}.dr .dr-intro{padding:14px}.dr h1{font-size:28px}}
+</style>
+<div class="dr">
+<header class="dr-head"><div><div class="bft-caption">Учёт выделенных ресурсов</div><h1>Ресурсы отделов</h1><p class="dr-muted">Подразделения и ресурсы в пределах вашего доступа</p></div><div class="dr-actions"><button class="bft-btn bft-btn--secondary" type="button" disabled title="В текущем приложении нет формы сохранения состояния">Указать текущее состояние</button></div></header>
+<div class="dr-tabs" aria-label="Виды ресурсов"><span class="bft-btn bft-btn--primary" aria-current="page">По подразделениям</span><button class="bft-btn bft-btn--secondary" type="button" disabled title="Общий обзор компании не предоставляется текущим сервером">Общий пул компании</button></div>
+<section class="bft-card" aria-label="Фильтры"><div class="dr-toolbar"><search><form class="dr-filter" method="get" action="/workspace/resources/"><div><label for="resource-year">Год согласования</label><input class="bft-input" type="number" id="resource-year" name="year" min="2000" max="2100" value="2026" required></div><button class="bft-btn bft-btn--secondary" type="submit">Применить</button></form></search><div><label for="dr-department">Подразделение</label><select class="bft-select" id="dr-department"><option value="">Все доступные</option></select></div></div></section>
+<div class="dr-intro">Год относится только к согласованному объёму. Текущее выделение и свободный пул показаны по последним доступным данным. Свободный пул — общий остаток ресурса, а не остаток лимита отдела; повторяющиеся значения не суммируются.</div>
+<section class="bft-card" aria-labelledby="dr-table-title"><h2 id="dr-table-title">Ресурсы подразделений</h2><p class="dr-muted">Натуральные объёмы учитываются отдельно по каждой единице измерения.</p><div class="bft-table-scroll" tabindex="0" role="region" aria-labelledby="dr-table-title"><table class="bft-table"><thead><tr><th scope="col">Категория / объект</th><th scope="col">Единица</th><th scope="col">Согласовано на 2026 год</th><th scope="col">Выделено сейчас</th><th scope="col">Свободный пул ресурса</th></tr></thead><tbody>
+
+<tr class="dr-dept" data-department="1" data-department-name="Учебный отдел А"><th colspan="5" scope="rowgroup">Учебный отдел А</th></tr>
+<tr data-department="1" data-department-name="Учебный отдел А"><th scope="row">Ноутбук<small>Оборудование</small></th><td>шт.</td><td><span class="dr-quantity">7</span></td><td><span class="dr-quantity">5</span><small>Базовый срез: 01.12.2026 10:00</small></td><td><span class="dr-state">Не применяется</span></td></tr>
+
+
+<tr data-department="1" data-department-name="Учебный отдел А"><th scope="row">Лицензия редактора<small>Лицензии</small></th><td>лиц.</td><td><span class="dr-quantity">10</span></td><td><span class="dr-quantity">7</span><small>Базовый срез: 01.12.2026 10:00</small></td><td><span class="dr-state">Не применяется</span></td></tr>
+
+
+<tr data-department="1" data-department-name="Учебный отдел А"><th scope="row">vCPU<small>Виртуализация</small></th><td>vCPU</td><td><span class="dr-quantity">10</span></td><td><span class="dr-quantity">8</span><small>Базовый срез: 01.12.2026 10:00</small></td><td><span class="dr-quantity">40</span><small>Базовый срез: 01.12.2026 10:00</small></td></tr>
+
+
+<tr data-department="1" data-department-name="Учебный отдел А"><th scope="row">RAM<small>Виртуализация</small></th><td>ГБ</td><td><span class="dr-quantity">40</span></td><td><span class="dr-quantity">32</span><small>Базовый срез: 01.12.2026 10:00</small></td><td><span class="dr-quantity">160</span><small>Базовый срез: 01.12.2026 10:00</small></td></tr>
+
+
+<tr data-department="1" data-department-name="Учебный отдел А"><th scope="row">HDD<small>Виртуализация</small></th><td>ГБ</td><td><span class="dr-quantity">250</span></td><td><span class="dr-quantity">200</span><small>Базовый срез: 01.12.2026 10:00</small></td><td><span class="dr-quantity">1400</span><small>Базовый срез: 01.12.2026 10:00</small></td></tr>
+
+<tr class="dr-dept" data-department="2" data-department-name="Учебный отдел Б"><th colspan="5" scope="rowgroup">Учебный отдел Б</th></tr>
+<tr data-department="2" data-department-name="Учебный отдел Б"><th scope="row">vCPU<small>Виртуализация</small></th><td>vCPU</td><td><span class="dr-quantity">20</span></td><td><span class="dr-quantity">16</span><small>Базовый срез: 01.12.2026 10:00</small></td><td><span class="dr-quantity">40</span><small>Базовый срез: 01.12.2026 10:00</small></td></tr>
+
+</tbody></table></div></section>
+<section class="bft-card dr-vm"><details open><summary>Текущие виртуальные машины вашего подразделения</summary><p class="dr-muted">Текущая конфигурация, без планируемых изменений.</p><div class="bft-table-scroll" tabindex="0" role="region" aria-label="Текущие виртуальные машины"><table class="bft-table"><thead><tr><th scope="col">Имя ВМ</th><th scope="col">vCPU</th><th scope="col">RAM, ГБ</th><th scope="col">HDD, ГБ</th></tr></thead><tbody><tr><th scope="row">DEMO-A-APP</th><td>8</td><td>32</td><td>200</td></tr></tbody></table></div></details></section>
+<p class="dr-muted">Форма ручного ввода состояния и общий обзор компании пока не подключены. Денежные суммы и ожидаемые изменения здесь не рассчитываются.</p>
+</div>
+
+      </div>
+    </main>
+  </div>
+
+  <script src="../design-system/bft.js"></script>
+  <script src="../../backend/workspace/static/workspace/workspace.js"></script>
+  <script>(()=>{const select=document.getElementById('dr-department'),rows=[...document.querySelectorAll('.dr [data-department]')],names=new Map();rows.forEach(r=>names.set(r.dataset.department,r.dataset.departmentName));names.forEach((name,id)=>{const o=document.createElement('option');o.value=id;o.textContent=name;select.append(o)});select.addEventListener('change',()=>rows.forEach(r=>{r.hidden=!!select.value&&r.dataset.department!==select.value}));})();</script>
+<script>document.addEventListener("submit",e=>{e.preventDefault();alert("Отдельное превью: запрос не отправлен.")});document.addEventListener("click",e=>{const a=e.target.closest("a");if(a&&a.getAttribute("href").startsWith("/")){e.preventDefault()}});</script><script src="department-resources-kit-preview.js"></script></body>
+</html>
+
