@@ -15,6 +15,7 @@ from core.models import (
     Resource,
     ResourceBalance,
     Tariff,
+    VirtualMachine,
 )
 
 
@@ -23,11 +24,15 @@ class DemoSeedTests(TestCase):
         call_command("seed_workspace_catalog_demo", stdout=StringIO())
         self.assertEqual(Department.objects.count(), 5)
         self.assertEqual(AppUser.objects.count(), 11)
-        self.assertEqual(Resource.objects.count(), 36)
-        self.assertEqual(Allocation.objects.count(), 14)
-        self.assertEqual(AnnualLimit.objects.filter(year=2026).count(), 9)
+        self.assertEqual(Resource.objects.count(), 40)
+        self.assertEqual(VirtualMachine.objects.count(), 10)
+        self.assertEqual(AnnualLimit.objects.filter(year=2026).count(), 15)
         self.assertEqual(ResourceBalance.objects.count(), 4)
         self.assertEqual(Tariff.objects.count(), 21)
+        self.assertEqual(
+            Resource.objects.get(name="Демо: Ноутбук Aquarius").parent.name,
+            "Демо: Ноутбук",
+        )
         self.assertEqual(
             ResourceBalance.objects.get(resource__name="Демо: vCPU").quantity, 8
         )
@@ -41,11 +46,13 @@ class DemoSeedTests(TestCase):
         self.assertEqual(
             Allocation.objects.get(
                 resource__name="Демо: Защита WAF",
-                department__name="Демо: Дирекция заказных разработок",
+                department__name="Дирекция заказных разработок",
             ).quantity,
             5,
         )
         author = AppUser.objects.get(username="workspace-demo-dev-applicant")
+        self.assertEqual(len(author.display_name.split()), 3)
+        self.assertEqual(author.department.name, "Дирекция заказных разработок")
         self.assertTrue(author.roles.filter(code=APPLICANT).exists())
         self.assertTrue(author.roles.filter(code=DEPARTMENT_MANAGER).exists())
         self.assertTrue(
@@ -74,7 +81,7 @@ class DemoSeedTests(TestCase):
         self.assertEqual(balance.quantity, 7)
         self.assertEqual(employee.full_name, "Изменённое учебное имя")
         self.assertEqual(Employee.objects.count(), count)
-        self.assertEqual(Resource.objects.count(), 36)
+        self.assertEqual(Resource.objects.count(), 40)
         entry = Request.objects.get()
         self.assertEqual(Department.objects.count(), 5)
         self.assertEqual(entry.status, RequestStatus.ON_REVIEW)

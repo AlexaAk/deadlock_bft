@@ -6,6 +6,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from core.access import APPLICANT, DIT, IT_DIRECTOR, has_role
+from core.management.commands.seed_workspace_demo import CONTROL_ACCOUNTS
 from core.models import (
     AppUser,
     Department,
@@ -27,26 +28,26 @@ class Command(BaseCommand):
     @transaction.atomic
     def handle(self, *args, **options):
         call_command("seed_workspace_catalog_demo", stdout=self.stdout)
-        department = Department.objects.get(name="Демо: Дирекция ИТ")
+        department = Department.objects.get(name="Дирекция ИТ")
         # Старые демо-базы могут содержать назначенных участников в «Демо: ДИТ».
         legacy_department = Department.objects.filter(name="Демо: ДИТ").first()
         author = AppUser.objects.get(username="workspace-demo-a")
-        if author.department.name != "Демо: подразделение A" or not has_role(
+        if author.department.name != CONTROL_ACCOUNTS["a"][0] or not has_role(
             author, APPLICANT
         ):
             raise CommandError("Логин workspace-demo-a уже занят другой записью.")
         users = {}
-        for field, role_code, name in (
-            ("reviewer", DIT, "Проверяющий ДИТ"),
-            ("approver", IT_DIRECTOR, "ИТ-директор"),
-            ("executor", DIT, "Исполнитель ДИТ"),
+        for field, role_code, name, full_name in (
+            ("reviewer", DIT, "Проверяющий ДИТ", "Фёдоров Николай Иванович"),
+            ("approver", IT_DIRECTOR, "ИТ-директор", "Сидорова Ольга Владимировна"),
+            ("executor", DIT, "Исполнитель ДИТ", "Мельников Алексей Борисович"),
         ):
             role, _ = Role.objects.get_or_create(
                 code=role_code, defaults={"name": name}
             )
             actor, created = AppUser.objects.get_or_create(
                 username=f"workspace-demo-{field}",
-                defaults={"department": department, "display_name": f"Демо: {name}"},
+                defaults={"department": department, "display_name": full_name},
             )
             if created:
                 actor.set_unusable_password()
@@ -56,6 +57,9 @@ class Command(BaseCommand):
                 actor, role_code
             ):
                 raise CommandError(f"Демонстрационный логин занят: {actor.username}.")
+            if actor.display_name == f"Демо: {name}":
+                actor.display_name = full_name
+                actor.save(update_fields=["display_name"])
             users[field] = actor
         year = target_year(RequestKind.OPERATIONAL)
         resource = Resource.objects.get(
@@ -86,6 +90,7 @@ class Command(BaseCommand):
                     "kind": RequestKind.OPERATIONAL,
                     "year": year,
                     "contact": "",
+                    "title": "Лицензии Нейрошлюза для финансового департамента",
                     "reason": REASON,
                 },
                 [

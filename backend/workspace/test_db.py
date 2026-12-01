@@ -13,12 +13,15 @@ from core.models import (
     AppUser,
     Category,
     Department,
+    Employee,
     Request,
     RequestEvent,
     Resource,
     ResourceBalance,
+    ResourceFormRole,
     Role,
     Tariff,
+    VirtualMachine,
 )
 
 
@@ -54,7 +57,6 @@ class DatabaseWorkspaceTests(TestCase):
         return {
             "kind": "provide",
             "year": str(year + (overrides.get("kind") == "annual")),
-            "contact": "Тестовый контакт",
             "reason": "Причина закупки",
             "action": "submit",
             "rows-TOTAL_FORMS": "1",
@@ -64,6 +66,125 @@ class DatabaseWorkspaceTests(TestCase):
             "rows-0-basis": "additional",
             **overrides,
         }
+
+    def test_request_metadata_is_saved_and_contact_is_scoped(self):
+        coworker = Employee.objects.create(
+            department=self.author.department, full_name="Петрова Анна Ильинична"
+        )
+        outsider = Employee.objects.create(
+            department=self.outsider.department, full_name="Другой сотрудник"
+        )
+        self.client.force_login(self.author)
+        url = "/workspace/requests/new/"
+        page = self.client.get(url)
+        self.assertContains(page, 'name="contact"')
+        self.assertContains(page, coworker.full_name)
+        self.assertNotContains(page, outsider.full_name)
+        payload = self.payload(title="Ноутбук для проекта", desired_date="2027-03-15")
+        denied = self.client.post(url, {**payload, "contact": outsider.pk})
+        self.assertEqual(denied.status_code, 200)
+        self.assertFalse(Request.objects.exists())
+
+        response = self.client.post(url, {**payload, "contact": coworker.pk})
+        self.assertEqual(response.status_code, 302)
+        entry = Request.objects.get()
+        self.assertEqual(entry.title, "Ноутбук для проекта")
+        self.assertEqual(entry.desired_date, date(2027, 3, 15))
+        self.assertEqual(entry.contact, coworker.full_name)
+        self.assertEqual(
+            entry.events.last().after_data["contact_employee_id"], coworker.pk
+        )
+        self.assertContains(self.client.get(response.url), entry.title)
+        self.assertContains(self.client.get("/workspace/requests/"), entry.title)
+
+    def test_variant_and_quarter_survive_a_draft_round_trip(self):
+        self.client.force_login(self.author)
+        url = "/workspace/requests/new/"
+        parent = Resource.objects.create(
+            category=self.resource.category,
+            name="Ноутбук",
+            unit="шт.",
+            has_variants=True,
+        )
+        self.resource.parent = parent
+        self.resource.save()
+        payload = self.payload(
+            action="draft",
+            **{
+                "rows-0-category": self.resource.category_id,
+                "rows-0-object": parent.pk,
+                "rows-0-quarter": "2",
+            },
+        )
+        unrelated = Resource.objects.create(
+            category=self.resource.category, name="Монитор", unit="шт."
+        )
+        rejected = self.client.post(url, {**payload, "rows-0-object": unrelated.pk})
+        self.assertIn("resource", rejected.context["rows"].forms[0].errors)
+        self.assertFalse(Request.objects.exists())
+
+        response = self.client.post(url, payload)
+        self.assertEqual(response.status_code, 302)
+        entry = Request.objects.get()
+        self.assertEqual(entry.items.get().components.get().resource, self.resource)
+        self.assertEqual(entry.items.get().form_data["quarter"], "2")
+        page = self.client.get(f"/workspace/requests/{entry.pk}/edit/")
+        self.assertEqual(page.context["rows"].forms[0]["quarter"].value(), "2")
+
+    def test_partial_vm_release_has_one_position_and_checks_final_configuration(self):
+        category = Category.objects.create(code="vm", name="Виртуализация")
+        resources = []
+        for role in (
+            ResourceFormRole.VM_CPU,
+            ResourceFormRole.VM_RAM,
+            ResourceFormRole.VM_HDD,
+        ):
+            resource = Resource.objects.create(
+                category=category, name=role.label, unit=role.label, form_role=role
+            )
+            Allocation.objects.create(
+                department=self.author.department, resource=resource, quantity=40
+            )
+            resources.append(resource)
+        machine = VirtualMachine.objects.create(
+            department=self.author.department, name="test-vm", vcpu=2, ram=4, hdd=40
+        )
+        foreign = VirtualMachine.objects.create(
+            department=self.outsider.department,
+            name="foreign-vm",
+            vcpu=2,
+            ram=4,
+            hdd=40,
+        )
+        self.client.force_login(self.author)
+        url = "/workspace/requests/new/"
+        payload = self.payload(
+            kind="release",
+            **{
+                "rows-0-resource": resources[0].pk,
+                "rows-0-virtual_machine": machine.pk,
+                "rows-0-vcpu": "",
+                "rows-0-ram": "4",
+                "rows-0-hdd": "10",
+            },
+        )
+        self.assertEqual(self.client.post(url, payload).status_code, 200)
+        self.assertFalse(Request.objects.exists())
+        payload["rows-0-ram"] = "2"
+        rejected = self.client.post(
+            url, {**payload, "rows-0-virtual_machine": foreign.pk}
+        )
+        self.assertIn("virtual_machine", rejected.context["rows"].forms[0].errors)
+        self.assertFalse(Request.objects.exists())
+        self.assertEqual(self.client.post(url, payload).status_code, 302)
+        item = Request.objects.get().items.get()
+        self.assertEqual(item.virtual_machine, machine)
+        self.assertEqual(
+            dict(item.components.values_list("resource__form_role", "requested_qty")),
+            {"vm_ram": Decimal(2), "vm_hdd": Decimal(10)},
+        )
+        machine.refresh_from_db()
+        self.assertEqual((machine.vcpu, machine.ram, machine.hdd), (2, 4, 40))
 
     def test_login_submit_and_read_from_another_session(self):
         self.assertRedirects(

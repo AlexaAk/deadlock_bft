@@ -1,9 +1,12 @@
+from collections import defaultdict
+
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
 from core.access import require_applicant
 from core.models import (
+    Employee,
     Request,
     RequestAction,
     RequestComponent,
@@ -12,8 +15,10 @@ from core.models import (
     RequestKind,
     RequestStatus,
     Resource,
+    VirtualMachine,
 )
-from core.services.estimates import estimate_component
+from core.services.estimates import estimate_positions
+from core.services.virtual_machines import configuration_after
 
 
 class DraftConflict(Exception):
@@ -67,12 +72,29 @@ def save_request(actor, data, rows, entry=None):
             if previous is None:
                 raise DraftConflict
             before = {**previous.after_data, "status": RequestStatus.REWORK}
-            new_resources = {row["resource"].pk for row in rows}
-            excluded = list(
-                entry.items.filter(submission_version=entry.version).exclude(
-                    components__resource_id__in=new_resources
+            identities = {
+                position_identity(
+                    row.get("virtual_machine"),
+                    row.get("form_data", {}),
+                    [
+                        component["resource"].pk
+                        for component in row.get("components", [row])
+                    ],
                 )
-            )
+                for row in rows
+            }
+            excluded = [
+                item
+                for item in entry.items.filter(
+                    submission_version=entry.version
+                ).prefetch_related("components")
+                if position_identity(
+                    item.virtual_machine,
+                    item.form_data,
+                    [component.resource_id for component in item.components.all()],
+                )
+                not in identities
+            ]
             if excluded and not data.get("exclusion_reason"):
                 raise ValidationError("Укажите причину исключения позиций.")
         else:
@@ -86,30 +108,108 @@ def save_request(actor, data, rows, entry=None):
     entry.year = target_year(entry.kind)
     if data["year"] != entry.year:
         raise DraftConflict
-    entry.contact = data["contact"]
+    entry.title = data.get("title", entry.title)
+    entry.desired_date = data.get("desired_date", entry.desired_date)
+    contact = data.get("contact")
+    if isinstance(contact, Employee):
+        if contact.department_id != entry.department_id:
+            raise PermissionDenied
+        entry.contact_employee = contact
+        entry.contact = contact.full_name
+    elif entry.contact_employee_id:
+        entry.contact_employee = None
+        entry.contact = ""
+    elif isinstance(contact, str):
+        entry.contact = contact
+    component_rows = [
+        (index, component)
+        for index, row in enumerate(rows)
+        for component in row.get("components", [row])
+    ]
+    resource_ids = {
+        key
+        for _, component in component_rows
+        for key in (component["resource"].pk, component["resource"].parent_id)
+        if key is not None
+    }
     resources = {
         row.pk: row
         for row in Resource.objects.select_for_update()
-        .filter(pk__in=[row["resource"].pk for row in rows], is_active=True)
+        .filter(pk__in=resource_ids, is_active=True)
         .order_by("pk")
     }
-    checked_rows = []
-    for index, row in enumerate(rows):
-        resource = resources.get(row["resource"].pk)
-        if resource is None:
+    normalized = [[] for _ in rows]
+    for index, component in component_rows:
+        resource = resources.get(component["resource"].pk)
+        if resource is None or (
+            resource.parent_id and resource.parent_id not in resources
+        ):
             raise UnavailableResource(index)
-        checked_rows.append({**row, "resource": resource})
-    rows = checked_rows
-    estimates = [
-        estimate_component(entry.department_id, entry.kind, entry.year, row)
-        for row in rows
-    ]
+        normalized[index].append({**component, "resource": resource})
+    estimates = list(
+        estimate_positions(
+            entry.department_id,
+            entry.kind,
+            entry.year,
+            [{"components": group} for group in normalized],
+        )
+    )
     if submitted and entry.kind == RequestKind.RELEASE:
-        for index, (row, estimate) in enumerate(zip(rows, estimates, strict=True)):
-            if estimate.allocated is None or row["quantity"] > estimate.allocated:
+        requested = defaultdict(int)
+        for index, (components, components_estimates) in enumerate(
+            zip(normalized, estimates, strict=True)
+        ):
+            for component, estimate in zip(
+                components, components_estimates, strict=True
+            ):
+                resource_id = component["resource"].pk
+                requested[resource_id] += component["quantity"]
+                if (
+                    estimate.allocated is not None
+                    and requested[resource_id] <= estimate.allocated
+                ):
+                    continue
                 raise InvalidRelease(
                     index, "Нужно подтверждённое выделение такого объёма."
                 )
+
+    machine_ids = {
+        row["virtual_machine"].pk for row in rows if row.get("virtual_machine")
+    }
+    machines = {
+        machine.pk: machine
+        for machine in VirtualMachine.objects.select_for_update()
+        .filter(pk__in=machine_ids, department_id=entry.department_id)
+        .order_by("pk")
+    }
+    if machines.keys() != machine_ids:
+        raise PermissionDenied
+    for index, row in enumerate(rows):
+        machine = row.get("virtual_machine")
+        name = row.get("form_data", {}).get("vm_name")
+        if machine or name:
+            if machine:
+                machine = machines[machine.pk]
+            if (
+                name
+                and VirtualMachine.objects.filter(
+                    department_id=entry.department_id, name=name
+                ).exists()
+            ):
+                raise InvalidRelease(
+                    index, "В подразделении уже есть ВМ с таким именем."
+                )
+            try:
+                configuration_after(
+                    machine,
+                    {
+                        component["resource"].form_role: component["quantity"]
+                        for component in normalized[index]
+                    },
+                    release=entry.kind == RequestKind.RELEASE,
+                )
+            except ValidationError as error:
+                raise InvalidRelease(index, error.messages[0]) from error
 
     if submitted:
         entry.status = RequestStatus.ON_REVIEW
@@ -118,58 +218,33 @@ def save_request(actor, data, rows, entry=None):
     if existing and not rework:
         entry.items.all().delete()
     snapshot = []
-    for row, estimate in zip(rows, estimates, strict=True):
-        resource = row["resource"]
+    for row, components, components_estimates in zip(
+        rows, normalized, estimates, strict=True
+    ):
         item = RequestItem.objects.create(
             request=entry,
-            category_id=resource.category_id,
+            category_id=row["resource"].category_id,
             reason=data["reason"],
             status=entry.status,
             submission_version=entry.version,
+            form_data=row.get("form_data", {}),
+            virtual_machine=row.get("virtual_machine"),
         )
         recipients = list(row.get("recipients", ()))
         if recipients:
             item.recipients.set(recipients)
-        component = RequestComponent.objects.create(
-            item=item,
-            resource=resource,
-            requested_qty=row["quantity"],
-            quantity_basis=row["basis"],
-            **estimate.component_fields(),
-        )
-        snapshot.append(
-            {
-                "resource_id": resource.pk,
-                "component_id": component.pk,
-                "quantity": str(row["quantity"]),
-                "basis": row["basis"],
-                "reason": item.reason,
-                "recipients": [
-                    {"id": person.pk, "name": person.full_name} for person in recipients
-                ],
-                "unit": resource.unit,
-                "allocated": _decimal_snapshot(estimate.allocated),
-                "annual": _decimal_snapshot(estimate.annual),
-                "to_provide": _decimal_snapshot(estimate.to_provide),
-                "additional": _decimal_snapshot(estimate.additional),
-                "balance": _decimal_snapshot(estimate.balance),
-                "deficit": _decimal_snapshot(estimate.deficit),
-                "tariff_id": component.tariff_id,
-                "tariff_rate": _decimal_snapshot(component.tariff_rate),
-                "tariff_currency": component.tariff_currency,
-                "tariff_period": component.tariff_period,
-                "tariff_source": estimate.tariff.source_ref if estimate.tariff else "",
-                "provided_cost": _decimal_snapshot(estimate.provided_cost),
-                "additional_cost": _decimal_snapshot(estimate.additional_cost),
-            }
-        )
+        for component, estimate in zip(components, components_estimates, strict=True):
+            snapshot.append(save_component(item, component, estimate, recipients))
     after = {
         "status": entry.status,
         "version": entry.version,
         "kind": entry.kind,
         "year": entry.year,
         "department_id": entry.department_id,
+        "title": entry.title,
+        "desired_date": entry.desired_date.isoformat() if entry.desired_date else None,
         "contact": entry.contact,
+        "contact_employee_id": entry.contact_employee_id,
         "components": snapshot,
     }
     if not existing:
@@ -201,6 +276,51 @@ def save_request(actor, data, rows, entry=None):
             after_data=after,
         )
     return entry
+
+
+def position_identity(machine, metadata, resources):
+    if machine is not None:
+        return "vm", machine.pk
+    if name := metadata.get("vm_name"):
+        return "new_vm", name
+    return "resources", tuple(sorted(resources))
+
+
+def save_component(item, row, estimate, recipients):
+    resource = row["resource"]
+    component = RequestComponent.objects.create(
+        item=item,
+        resource=resource,
+        requested_qty=row["quantity"],
+        quantity_basis=row["basis"],
+        **estimate.component_fields(),
+    )
+    return {
+        "resource_id": resource.pk,
+        "component_id": component.pk,
+        "quantity": str(row["quantity"]),
+        "basis": row["basis"],
+        "reason": item.reason,
+        "form_data": item.form_data,
+        "virtual_machine_id": item.virtual_machine_id,
+        "recipients": [
+            {"id": person.pk, "name": person.full_name} for person in recipients
+        ],
+        "unit": resource.unit,
+        "allocated": _decimal_snapshot(estimate.allocated),
+        "annual": _decimal_snapshot(estimate.annual),
+        "to_provide": _decimal_snapshot(estimate.to_provide),
+        "additional": _decimal_snapshot(estimate.additional),
+        "balance": _decimal_snapshot(estimate.balance),
+        "deficit": _decimal_snapshot(estimate.deficit),
+        "tariff_id": component.tariff_id,
+        "tariff_rate": _decimal_snapshot(component.tariff_rate),
+        "tariff_currency": component.tariff_currency,
+        "tariff_period": component.tariff_period,
+        "tariff_source": estimate.tariff.source_ref if estimate.tariff else "",
+        "provided_cost": _decimal_snapshot(estimate.provided_cost),
+        "additional_cost": _decimal_snapshot(estimate.additional_cost),
+    }
 
 
 def _decimal_snapshot(value):

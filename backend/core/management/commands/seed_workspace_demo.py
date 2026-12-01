@@ -18,6 +18,11 @@ from core.models import (
     Tariff,
 )
 
+CONTROL_ACCOUNTS = {
+    "a": ("Финансовый департамент", "Смирнова Анна Сергеевна"),
+    "b": ("Департамент проектного управления", "Волков Илья Андреевич"),
+}
+
 
 class Command(BaseCommand):
     help = "Добавить синтетические данные для локальной проверки workspace."
@@ -60,23 +65,37 @@ class Command(BaseCommand):
             resource=resource,
             defaults={"quantity": 10, "state_import": snapshot},
         )
-        for suffix in ("a", "b"):
-            department, _ = Department.objects.get_or_create(
-                name=f"Демо: подразделение {suffix.upper()}",
-            )
+        for suffix, (department_name, full_name) in CONTROL_ACCOUNTS.items():
+            legacy_name = f"Демо: подразделение {suffix.upper()}"
+            department = Department.objects.filter(name=legacy_name).first()
+            if (
+                department
+                and not Department.objects.filter(name=department_name).exists()
+            ):
+                department.name = department_name
+                department.save(update_fields=["name"])
+            if department is None:
+                department, _ = Department.objects.get_or_create(name=department_name)
             Allocation.objects.get_or_create(
                 department=department,
                 resource=resource,
                 defaults={"quantity": 0, "state_import": snapshot},
             )
             username = f"workspace-demo-{suffix}"
-            if not AppUser.objects.filter(username=username).exists():
+            user = AppUser.objects.filter(username=username).first()
+            if user is None:
                 user = AppUser.objects.create_user(
                     username=username,
                     department=department,
-                    display_name=f"Демо: заявитель {suffix.upper()}",
+                    display_name=full_name,
                 )
                 user.roles.add(applicant)
+            elif (
+                user.department_id == department.pk
+                and user.display_name == f"Демо: заявитель {suffix.upper()}"
+            ):
+                user.display_name = full_name
+                user.save(update_fields=["display_name"])
         self.stdout.write(
             "Демоданные добавлены. Задайте пароли через changepassword "
             "для workspace-demo-a и workspace-demo-b."

@@ -3,8 +3,10 @@
 {% block title %}БФТ-{{ entry.pk }}{% endblock %}
 {% block content %}
   <h1>Заявка БФТ-{{ entry.pk }}</h1>
+  {% if entry.title %}<p class="bft-lead">{{ entry.title }}</p>{% endif %}
   <p>{% if entry.kind == "annual" %}Осенний бюджет{% elif entry.kind == "operational" %}Предоставление{% else %}{{ entry.get_kind_display }}{% endif %} · {{ entry.get_status_display }} · {{ entry.year }}</p>
   <p>{{ entry.department.name }} · {{ entry.author.display_name }}{% if entry.contact %} · {{ entry.contact }}{% endif %}</p>
+  {% if entry.desired_date %}<p>Желаемая дата исполнения: {{ entry.desired_date|date:"d.m.Y" }}</p>{% endif %}
   {% if entry.version %}<p>Последняя отправленная версия: {{ entry.version }}.</p>{% endif %}
   {% if workflow_error %}<div class="bft-alert bft-alert--danger" role="alert">{{ workflow_error }}{{ workflow_form.errors }}</div>{% endif %}
   <details class="bft-card">
@@ -35,6 +37,12 @@
   {% for item in entry.current_items %}
     <section class="bft-card">
       <h3>{{ item.category.name }}</h3>
+      {% if item.virtual_machine %}<p>Виртуальная машина: {{ item.virtual_machine.name }}</p>
+      {% elif item.form_data.vm_name %}<p>Новая виртуальная машина: {{ item.form_data.vm_name }}</p>{% endif %}
+      {% if item.form_data.alternative %}<p>Запрошен новый вариант: {{ item.form_data.alternative }}</p>{% endif %}
+      {% if item.form_data.quarter %}<p>Предполагаемый квартал закупки: {{ item.form_data.quarter }}</p>{% endif %}
+      {% if item.form_data.scenario %}<p>Сценарий использования: {{ item.form_data.scenario }}</p>{% endif %}
+      {% if item.form_data.waf_history %}<p>История WAF за {{ item.form_data.waf_history.year|stringformat:"d" }} год: {{ item.form_data.waf_history.quantity }}</p>{% endif %}
       <p>{{ item.reason }}</p>
       {% with recipients=item.recipients.all %}
         {% if recipients %}<p>Получатели: {{ recipients|join:", " }}</p>{% endif %}

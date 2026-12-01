@@ -33,7 +33,11 @@ from core.models import (
     RequestAction,
     RequestKind,
     RequestStatus,
+    Resource,
     ResourceBalance,
+    ResourceFormRole,
+    ResourceHistory,
+    VirtualMachine,
 )
 from core.queries import (
     catalog_tariffs,
@@ -46,7 +50,7 @@ from core.queries import (
 )
 from core.services.cost_totals import cost_totals
 from core.services.dashboard import department_budget, request_counts
-from core.services.estimates import estimate_component
+from core.services.estimates import estimate_positions, resource_prices
 from core.services.requests import (
     DraftConflict,
     InvalidRelease,
@@ -54,6 +58,7 @@ from core.services.requests import (
     save_request,
     target_year,
 )
+from core.services.virtual_machines import VM_FIELDS
 from core.services.workflow import (
     WorkflowConflict,
     apply_workflow,
@@ -427,27 +432,23 @@ def request_create(request, pk=None):
         items = entry.current_items
         initial = {
             "kind": "provide" if entry.kind == RequestKind.OPERATIONAL else entry.kind,
-            "contact": entry.contact,
+            "title": entry.title,
+            "contact": entry.contact_employee_id,
+            "desired_date": entry.desired_date,
             "reason": items[0].reason if items else "",
             "revision": latest.pk,
         }
-        initial_rows = [
-            {
-                "resource": component.resource_id,
-                "quantity": component.requested_qty,
-                "basis": component.quantity_basis,
-                "recipients": [recipient.pk for recipient in item.recipients.all()],
-            }
-            for item in items
-            for component in item.components.all()
-        ]
+        initial_rows = [initial_position(item) for item in items]
     data = request.POST if request.method == "POST" else None
-    form = RequestForm(data, initial=initial)
+    form = RequestForm(data, initial=initial, department_id=request.user.department_id)
+    if data is not None:
+        form.is_valid()
+    kind = form.cleaned_data.get("kind") if data is not None else initial["kind"]
     rows = Components(
         data,
         initial=initial_rows,
         prefix="rows",
-        form_kwargs={"department_id": request.user.department_id},
+        form_kwargs={"department_id": request.user.department_id, "kind": kind},
     )
     is_rework = entry is not None and entry.status == RequestStatus.REWORK
     if is_rework:
@@ -465,37 +466,47 @@ def request_create(request, pk=None):
                 for row in rows
                 if row.cleaned_data and not row.cleaned_data.get("DELETE")
             ]
-            components = [row.cleaned_data for row in active_rows]
-            categories = {row["resource"].category_id for row in components}
+            positions = [row.cleaned_data for row in active_rows]
+            categories = {row["resource"].category_id for row in positions}
             kind = form.cleaned_data["kind"]
-            if components and kind != RequestKind.ANNUAL and len(categories) != 1:
+            if positions and kind != RequestKind.ANNUAL and len(categories) != 1:
                 form.add_error(
                     "kind", "Оперативная заявка должна содержать одну категорию."
                 )
             if kind == RequestKind.RELEASE:
                 for row in active_rows:
-                    if not row.cleaned_data["resource"].release_allowed:
+                    if any(
+                        not component["resource"].release_allowed
+                        for component in row.cleaned_data.get(
+                            "components", [row.cleaned_data]
+                        )
+                    ):
                         row.add_error("resource", "Этот ресурс нельзя освободить.")
             if not form.errors and not any(row.errors for row in active_rows):
                 if form.cleaned_data["action"] == "preview":
                     estimates = [
-                        estimate_component(
+                        estimate
+                        for group in estimate_positions(
                             request.user.department_id,
                             kind,
                             form.cleaned_data["year"],
-                            row,
+                            positions,
                         )
-                        for row in components
+                        for estimate in group
                     ]
                 else:
                     try:
                         saved = save_request(
-                            request.user, form.cleaned_data, components, entry
+                            request.user, form.cleaned_data, positions, entry
                         )
                     except DraftConflict:
                         return _draft_conflict()
                     except InvalidRelease as error:
-                        active_rows[error.row_index].add_error("quantity", str(error))
+                        row = active_rows[error.row_index]
+                        field = (
+                            None if row.cleaned_data.get("components") else "quantity"
+                        )
+                        row.add_error(field, str(error))
                     except ValidationError as error:
                         form.add_error("exclusion_reason", error)
                     except UnavailableResource as error:
@@ -525,6 +536,7 @@ def request_create(request, pk=None):
             "annual_year": target_year(RequestKind.ANNUAL),
             "entry": entry,
             "return_reason": return_reason,
+            "catalog": position_catalog(request.user.department_id),
             "recipient_creation_token": uuid4()
             if (
                 has_role(request.user, DEPARTMENT_MANAGER)
@@ -536,6 +548,94 @@ def request_create(request, pk=None):
             else reverse("workspace-db:request-edit", args=[entry.pk]),
         },
     )
+
+
+def initial_position(item):
+    components = list(item.components.all())
+    primary = components[0]
+    metadata = item.form_data
+    fields = {
+        "resource": primary.resource_id,
+        "quantity": primary.requested_qty,
+        "basis": primary.quantity_basis,
+        "recipients": [recipient.pk for recipient in item.recipients.all()],
+        **{
+            key: metadata[key]
+            for key in ("quarter", "alternative", "scenario")
+            if key in metadata
+        },
+    }
+    if item.virtual_machine_id or metadata.get("vm_name"):
+        fields.update(
+            resource=Resource.objects.filter(form_role=ResourceFormRole.VM_CPU)
+            .values_list("pk", flat=True)
+            .first(),
+            virtual_machine=item.virtual_machine_id or "new",
+            vm_name=metadata.get("vm_name"),
+        )
+        for component in components:
+            fields[VM_FIELDS[component.resource.form_role]] = component.requested_qty
+    elif primary.resource.form_role in (
+        ResourceFormRole.LLM_USERS,
+        ResourceFormRole.LLM_TOKENS,
+    ):
+        quantities = {
+            component.resource.form_role: component.requested_qty
+            for component in components
+        }
+        fields.update(
+            resource=Resource.objects.filter(form_role=ResourceFormRole.LLM_USERS)
+            .values_list("pk", flat=True)
+            .first(),
+            llm_users=int(quantities.get(ResourceFormRole.LLM_USERS, 0)),
+            llm_tokens=int(quantities.get(ResourceFormRole.LLM_TOKENS, 0)),
+        )
+    return fields
+
+
+def position_catalog(department_id):
+    years = (target_year(RequestKind.OPERATIONAL), target_year(RequestKind.ANNUAL))
+    resources = Resource.objects.filter(is_active=True).select_related(
+        "category", "parent"
+    )
+    rates = resource_prices([resource.pk for resource in resources], years)
+    return {
+        "resources": [
+            {
+                "id": resource.pk,
+                "category": resource.category_id,
+                "categoryName": resource.category.name,
+                "categoryCode": resource.category.code,
+                "name": resource.name.removeprefix("Демо: "),
+                "unit": resource.unit,
+                "parent": resource.parent_id,
+                "variants": resource.has_variants,
+                "role": resource.form_role,
+                "release": resource.release_allowed,
+                "basis": resource.quantity_basis_rule,
+                "rates": rates[resource.pk],
+            }
+            for resource in resources
+            if resource.parent is None or resource.parent.is_active
+        ],
+        "machines": list(
+            VirtualMachine.objects.filter(
+                department_id=department_id, vcpu__gt=0
+            ).values("id", "name", "vcpu", "ram", "hdd")
+        ),
+        "pools": dict(
+            ResourceBalance.objects.filter(
+                resource__form_role__in=VM_FIELDS
+            ).values_list("resource__form_role", "quantity")
+        ),
+        "waf": dict(
+            ResourceHistory.objects.filter(
+                department_id=department_id,
+                resource__form_role=ResourceFormRole.WAF,
+                year__in=[year - 1 for year in years],
+            ).values_list("year", "quantity")
+        ),
+    }
 
 
 def _draft_conflict():
@@ -559,10 +659,21 @@ def _valid_post_fields(data, form, rows):
 @require_safe
 def resources(request):
     year = _selected_year(request)
+    resource_rows = department_resources(request.user, year)
     return render(
         request,
         "workspace/db/resources.html",
-        {"year": year, "resource_rows": department_resources(request.user, year)},
+        {
+            "year": year,
+            "resource_rows": resource_rows,
+            "virtual_machines": (
+                VirtualMachine.objects.filter(
+                    department_id=request.user.department_id, vcpu__gt=0
+                )
+                if has_role(request.user, APPLICANT)
+                else []
+            ),
+        },
     )
 
 

@@ -1,15 +1,22 @@
 from django import forms
+from django.core.exceptions import ValidationError
 from django.db.models import Q
+from django.forms.models import ModelChoiceIterator
 
 from core.models import (
     AppUser,
+    Category,
     Employee,
     QuantityBasis,
     QuantityBasisRule,
     RequestKind,
     Resource,
+    ResourceFormRole,
+    ResourceHistory,
+    VirtualMachine,
 )
 from core.services.requests import target_year
+from core.services.virtual_machines import VM_FIELDS, configuration_after
 from core.services.workflow import STAGES
 
 ACCOUNT_UNAVAILABLE = "Логин уже занят или недоступен. Выберите другой."
@@ -25,9 +32,21 @@ class RequestForm(forms.Form):
         ],
     )
     year = forms.IntegerField(label="Год", required=False, widget=forms.HiddenInput)
-    contact = forms.CharField(label="Контактное лицо", max_length=255, required=False)
+    title = forms.CharField(label="Название заявки", max_length=160, required=False)
+    contact = forms.ModelChoiceField(
+        label="Контактное лицо",
+        queryset=Employee.objects.none(),
+        empty_label="Выберите сотрудника",
+        required=False,
+    )
+    desired_date = forms.DateField(
+        label="Желаемая дата исполнения",
+        widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+        help_text="Плановая дата. Она не определяет период оплаты.",
+        required=False,
+    )
     reason = forms.CharField(
-        label="Обоснование", max_length=2500, widget=forms.Textarea
+        label="Обоснование", max_length=2500, widget=forms.Textarea(attrs={"rows": 3})
     )
     action = forms.ChoiceField(
         choices=[
@@ -42,6 +61,12 @@ class RequestForm(forms.Form):
         max_length=2500,
         required=False,
     )
+
+    def __init__(self, *args, department_id, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["contact"].queryset = Employee.objects.filter(
+            department_id=department_id
+        )
 
     def clean_kind(self):
         kind = self.cleaned_data["kind"]
@@ -60,24 +85,90 @@ class RequestForm(forms.Form):
         return data
 
 
-class ResourceSelect(forms.Select):
-    def create_option(self, name, value, label, selected, index, **kwargs):
-        option = super().create_option(name, value, label, selected, index, **kwargs)
-        if value and value.instance.category.code.upper() in {"A", "А"}:
-            option["attrs"]["data-equipment"] = ""
-        return option
+class MachineChoices(ModelChoiceIterator):
+    def __iter__(self):
+        yield from super().__iter__()
+        yield "new", "Новая"
+
+
+class MachineChoiceField(forms.ModelChoiceField):
+    iterator = MachineChoices
+
+    def to_python(self, value):
+        return value if value == "new" else super().to_python(value)
 
 
 class ComponentForm(forms.Form):
+    category = forms.ModelChoiceField(
+        label="Категория",
+        queryset=Category.objects.all(),
+        required=False,
+        empty_label="Выберите категорию",
+    )
+    object = forms.ModelChoiceField(
+        label="Объект / ресурс",
+        queryset=Resource.objects.filter(is_active=True, parent__isnull=True),
+        required=False,
+        empty_label="Выберите объект",
+    )
     resource = forms.ModelChoiceField(
         label="Ресурс",
-        queryset=Resource.objects.filter(is_active=True).select_related("category"),
-        widget=ResourceSelect,
+        empty_label="Выберите объект или вариант",
+        queryset=Resource.objects.filter(
+            Q(parent__isnull=True) | Q(parent__is_active=True), is_active=True
+        ).select_related("category", "parent"),
     )
     quantity = forms.DecimalField(
-        label="Количество", min_value=0, max_digits=18, decimal_places=4
+        label="Количество", min_value=0, max_digits=18, decimal_places=4, required=False
     )
-    basis = forms.ChoiceField(label="Смысл количества", choices=QuantityBasis.choices)
+    basis = forms.ChoiceField(
+        choices=QuantityBasis.choices, required=False, widget=forms.HiddenInput
+    )
+    alternative = forms.CharField(
+        label="Опишите, что нужно купить",
+        max_length=2500,
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )
+    quarter = forms.ChoiceField(
+        label="Предполагаемый квартал закупки",
+        required=False,
+        choices=[("", "Не указан"), *((str(q), str(q)) for q in range(1, 5))],
+    )
+    virtual_machine = MachineChoiceField(
+        label="Виртуальная машина",
+        queryset=VirtualMachine.objects.none(),
+        required=False,
+        empty_label="Выберите ВМ",
+    )
+    vm_name = forms.CharField(label="Имя новой ВМ", max_length=160, required=False)
+    vcpu = forms.DecimalField(
+        label="vCPU", min_value=0, max_digits=18, decimal_places=4, required=False
+    )
+    ram = forms.DecimalField(
+        label="RAM, ГБ", min_value=0, max_digits=18, decimal_places=4, required=False
+    )
+    hdd = forms.DecimalField(
+        label="HDD, ГБ", min_value=0, max_digits=18, decimal_places=4, required=False
+    )
+    llm_users = forms.IntegerField(
+        label="Число сотрудников",
+        min_value=1,
+        max_value=10**14 - 1,
+        required=False,
+    )
+    llm_tokens = forms.IntegerField(
+        label="Токенов в день на сотрудника",
+        min_value=1,
+        max_value=10**14 - 1,
+        required=False,
+    )
+    scenario = forms.CharField(
+        label="Сценарий использования / ожидаемая экономия",
+        max_length=2500,
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )
     recipients = forms.ModelMultipleChoiceField(
         label="Получатели оборудования",
         queryset=Employee.objects.none(),
@@ -85,38 +176,183 @@ class ComponentForm(forms.Form):
         help_text="Необязательно. Выберите сотрудников своего подразделения.",
     )
 
-    def __init__(self, *args, department_id, **kwargs):
+    def __init__(self, *args, department_id, kind, **kwargs):
         super().__init__(*args, **kwargs)
+        self.department_id = department_id
+        self.kind = kind
         self.fields["recipients"].queryset = Employee.objects.filter(
             department_id=department_id
         )
+        self.fields["virtual_machine"].queryset = VirtualMachine.objects.filter(
+            department_id=department_id, vcpu__gt=0
+        )
+
+    def _resource_components(self, values, category):
+        resources = {
+            resource.form_role: resource
+            for resource in Resource.objects.filter(
+                is_active=True, category=category, form_role__in=values
+            )
+        }
+        if resources.keys() != values.keys():
+            self.add_error("resource", "Не все параметры настроены в каталоге.")
+            return []
+        return [
+            {
+                "resource": resources[role],
+                "quantity": quantity,
+                "basis": QuantityBasis.ADDITIONAL,
+            }
+            for role, quantity in values.items()
+            if quantity
+        ]
+
+    def _virtual_components(self, data, resource):
+        if data.get("DELETE"):
+            return []
+        release = self.kind == RequestKind.RELEASE
+        machine = data.get("virtual_machine")
+        new = machine == "new"
+        name = data.get("vm_name")
+        if new:
+            data["virtual_machine"] = machine = None
+        if (new and release) or (not new and not machine):
+            self.add_error("virtual_machine", "Выберите существующую или новую ВМ.")
+        if new and not name:
+            self.add_error("vm_name", "Укажите имя новой ВМ.")
+        if (
+            new
+            and name
+            and VirtualMachine.objects.filter(
+                department_id=self.department_id, name=name
+            ).exists()
+        ):
+            self.add_error("vm_name", "В подразделении уже есть ВМ с таким именем.")
+        deltas = {role: data.get(field) or 0 for role, field in VM_FIELDS.items()}
+        if not any(deltas.values()):
+            self.add_error(None, "Укажите изменение хотя бы одного параметра ВМ.")
+        if not self.errors:
+            try:
+                configuration_after(machine, deltas, release=release)
+            except ValidationError as error:
+                self.add_error(None, error)
+        data["form_data"] = {"vm_name": name} if new and name else {}
+        return self._resource_components(deltas, resource.category)
+
+    def _llm_components(self, data, resource):
+        if self.kind == RequestKind.RELEASE:
+            self.add_error("resource", "Этот ресурс нельзя освободить.")
+        for field in ("llm_users", "llm_tokens"):
+            if not data.get(field):
+                self.add_error(field, "Введите положительное целое число.")
+        data["form_data"] = {"scenario": data.get("scenario", "")}
+        components = self._resource_components(
+            {
+                ResourceFormRole.LLM_USERS: data.get("llm_users"),
+                ResourceFormRole.LLM_TOKENS: data.get("llm_tokens"),
+            },
+            resource.category,
+        )
+        if self.kind == RequestKind.ANNUAL:
+            for component in components:
+                component["basis"] = QuantityBasis.TOTAL
+        return components
 
     def clean(self):
         data = super().clean()
         resource = data.get("resource")
         quantity = data.get("quantity")
         basis = data.get("basis")
+        if not resource or data.get("DELETE"):
+            return data
+        selected_category = data.get("category")
+        selected_object = data.get("object")
         if (
-            resource
-            and data.get("recipients")
-            and resource.category.code.upper() not in {"A", "А"}
+            selected_category
+            and selected_category.pk != resource.category_id
+            or selected_object
+            and selected_object.pk != (resource.parent_id or resource.pk)
         ):
+            self.add_error(
+                "resource", "Объект или вариант не относится к выбранной категории."
+            )
+        if resource.form_role in (ResourceFormRole.VM_CPU, ResourceFormRole.LLM_USERS):
+            data["components"] = (
+                self._virtual_components(data, resource)
+                if resource.form_role == ResourceFormRole.VM_CPU
+                else self._llm_components(data, resource)
+            )
+            return data
+        if resource.form_role in (
+            ResourceFormRole.VM_RAM,
+            ResourceFormRole.VM_HDD,
+            ResourceFormRole.LLM_TOKENS,
+        ):
+            self.add_error("resource", "Выберите объект через его категорию.")
+            return data
+        if data.get("virtual_machine"):
+            self.add_error("resource", "Выбранный объект не является ВМ.")
+        if resource.has_variants and (
+            not data.get("alternative") or self.kind == RequestKind.RELEASE
+        ):
+            self.add_error(
+                "alternative", "Выберите вариант или опишите, что нужно купить."
+            )
+        if resource.form_role == ResourceFormRole.VIPNET:
+            quantity = 1
+        if quantity is None:
+            self.add_error("quantity", "Укажите количество.")
+        if not basis:
+            basis = (
+                resource.quantity_basis_rule
+                if resource.quantity_basis_rule in QuantityBasis.values
+                else QuantityBasis.TOTAL
+                if self.kind == RequestKind.ANNUAL
+                else QuantityBasis.ADDITIONAL
+            )
+        data["quantity"] = quantity
+        data["basis"] = basis
+        data["form_data"] = {}
+        equipment = resource.category.code.upper() in {"A", "А"}
+        if (
+            data.get("quarter")
+            and self.kind != RequestKind.RELEASE
+            and (equipment or resource.category.code in {"SW", "G"})
+        ):
+            data["form_data"]["quarter"] = data["quarter"]
+        if resource.has_variants and data.get("alternative"):
+            data["form_data"]["alternative"] = data["alternative"]
+        if resource.form_role == ResourceFormRole.WAF:
+            history = ResourceHistory.objects.filter(
+                department_id=self.department_id,
+                resource=resource,
+                year=target_year(self.kind) - 1,
+            ).first()
+            if history:
+                data["form_data"]["waf_history"] = {
+                    "year": history.year,
+                    "quantity": history.quantity,
+                }
+        if resource and data.get("recipients") and not equipment:
             self.add_error(
                 "recipients", "Получатели указываются только для оборудования."
             )
-        if resource and quantity == 0 and resource.category.code.upper() in {"A", "А"}:
-            self.add_error("quantity", "Введите положительное количество оборудования.")
+        if quantity == 0 and (equipment or resource.form_role == ResourceFormRole.WAF):
+            self.add_error("quantity", "Введите положительное количество.")
         if (
             resource
             and quantity is not None
-            and resource.unit.casefold().rstrip(".")
-            in {
-                "шт",
-                "лицензия",
-                "сервис",
-                "сотрудник",
-                "пользователь",
-            }
+            and (
+                equipment
+                or resource.unit.casefold().rstrip(".")
+                in {
+                    "шт",
+                    "лицензия",
+                    "сервис",
+                    "сотрудник",
+                    "пользователь",
+                }
+            )
             and quantity != quantity.to_integral_value()
         ):
             self.add_error("quantity", "Введите целое число для этой единицы.")
@@ -147,10 +383,17 @@ class ComponentFormSet(forms.BaseFormSet):
         for form in self:
             if not form.cleaned_data or form.cleaned_data.get("DELETE"):
                 continue
-            resource = form.cleaned_data["resource"]
-            if resource.pk in seen:
+            data = form.cleaned_data
+            resource = data["resource"]
+            if machine := data.get("virtual_machine"):
+                identity = ("vm", machine.pk)
+            elif name := data.get("form_data", {}).get("vm_name"):
+                identity = ("new_vm", name)
+            else:
+                identity = ("resource", resource.pk)
+            if identity in seen:
                 form.add_error("resource", "Этот ресурс уже указан.")
-            seen.add(resource.pk)
+            seen.add(identity)
 
 
 Components = forms.formset_factory(

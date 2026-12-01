@@ -1,11 +1,89 @@
-{{ fields.non_field_errors }}
-{{ fields.resource.as_field_group }}
-{{ fields.quantity.as_field_group }}
-{{ fields.basis.as_field_group }}
-<div data-recipients>
-  {{ fields.recipients.as_field_group }}
-  {% if recipient_creation_token %}
-    <button class="bft-btn bft-btn--secondary" type="button" data-recipient-new hidden>Новый получатель</button>
-  {% endif %}
-</div>
-{{ fields.DELETE.as_field_group }}
+<fieldset class="ws-position">
+  <legend class="ws-position__legend">Позиция{% if number %} {{ number }}{% endif %}</legend>
+  <button class="bft-btn bft-btn--ghost bft-btn--sm ws-position__remove" type="button" data-position-remove aria-label="Убрать позицию" hidden>
+    <svg aria-hidden="true"><use href="#i-close"></use></svg>
+  </button>
+  {{ fields.non_field_errors }}
+  <div class="ws-request-grid" data-position-catalog hidden>
+    <div class="bft-field">
+      {{ fields.category.as_field_group }}
+    </div>
+    <div class="bft-field" data-position-object-group>
+      {{ fields.object.as_field_group }}
+    </div>
+  </div>
+  {{ fields.resource.errors }}
+  <div class="ws-request-grid ws-position__amounts" data-position-amounts>
+    <div class="bft-field" data-position-quantity>
+      {{ fields.quantity.as_field_group }}
+    </div>
+    <div class="bft-field" data-position-resource>
+      {{ fields.resource.label_tag }}
+      {{ fields.resource }}
+    </div>
+    <div class="bft-field" data-position-budget hidden>
+      <label for="{{ fields.resource.auto_id }}-budget">Бюджет ₽/ед.</label>
+      <input id="{{ fields.resource.auto_id }}-budget" type="text" value="—" readonly>
+    </div>
+  </div>
+  <p class="bft-caption" data-position-waf hidden></p>
+  <p class="bft-alert bft-alert--info" data-position-vipnet hidden>Доступ на подразделение целиком: {{ user.department.name }}.</p>
+  <div class="bft-field" data-position-alternative hidden>
+    {{ fields.alternative.as_field_group }}
+    <p class="bft-caption">Стоимость уточняется ДИТ при рассмотрении.</p>
+  </div>
+  <div class="ws-position__group" data-position-vm hidden>
+    <div class="bft-field">{{ fields.virtual_machine.as_field_group }}</div>
+    <div class="bft-field" data-position-vm-name>{{ fields.vm_name.as_field_group }}</div>
+    <div class="bft-field" data-position-vm-existing hidden>
+      <label for="{{ fields.resource.auto_id }}-vm-name">Имя ВМ</label>
+      <input id="{{ fields.resource.auto_id }}-vm-name" readonly>
+    </div>
+    <div class="ws-position__components" data-position-vm-current hidden>
+      <div class="bft-field">
+        <label for="{{ fields.vcpu.auto_id }}-current">Выделено сейчас · vCPU</label>
+        <input id="{{ fields.vcpu.auto_id }}-current" data-current="vcpu" readonly>
+      </div>
+      <div class="bft-field">
+        <label for="{{ fields.ram.auto_id }}-current">Выделено сейчас · RAM, ГБ</label>
+        <input id="{{ fields.ram.auto_id }}-current" data-current="ram" readonly>
+      </div>
+      <div class="bft-field">
+        <label for="{{ fields.hdd.auto_id }}-current">Выделено сейчас · HDD, ГБ</label>
+        <input id="{{ fields.hdd.auto_id }}-current" data-current="hdd" readonly>
+      </div>
+    </div>
+    <div class="ws-position__components" data-position-vm-deltas>
+      <div class="bft-field" data-delta="vcpu">{{ fields.vcpu.as_field_group }}<p class="bft-caption"></p></div>
+      <div class="bft-field" data-delta="ram">{{ fields.ram.as_field_group }}<p class="bft-caption"></p></div>
+      <div class="bft-field" data-delta="hdd">{{ fields.hdd.as_field_group }}<p class="bft-caption"></p></div>
+    </div>
+    <p class="bft-caption" data-position-vm-help aria-live="polite"></p>
+  </div>
+  <div class="ws-position__group" data-position-llm hidden>
+    <div class="ws-request-grid">
+      <div class="bft-field">{{ fields.llm_users.as_field_group }}</div>
+      <div class="bft-field">{{ fields.llm_tokens.as_field_group }}</div>
+    </div>
+    <div class="bft-field">{{ fields.scenario.as_field_group }}</div>
+  </div>
+  <div class="ws-position__group" data-recipients>
+    <div class="bft-field" data-recipient-native>{{ fields.recipients.as_field_group }}</div>
+    <div data-recipient-picker hidden>
+      <p class="bft-label">Получатели подразделения</p>
+      <div class="ws-recipient-chips" data-recipient-chips></div>
+      <details>
+        <summary>Выбрать сотрудников подразделения</summary>
+        <div class="ws-recipient-options" data-recipient-options></div>
+        {% if recipient_creation_token %}
+          <button class="bft-btn bft-btn--secondary bft-btn--sm" type="button" data-recipient-new>Новый получатель</button>
+        {% endif %}
+      </details>
+      <p class="bft-caption" data-recipient-count aria-live="polite"></p>
+    </div>
+  </div>
+  <div class="bft-field" data-position-quarter>{{ fields.quarter.as_field_group }}</div>
+  {{ fields.basis }}
+  {{ fields.basis.errors }}
+  <div data-position-delete>{{ fields.DELETE.as_field_group }}</div>
+</fieldset>

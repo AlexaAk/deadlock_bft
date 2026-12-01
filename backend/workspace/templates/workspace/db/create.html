@@ -3,46 +3,61 @@
 
 {% block title %}Новая заявка{% endblock %}
 {% block content %}
-  <h1 id="request-title">{% if entry.status == "rework" %}Доработка БФТ-{{ entry.pk }}{% elif entry %}Черновик БФТ-{{ entry.pk }}{% else %}Новая заявка{% endif %}</h1>
+  <h1 class="bft-page-header__title" id="request-title">{% if entry.status == "rework" %}Доработка БФТ-{{ entry.pk }}{% elif entry %}Черновик БФТ-{{ entry.pk }}{% else %}Новая заявка{% endif %}</h1>
   {% if return_reason %}<p>Причина возврата: {{ return_reason.comment }}</p>{% endif %}
   {% if entry.status == "rework" %}<p>Последняя отправленная версия: {{ entry.version }}. Для исключения позиций отметьте их в форме и укажите причину. Если исключены все позиции, заявку проверит ДИТ.</p>{% endif %}
-  <p>Подразделение: {{ user.department.name }}</p>
-  <form class="ws-db-form" method="post" action="{{ form_url }}" aria-labelledby="request-title" data-db-request>
+  <form class="ws-db-form ws-request-form" method="post" action="{{ form_url }}" aria-labelledby="request-title" data-db-request>
     {% csrf_token %}
     {{ form.non_field_errors }}
     {{ form.revision }}
     {{ form.revision.errors }}
     {{ form.year.errors }}
-    <p>Год заявки: <output for="id_kind" data-current-year="{{ current_year|stringformat:'d' }}" data-annual-year="{{ annual_year|stringformat:'d' }}">{% if form.kind.value == "annual" %}{{ annual_year }}{% else %}{{ current_year }}{% endif %}</output></p>
-    {% for field in form.visible_fields %}
-      {% if field.name == "exclusion_reason" %}
-        {% if entry.status == "rework" %}{{ field.as_field_group }}{% endif %}
-      {% elif field.name != "action" %}
-        {{ field.as_field_group }}
-      {% endif %}
-    {% endfor %}
+    <section class="bft-card ws-request-section" aria-labelledby="request-info">
+      <h2 class="bft-h4" id="request-info">Основная информация</h2>
+      <dl class="ws-request-grid ws-request-meta">
+        <div><dt>Подразделение</dt><dd>{{ user.department.name }}</dd></div>
+        <div><dt>Год заявки</dt><dd><output for="id_kind" data-current-year="{{ current_year|stringformat:'d' }}" data-annual-year="{{ annual_year|stringformat:'d' }}">{% if form.kind.value == "annual" %}{{ annual_year }}{% else %}{{ current_year }}{% endif %}</output></dd></div>
+      </dl>
+      <div class="ws-request-grid">
+        <div class="bft-field">{{ form.kind.as_field_group }}</div>
+        <div class="bft-field">{{ form.title.as_field_group }}</div>
+        <div class="bft-field">
+          {{ form.contact.as_field_group }}
+          {% if entry.contact and not entry.contact_employee_id %}<p class="bft-caption">Ранее указан: {{ entry.contact }}</p>{% endif %}
+        </div>
+        <div class="bft-field">
+          {{ form.desired_date.label_tag }}
+          {{ form.desired_date }}
+          <div class="helptext" id="{{ form.desired_date.auto_id }}_helptext">{{ form.desired_date.help_text }}</div>
+          {{ form.desired_date.errors }}
+        </div>
+      </div>
+      <div class="bft-field">{{ form.reason.as_field_group }}</div>
+    </section>
     {{ form.action.errors }}
     {{ rows.management_form }}
     {{ rows.non_form_errors }}
-    <div data-db-rows>
-      {% for row in rows %}
-        <fieldset>
-          <legend>Позиция {{ forloop.counter }}</legend>
-          {% include "workspace/db/request_row.html" with fields=row %}
-        </fieldset>
-      {% endfor %}
-    </div>
-    <template data-db-empty-row>
-      <fieldset><legend>Позиция</legend>{% include "workspace/db/request_row.html" with fields=rows.empty_form %}</fieldset>
-    </template>
-    <div class="ws-inline-form">
+    <section class="bft-card ws-request-section" aria-labelledby="request-resources">
+      <h2 class="bft-h4" id="request-resources">Ресурсы и объём</h2>
+      <div class="ws-position-list" data-db-rows>
+        {% for row in rows %}
+          {% include "workspace/db/request_row.html" with fields=row number=forloop.counter %}
+        {% endfor %}
+      </div>
+      <template data-db-empty-row>
+        {% include "workspace/db/request_row.html" with fields=rows.empty_form %}
+      </template>
       <button class="bft-btn bft-btn--secondary" type="button" data-db-add-row hidden>Добавить позицию</button>
+      {% if entry.status == "rework" %}<div class="bft-field">{{ form.exclusion_reason.as_field_group }}</div>{% endif %}
+    </section>
+    <div class="ws-inline-form">
       <button class="bft-btn bft-btn--secondary" type="submit" name="action" value="preview">Рассчитать</button>
       {% if entry.status != "rework" %}<button class="bft-btn bft-btn--secondary" type="submit" name="action" value="draft">Сохранить черновик</button>{% endif %}
       <button class="bft-btn bft-btn--primary" type="submit" name="action" value="submit">{% if entry.status == "rework" %}Отправить повторно{% else %}Подать заявку{% endif %}</button>
       {% if not entry %}<a class="bft-btn bft-btn--ghost" href="{% url 'workspace-db:request-create' %}">Очистить</a>{% endif %}
     </div>
   </form>
+  {{ catalog|json_script:"workspace-position-catalog" }}
   {% if recipient_creation_token %}
     <dialog class="bft-card ws-recipient-dialog" aria-labelledby="recipient-title" data-recipient-dialog>
       <h2 id="recipient-title">Новый получатель</h2>

@@ -56,6 +56,14 @@ body.bft-app {
 .ws-db-account > span {
   overflow-wrap: anywhere;
 }
+.ws-db-account__identity {
+  display: grid;
+  line-height: 1.25;
+}
+.ws-db-account__identity strong {
+  font-size: var(--bft-fs-14);
+  font-weight: 500;
+}
 .ws-db-form {
   display: grid;
   gap: var(--bft-space-12);
@@ -63,6 +71,109 @@ body.bft-app {
 }
 .ws-login-form {
   max-inline-size: 28rem;
+}
+.ws-request-form {
+  gap: var(--bft-space-24);
+  inline-size: min(100%, 74rem);
+}
+.ws-request-section,
+.ws-position__group,
+.ws-position-list,
+.ws-position {
+  display: grid;
+  gap: var(--bft-space-16);
+  min-inline-size: 0;
+}
+.ws-request-section {
+  inline-size: 100%;
+}
+.ws-request-section > button {
+  justify-self: start;
+}
+.ws-request-grid,
+.ws-position__components {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--bft-space-16);
+}
+.ws-position__amounts,
+.ws-position__components {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.ws-request-meta {
+  background: var(--bft-gray-back);
+  border-radius: var(--bft-radius-chip);
+  padding: var(--bft-space-12) var(--bft-space-16);
+}
+.ws-request-meta dt,
+.ws-request-form .helptext {
+  color: var(--bft-text-secondary);
+  font-size: var(--bft-fs-12);
+}
+.ws-request-meta dd {
+  margin: 0;
+}
+.ws-position {
+  position: relative;
+  border: 1px solid var(--bft-border);
+  border-radius: var(--bft-radius-container);
+  background: var(--bft-gray-back);
+  padding: var(--bft-space-20);
+}
+.ws-position__legend {
+  padding-inline: var(--bft-space-8);
+  font-weight: 600;
+}
+.ws-position__remove {
+  position: absolute;
+  inset-block-start: calc(-1 * var(--bft-space-12));
+  inset-inline-end: var(--bft-space-8);
+  inline-size: 2.75rem;
+  min-inline-size: 0;
+  padding: 0;
+}
+.ws-position__remove svg {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+.ws-request-form :is(textarea, select, input:not([type="hidden"], [type="checkbox"])) {
+  background-color: var(--bft-white);
+}
+.ws-request-form :is(textarea, select, input) {
+  font-size: max(1rem, 1em);
+}
+.ws-request-form textarea {
+  min-block-size: 5rem;
+}
+.ws-request-form :is(.bft-field, [data-recipient-picker]) > label {
+  font-weight: 500;
+}
+.ws-recipient-chips,
+.ws-recipient-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--bft-space-8);
+}
+.ws-recipient-options {
+  margin-block: var(--bft-space-8);
+}
+.ws-recipient-options button[aria-pressed="true"] {
+  color: var(--bft-red-dark);
+  background: var(--bft-gray-btn);
+}
+.ws-position .errorlist,
+.ws-request-form .errorlist {
+  color: var(--bft-red-dark);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .ws-request-grid,
+  .ws-position__components {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ws-position {
+    padding: var(--bft-space-12);
+  }
 }
 .ws-db-form > :is(div, fieldset),
 .ws-db-form fieldset {
@@ -730,6 +841,9 @@ body.bft-app {
   }
 }
 @media (max-width: 999px) {
+  .bft-sidebar:not(.is-open) {
+    visibility: hidden;
+  }
   .ws-role .bft-label {
     display: none;
   }
@@ -748,6 +862,13 @@ body.bft-app {
   }
   .bft-topbar > .bft-btn--ghost {
     display: none;
+  }
+  .ws-db-account {
+    gap: var(--bft-space-4);
+  }
+  .ws-db-account > button {
+    height: 2rem;
+    padding-inline: var(--bft-space-8);
   }
   .ws-role {
     margin-left: auto;

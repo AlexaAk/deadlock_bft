@@ -1,3 +1,4 @@
+from collections import defaultdict
 from decimal import Decimal
 
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -21,8 +22,10 @@ from core.models import (
     ResourceBalance,
     ResourceOperation,
     Role,
+    VirtualMachine,
 )
 from core.services.requests import target_year
+from core.services.virtual_machines import VM_FIELDS, configuration_after
 
 S = RequestStatus
 A = RequestAction
@@ -223,26 +226,96 @@ def _components(entry):
         )
     ) or not components:
         raise WorkflowConflict("В текущей версии есть позиции без ресурсов.")
-    if len({row.resource_id for row in components}) != len(components):
+    by_resource = defaultdict(list)
+    for row in components:
+        by_resource[row.resource_id].append(row)
+    if any(
+        len(rows) > 1 and not all(_has_vm(row.item) for row in rows)
+        for rows in by_resource.values()
+    ):
         raise WorkflowConflict("Объедините повторяющиеся ресурсы в одной позиции.")
     if any(row.item.category_id != row.resource.category_id for row in components):
         raise WorkflowConflict("Ресурс и категория позиции не совпадают.")
     submission = _version_events(entry, A.SUBMITTED).order_by("-pk").first()
     snapshot = {
-        row["component_id"]: (
-            row["resource_id"],
-            Decimal(row["quantity"]),
-            row["basis"],
-        )
+        row["component_id"]: row
         for row in (submission.after_data.get("components", []) if submission else [])
         if "component_id" in row
     }
-    if snapshot != {
-        row.pk: (row.resource_id, row.requested_qty, row.quantity_basis)
+    if snapshot.keys() != {row.pk for row in components} or any(
+        (
+            snapshot[row.pk]["resource_id"],
+            Decimal(snapshot[row.pk]["quantity"]),
+            snapshot[row.pk]["basis"],
+            snapshot[row.pk].get("virtual_machine_id"),
+            snapshot[row.pk].get("form_data", row.item.form_data),
+        )
+        != (
+            row.resource_id,
+            row.requested_qty,
+            row.quantity_basis,
+            row.item.virtual_machine_id,
+            row.item.form_data,
+        )
         for row in components
-    }:
+    ):
         raise WorkflowConflict("Состав не совпадает с отправленной версией.")
     return components
+
+
+def _has_vm(item):
+    return item.virtual_machine_id or item.form_data.get("vm_name")
+
+
+def _vm_changes(entry, components, *, lock):
+    positions = {}
+    for row in components:
+        if _has_vm(row.item):
+            item, deltas = positions.setdefault(row.item_id, (row.item, {}))
+            role = row.resource.form_role
+            if (
+                role not in VM_FIELDS
+                or role in deltas
+                or row.quantity_basis != QuantityBasis.ADDITIONAL
+                or row.requested_qty <= 0
+            ):
+                raise WorkflowConflict("Некорректный состав параметров ВМ.")
+            deltas[role] = row.requested_qty
+    ids = {
+        item.virtual_machine_id
+        for item, _ in positions.values()
+        if item.virtual_machine_id
+    }
+    machines = VirtualMachine.objects.filter(
+        department_id=entry.department_id, pk__in=ids
+    )
+    if lock:
+        machines = machines.select_for_update()
+    machines = {machine.pk: machine for machine in machines.order_by("pk")}
+    changes = {}
+    for item, deltas in positions.values():
+        machine = machines.get(item.virtual_machine_id)
+        name = item.form_data.get("vm_name")
+        key = item.virtual_machine_id or name
+        if key in changes:
+            raise WorkflowConflict("Для одной ВМ допустима одна позиция.")
+        if item.virtual_machine_id and machine is None:
+            raise WorkflowConflict("ВМ недоступна в подразделении заявки.")
+        if (
+            name
+            and VirtualMachine.objects.filter(
+                department_id=entry.department_id, name=name
+            ).exists()
+        ):
+            raise WorkflowConflict("В подразделении уже есть ВМ с таким именем.")
+        try:
+            values = configuration_after(
+                machine, deltas, release=entry.kind == RequestKind.RELEASE
+            )
+        except ValidationError as error:
+            raise WorkflowConflict(error.messages[0]) from error
+        changes[key] = (machine, name, values)
+    return changes.values()
 
 
 def _resource_state(entry, components, *, lock=True):
@@ -252,29 +325,43 @@ def _resource_state(entry, components, *, lock=True):
             .filter(pk__in=[row.resource_id for row in components])
             .order_by("pk"),
         )
+    _vm_changes(entry, components, lock=lock)
     result = []
+    resource_state = {}
+    previous = defaultdict(lambda: ZERO)
     for row in components:
-        allocation = Allocation.objects.filter(
-            department_id=entry.department_id,
-            resource_id=row.resource_id,
-        ).first()
-        if allocation is None:
-            raise WorkflowConflict("Нет подтверждённого текущего выделения ресурса.")
-        limit = AnnualLimit.objects.filter(
-            department_id=entry.department_id,
-            resource_id=row.resource_id,
-            year=entry.year,
-        ).first()
+        if row.resource_id not in resource_state:
+            allocation = Allocation.objects.filter(
+                department_id=entry.department_id, resource_id=row.resource_id
+            ).first()
+            if allocation is None:
+                raise WorkflowConflict(
+                    "Нет подтверждённого текущего выделения ресурса."
+                )
+            limit = AnnualLimit.objects.filter(
+                department_id=entry.department_id,
+                resource_id=row.resource_id,
+                year=entry.year,
+            ).first()
+            resource_state[row.resource_id] = (allocation, limit)
+        allocation, limit = resource_state[row.resource_id]
+        already_requested = previous[row.resource_id]
+        if row.resource.form_role in VM_FIELDS and not _has_vm(row.item):
+            raise WorkflowConflict(
+                "Для изменения ВМ нужна выбранная машина и её конфигурация."
+            )
         held = limit.approved_qty if limit else ZERO
         if row.quantity_basis not in QuantityBasis.values:
             raise WorkflowConflict("Не указан смысл количества ресурса.")
         if entry.kind == RequestKind.RELEASE:
             if (
                 not row.resource.release_allowed
-                or not ZERO < row.requested_qty <= allocation.quantity
+                or not ZERO
+                < row.requested_qty
+                <= allocation.quantity - already_requested
             ):
                 raise WorkflowConflict("Нет подтверждённого объёма для освобождения.")
-            if (
+            if not _has_vm(row.item) and (
                 row.item.category.code.casefold() == "vm"
                 or row.item.category.name.casefold().startswith("виртуал")
                 or row.resource.unit.casefold() == "vcpu"
@@ -289,6 +376,7 @@ def _resource_state(entry, components, *, lock=True):
             if (
                 entry.kind == RequestKind.ANNUAL
                 and row.quantity_basis != QuantityBasis.TOTAL
+                and not _has_vm(row.item)
             ):
                 raise WorkflowConflict("Для годового бюджета нужен общий объём.")
             requested = (
@@ -302,10 +390,12 @@ def _resource_state(entry, components, *, lock=True):
                 raise WorkflowConflict(
                     "Уточните объём к выдаче; уменьшение оформляется освобождением."
                 )
-            if allocation.quantity + requested >= Decimal("1e14"):
+            projected = allocation.quantity + already_requested
+            if projected + requested >= Decimal("1e14"):
                 raise WorkflowConflict("Суммарный объём превышает допустимый диапазон.")
-            extra = requested - min(requested, max(ZERO, held - allocation.quantity))
+            extra = requested - min(requested, max(ZERO, held - projected))
         result.append((row, allocation, limit, requested, extra))
+        previous[row.resource_id] += requested
     return result
 
 
@@ -357,11 +447,15 @@ def _approval(entry, actor, states, comment, *, financial):
         quantities={str(row.pk): str(qty) for row, _, _, qty, _ in states},
     )
     if financial:
+        requested_total = defaultdict(lambda: ZERO)
+        changes = {}
         for row, allocation, limit, quantity, extra in states:
-            if not extra and entry.kind != RequestKind.ANNUAL:
-                continue
+            requested_total[row.resource_id] += quantity
+            if extra or entry.kind == RequestKind.ANNUAL:
+                changes[row.resource_id] = (row, allocation, limit)
+        for resource_id, (row, allocation, limit) in changes.items():
             before = limit.approved_qty if limit else ZERO
-            after = allocation.quantity + quantity
+            after = allocation.quantity + requested_total[resource_id]
             if entry.kind == RequestKind.ANNUAL and after < before:
                 raise WorkflowConflict(
                     "Сначала согласуйте уменьшение действующего годового основания."
@@ -387,6 +481,8 @@ def _approval(entry, actor, states, comment, *, financial):
 
 def _check_execution(entry, states):
     pools = {}
+    by_resource = {}
+    used = defaultdict(lambda: ZERO)
     for row, _, _, quantity, extra in states:
         if extra or row.approved_qty != quantity:
             raise WorkflowConflict("Объём изменился. Нужно актуальное согласование.")
@@ -395,10 +491,15 @@ def _check_execution(entry, states):
         release = entry.kind == RequestKind.RELEASE
         if not row.resource.check_free_balance:
             continue
-        pool = ResourceBalance.objects.filter(resource_id=row.resource_id).first()
-        if pool is None or (not release and pool.quantity < quantity):
+        if row.resource_id not in by_resource:
+            by_resource[row.resource_id] = ResourceBalance.objects.filter(
+                resource_id=row.resource_id
+            ).first()
+        pool = by_resource[row.resource_id]
+        used[row.resource_id] += quantity
+        if pool is None or (not release and pool.quantity < used[row.resource_id]):
             raise WorkflowConflict("Свободный остаток неизвестен или недостаточен.")
-        if release and pool.quantity + quantity >= Decimal("1e14"):
+        if release and pool.quantity + used[row.resource_id] >= Decimal("1e14"):
             raise WorkflowConflict(
                 "Остаток после освобождения превышает допустимый диапазон."
             )
@@ -413,6 +514,7 @@ def _fulfill(entry, actor, states, pools, comment):
             "Нет решения и допуска к исполнению по актуальной версии."
         )
     release = entry.kind == RequestKind.RELEASE
+    changes = _vm_changes(entry, (row for row, *_ in states), lock=True)
     execution_prefix = "release" if release else "provide"
     # Одна точка сериализации нумерации на СУБД с блокировками строк.
     # SQLite сериализует записи через BEGIN IMMEDIATE в настройках.
@@ -442,6 +544,29 @@ def _fulfill(entry, actor, states, pools, comment):
             pool.save(update_fields=["quantity"])
         row.fulfillment_qty = quantity
         row.save(update_fields=["fulfillment_qty"])
+    machines = []
+    for machine, name, values in changes:
+        before = (
+            {field: str(getattr(machine, field)) for field in values}
+            if machine
+            else None
+        )
+        if machine is None:
+            machine = VirtualMachine.objects.create(
+                department_id=entry.department_id, name=name, **values
+            )
+        else:
+            for field, value in values.items():
+                setattr(machine, field, value)
+            machine.save(update_fields=list(values))
+        machines.append(
+            {
+                "id": machine.pk,
+                "name": machine.name,
+                "before": before,
+                "after": {field: str(value) for field, value in values.items()},
+            }
+        )
     _event(
         entry,
         actor,
@@ -449,6 +574,7 @@ def _fulfill(entry, actor, states, pools, comment):
         status=S.CLOSED if release else S.AWAITING_CONFIRMATION,
         comment=comment,
         operations=operations,
+        machines=machines,
     )
 
 

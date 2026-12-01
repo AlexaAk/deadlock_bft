@@ -9,9 +9,11 @@
   {% if user.is_authenticated %}
     <form class="ws-db-account" method="post" action="{% url 'workspace-db:logout' %}" aria-label="Учётная запись">
       {% csrf_token %}
-      <span>{{ user.display_name }}</span>
       {% workspace_access user as access %}
-      {% if access.names %}<span class="bft-caption">{{ access.names|join:", " }}</span>{% endif %}
+      <span class="ws-db-account__identity">
+        <strong>{{ user.display_name }}</strong>
+        {% if access.names %}<span class="bft-caption">{{ access.names|join:", " }}</span>{% endif %}
+      </span>
       <button class="bft-btn bft-btn--ghost bft-btn--sm" type="submit">Выйти</button>
     </form>
   {% endif %}

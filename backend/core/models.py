@@ -7,6 +7,7 @@
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin, UserManager
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
@@ -214,6 +215,16 @@ class Category(models.Model):
         return f"{self.code} — {self.name}"
 
 
+class ResourceFormRole(models.TextChoices):
+    VM_CPU = "vm_cpu", "vCPU"
+    VM_RAM = "vm_ram", "RAM"
+    VM_HDD = "vm_hdd", "HDD"
+    WAF = "waf", "WAF"
+    VIPNET = "vipnet", "VipNet"
+    LLM_USERS = "llm_users", "Сотрудники LLM"
+    LLM_TOKENS = "llm_tokens", "Токены LLM"
+
+
 class Resource(models.Model):
     category = models.ForeignKey(
         Category,
@@ -222,6 +233,18 @@ class Resource(models.Model):
         verbose_name="категория",
     )
     name = models.CharField("наименование", max_length=255)
+    parent = models.ForeignKey(
+        "self",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="variants",
+        verbose_name="объект каталога",
+    )
+    has_variants = models.BooleanField("выбор варианта", default=False)
+    form_role = models.CharField(
+        "поле формы заявки", max_length=20, choices=ResourceFormRole.choices, blank=True
+    )
     unit = models.CharField("единица измерения", max_length=50)
     quantity_basis_rule = models.CharField(
         "правило базиса количества",
@@ -248,9 +271,82 @@ class Resource(models.Model):
         ordering = ["category__code", "name"]
         verbose_name = "ресурс"
         verbose_name_plural = "ресурсы"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["form_role"],
+                condition=~Q(form_role=""),
+                name="uq_resource_form_role",
+            )
+        ]
 
     def __str__(self) -> str:
         return f"{self.name} ({self.unit})"
+
+    def clean(self):
+        super().clean()
+        parent = (
+            Resource.objects.filter(pk=self.parent_id).first()
+            if self.parent_id
+            else None
+        )
+        if parent and (
+            parent.pk == self.pk
+            or parent.parent_id
+            or parent.category_id != self.category_id
+            or not parent.has_variants
+            or self.has_variants
+        ):
+            raise ValidationError(
+                {"parent": "Вариант должен относиться к объекту своей категории."}
+            )
+        if self.pk and (
+            self.variants.exclude(category_id=self.category_id).exists()
+            or (not self.has_variants and self.variants.exists())
+        ):
+            raise ValidationError(
+                "Прежде согласуйте категорию и состав вариантов объекта."
+            )
+
+
+class VirtualMachine(models.Model):
+    department = models.ForeignKey(Department, on_delete=models.PROTECT)
+    name = models.CharField("имя ВМ", max_length=160)
+    vcpu = models.DecimalField(max_digits=18, decimal_places=4)
+    ram = models.DecimalField(max_digits=18, decimal_places=4)
+    hdd = models.DecimalField(max_digits=18, decimal_places=4)
+
+    class Meta:
+        ordering = ["name", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["department", "name"], name="uq_vm_department_name"
+            ),
+            models.CheckConstraint(
+                condition=Q(vcpu__gt=0, ram__gt=0, hdd__gt=0) | Q(vcpu=0, ram=0, hdd=0),
+                name="ck_vm_complete_configuration",
+            ),
+        ]
+
+    def __str__(self):
+        return self.name
+
+
+class ResourceHistory(models.Model):
+    department = models.ForeignKey(Department, on_delete=models.PROTECT)
+    resource = models.ForeignKey(Resource, on_delete=models.PROTECT)
+    year = models.PositiveSmallIntegerField()
+    quantity = models.PositiveIntegerField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["department", "resource", "year"],
+                name="uq_resource_history_year",
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.department} — {self.resource} ({self.year})"
 
 
 class Tariff(models.Model):
@@ -456,7 +552,12 @@ class Request(models.Model):
         default=RequestStatus.DRAFT,
     )
     created_at = models.DateTimeField("создана", auto_now_add=True)
+    title = models.CharField("название заявки", max_length=160, blank=True)
+    desired_date = models.DateField("желаемая дата исполнения", null=True, blank=True)
     contact = models.CharField("контактное лицо", max_length=255, blank=True)
+    contact_employee = models.ForeignKey(
+        Employee, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
     version = models.PositiveIntegerField("версия подачи", default=0)
     reviewer = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -518,6 +619,9 @@ class RequestItem(models.Model):
     )
     reason = models.TextField("основание")
     recipients = models.ManyToManyField(Employee, blank=True)
+    virtual_machine = models.ForeignKey(
+        VirtualMachine, on_delete=models.PROTECT, null=True, blank=True
+    )
     submission_version = models.PositiveIntegerField("версия подачи", default=0)
     form_data = models.JSONField(
         "поля формы по категории",

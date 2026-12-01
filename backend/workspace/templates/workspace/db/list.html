@@ -54,7 +54,7 @@
                     {% for row in rows %}
                       <tr>
                         <th scope="row"><a href="{% url 'workspace-db:request-detail' row.entry.pk %}">
-                          БФТ-{{ row.entry.pk }} <span class="bft-caption">Название не указано</span>
+                          БФТ-{{ row.entry.pk }} <span class="bft-caption">{{ row.entry.title|default:"Название не указано" }}</span>
                         </a></th>
                         <td>{{ row.entry.department.name }}</td>
                         <td>

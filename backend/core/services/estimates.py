@@ -1,3 +1,4 @@
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal, localcontext
@@ -62,21 +63,35 @@ class Estimate:
         return fields
 
 
-def _tariff(resource, year):
-    if resource.cost_method != CostMethod.TARIFF:
-        return None
+def _year_tariffs(year):
     start, end = date(year, 1, 1), date(year, 12, 31)
-    candidates = list(
+    return (
         Tariff.objects.filter(
             Q(valid_to__isnull=True) | Q(valid_to__gte=end),
-            resource=resource,
             valid_from__lte=start,
             billing_period__in=("once", "year"),
+            resource__cost_method=CostMethod.TARIFF,
         )
         .exclude(source_ref="")
-        .exclude(currency="")[:2]
+        .exclude(currency="")
     )
+
+
+def resource_tariff(resource, year):
+    candidates = list(_year_tariffs(year).filter(resource=resource)[:2])
     return candidates[0] if len(candidates) == 1 else None
+
+
+def resource_prices(resource_ids, years):
+    prices = defaultdict(dict)
+    for year in years:
+        tariffs = defaultdict(list)
+        for tariff in _year_tariffs(year).filter(resource_id__in=resource_ids):
+            tariffs[tariff.resource_id].append(tariff)
+        for resource_id, candidates in tariffs.items():
+            if len(candidates) == 1 and candidates[0].currency == "RUB":
+                prices[resource_id][year] = str(candidates[0].rate)
+    return prices
 
 
 def _cost(qty, tariff):
@@ -92,7 +107,7 @@ def _cost(qty, tariff):
     return cents if amount == cents else None
 
 
-def estimate_component(department_id, kind, year, row):
+def estimate_component(department_id, kind, year, row, *, pending=ZERO):
     resource = row["resource"]
     quantity = row["quantity"]
     total = row["basis"] == QuantityBasis.TOTAL
@@ -134,11 +149,11 @@ def estimate_component(department_id, kind, year, row):
         )
         if to_provide is not None:
             if balance is not None:
-                deficit = max(ZERO, to_provide - balance)
+                deficit = max(ZERO, to_provide - max(ZERO, balance - pending))
             if allocated is not None and annual is not None:
-                covered = min(to_provide, max(ZERO, annual - allocated))
+                covered = min(to_provide, max(ZERO, annual - allocated - pending))
                 additional = to_provide - covered
-    tariff = None if kind == RequestKind.RELEASE else _tariff(resource, year)
+    tariff = None if kind == RequestKind.RELEASE else resource_tariff(resource, year)
     priced_qty = quantity if kind == RequestKind.ANNUAL else to_provide
     return Estimate(
         resource,
@@ -153,3 +168,17 @@ def estimate_component(department_id, kind, year, row):
         _cost(additional, tariff),
         below_current,
     )
+
+
+def estimate_positions(department_id, kind, year, positions):
+    pending = defaultdict(lambda: ZERO)
+    for position in positions:
+        estimates = []
+        for row in position.get("components", [position]):
+            resource_id = row["resource"].pk
+            estimate = estimate_component(
+                department_id, kind, year, row, pending=pending[resource_id]
+            )
+            estimates.append(estimate)
+            pending[resource_id] += estimate.to_provide or ZERO
+        yield estimates

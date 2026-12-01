@@ -30,4 +30,19 @@
       </tbody>
     </table>
   </div>
+  {% if virtual_machines %}
+    <section class="bft-card" aria-labelledby="workspace-vm-title">
+      <h2 class="bft-h4" id="workspace-vm-title">Текущие ВМ подразделения</h2>
+      <div class="bft-table-scroll" tabindex="0" role="region" aria-labelledby="workspace-vm-title">
+        <table class="bft-table">
+          <thead><tr><th scope="col">Имя ВМ</th><th scope="col">vCPU</th><th scope="col">RAM, ГБ</th><th scope="col">HDD, ГБ</th></tr></thead>
+          <tbody>
+            {% for machine in virtual_machines %}
+              <tr><th scope="row">{{ machine.name }}</th><td>{{ machine.vcpu }}</td><td>{{ machine.ram }}</td><td>{{ machine.hdd }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  {% endif %}
 {% endblock %}

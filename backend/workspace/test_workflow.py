@@ -13,9 +13,11 @@ from core.models import (
     Request,
     Resource,
     ResourceBalance,
+    ResourceFormRole,
     ResourceOperation,
     Role,
     Tariff,
+    VirtualMachine,
 )
 
 
@@ -139,6 +141,111 @@ class ProvisionWorkflowTests(TestCase):
         self.assertEqual(ResourceBalance.objects.get().quantity, 12)
         self.assertEqual(Allocation.objects.get().quantity, 2)
         self.assertEqual(entry.status, "closed")
+
+    def test_multiple_vm_releases_update_each_machine_and_shared_fact_once(self):
+        department = self.author.department
+        category = Category.objects.create(code="vm", name="Виртуализация")
+        for role, quantity in (
+            (ResourceFormRole.VM_CPU, 6),
+            (ResourceFormRole.VM_RAM, 12),
+            (ResourceFormRole.VM_HDD, 140),
+        ):
+            resource = Resource.objects.create(
+                name=role.label, category=category, unit=role.label, form_role=role
+            )
+            Allocation.objects.create(
+                department=department, resource=resource, quantity=quantity
+            )
+            ResourceBalance.objects.create(resource=resource, quantity=15)
+        first = VirtualMachine.objects.create(
+            department=department, name="first", vcpu=2, ram=4, hdd=40
+        )
+        second = VirtualMachine.objects.create(
+            department=department, name="second", vcpu=4, ram=8, hdd=100
+        )
+        resource_id = Resource.objects.get(form_role=ResourceFormRole.VM_CPU).pk
+        entry = self.submit(
+            kind="release",
+            **{
+                "rows-TOTAL_FORMS": 2,
+                "rows-0-resource": resource_id,
+                "rows-0-virtual_machine": first.pk,
+                "rows-0-ram": 2,
+                "rows-0-hdd": 10,
+                "rows-1-resource": resource_id,
+                "rows-1-virtual_machine": second.pk,
+                "rows-1-ram": 3,
+                "rows-1-hdd": 15,
+            },
+        )
+        self.action(entry, self.reviewer, "review")
+        self.action(entry, self.executor, "start")
+        for _ in range(2):
+            self.action(entry, self.executor, "fulfill", comment="Освобождено")
+        first.refresh_from_db()
+        second.refresh_from_db()
+        self.assertEqual((first.vcpu, first.ram, first.hdd), (2, 2, 30))
+        self.assertEqual((second.vcpu, second.ram, second.hdd), (4, 5, 85))
+        ram = Resource.objects.get(form_role=ResourceFormRole.VM_RAM)
+        self.assertEqual(Allocation.objects.get(resource=ram).quantity, 7)
+        self.assertEqual(ResourceBalance.objects.get(resource=ram).quantity, 20)
+        self.assertEqual(
+            ResourceOperation.objects.filter(component__resource=ram).count(), 2
+        )
+
+    def test_new_vm_is_created_only_after_successful_execution(self):
+        department = self.author.department
+        category = Category.objects.create(code="vm", name="Виртуализация")
+        for role in (
+            ResourceFormRole.VM_CPU,
+            ResourceFormRole.VM_RAM,
+            ResourceFormRole.VM_HDD,
+        ):
+            resource = Resource.objects.create(
+                name=role.label, category=category, unit=role.label, form_role=role
+            )
+            Allocation.objects.create(
+                department=department, resource=resource, quantity=0
+            )
+            ResourceBalance.objects.create(resource=resource, quantity=10)
+            AnnualLimit.objects.create(
+                department=department,
+                resource=resource,
+                year=timezone.localdate().year,
+                approved_qty=10,
+            )
+            Tariff.objects.create(
+                resource=resource,
+                rate=1,
+                billing_period="year",
+                valid_from=date(timezone.localdate().year, 1, 1),
+                source_ref="Синтетика",
+            )
+        cpu = Resource.objects.get(form_role=ResourceFormRole.VM_CPU)
+        entry = self.submit(
+            **{
+                "rows-0-resource": cpu.pk,
+                "rows-0-virtual_machine": "new",
+                "rows-0-vm_name": "new",
+                "rows-0-vcpu": 2,
+                "rows-0-ram": 4,
+                "rows-0-hdd": 8,
+            }
+        )
+        self.assertFalse(VirtualMachine.objects.exists())
+        self.action(entry, self.reviewer, "review")
+        self.action(entry, self.executor, "start")
+        ResourceBalance.objects.filter(resource=cpu).update(quantity=1)
+        self.action(entry, self.executor, "fulfill", expected=409, comment="Выдано")
+        self.assertFalse(VirtualMachine.objects.exists())
+        self.assertFalse(ResourceOperation.objects.exists())
+        ResourceBalance.objects.filter(resource=cpu).update(quantity=10)
+        self.action(entry, self.executor, "fulfill", comment="Выдано")
+        self.action(entry, self.executor, "fulfill", comment="Выдано")
+        machine = VirtualMachine.objects.get(department=department, name="new")
+        self.assertEqual((machine.vcpu, machine.ram, machine.hdd), (2, 4, 8))
+        self.assertEqual(Allocation.objects.get(resource=cpu).quantity, 2)
+        self.assertEqual(ResourceBalance.objects.get(resource=cpu).quantity, 8)
 
     def test_excluding_all_positions_preserves_history_and_needs_dit(self):
         entry = self.submit()
