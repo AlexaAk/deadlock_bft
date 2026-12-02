@@ -1,27 +1,33 @@
-{% load workspace_ui %}
 <section id="dashboard-resources" class="bft-card ws-dashboard-section" data-dashboard-block="resources" data-year="{{ year|stringformat:'d' }}">
   <h2 id="dashboard-resources-title" class="bft-card__title">Занятые ресурсы</h2>
   {% if resources_error %}
     {% include "workspace/db/dashboard_retry.html" with block="resources" message="Не удалось загрузить ресурсы." %}
-  {% elif resources %}
-    <p class="bft-caption">Показаны данные с датой за выбранный год. Полнота и актуальность по всему каталогу не подтверждены.</p>
+  {% elif corporate or resources %}
+    <p class="bft-caption">
+      {% if not corporate %}Показаны данные с датой за выбранный год. Полнота и актуальность по всему каталогу не подтверждены.
+      {% elif future %}Будущий год: фактического состояния ещё нет.
+      {% elif closed_year %}Подтверждённый исторический срез недоступен. Текущие значения не подставляются.
+      {% else %}Текущее выделение показано по последним подтверждённым сведениям. Данные могут покрывать только часть каталога.{% endif %}
+    </p>
     <div class="bft-table-scroll ws-dashboard-scroll" tabindex="0" role="region" aria-labelledby="dashboard-resources-title">
       <table class="bft-table">
         <thead><tr><th scope="col">Отдел / ресурс</th><th scope="col">Категория</th><th scope="col">Занято</th><th scope="col">Единица</th><th scope="col">Источник и дата</th></tr></thead>
-        <tbody>
-          {% for row in resources %}
-            <tr>
-              <th scope="row">{{ row.department.name }}<br>{{ row.resource.name }}</th>
-              <td>{{ row.resource.category.name }}</td>
-              <td>{{ row.quantity }}</td>
-              <td>{{ row.resource.unit }}</td>
-              <td>
-                {% if row.state_import %}{{ row.state_import.source_ref|source_label }} · {{ row.state_import.snapshot_at|date:"d.m.Y" }}{% endif %}
-                {% if row.last_operation_at %}<br>Последняя операция: {{ row.last_operation_at|date:"d.m.Y" }}{% endif %}
-              </td>
-            </tr>
+        {% if corporate %}
+          {% for group in resources_by_department %}
+            <tbody>
+              <tr><th scope="rowgroup" colspan="5">{{ group.department.name }}</th></tr>
+              {% for row in group.rows %}
+                {% include "workspace/db/dashboard_resource_row.html" %}
+              {% empty %}<tr><td colspan="5">Нет данных: {% if future %}будущий год{% else %}нет подтверждённого среза{% endif %}.</td></tr>{% endfor %}
+            </tbody>
+          {% empty %}
+            <tbody><tr><td colspan="5">В справочнике нет подразделений.</td></tr></tbody>
           {% endfor %}
-        </tbody>
+        {% else %}
+          <tbody>
+            {% for row in resources %}{% include "workspace/db/dashboard_resource_row.html" %}{% endfor %}
+          </tbody>
+        {% endif %}
       </table>
     </div>
   {% else %}

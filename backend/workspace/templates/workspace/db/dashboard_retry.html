@@ -1,2 +1,2 @@
 <p role="status">{{ message }}</p>
-<a class="bft-btn bft-btn--secondary" href="{% url 'workspace-db:dashboard' %}?year={{ year|stringformat:'d' }}#dashboard-{{ block }}" data-dashboard-retry="{{ block }}">Повторить загрузку</a>
+<a class="bft-btn bft-btn--secondary" href="{{ dashboard_url }}?year={{ year|stringformat:'d' }}#dashboard-{{ block }}" data-dashboard-retry="{{ block }}">Повторить загрузку</a>

@@ -627,6 +627,69 @@ body.bft-app:has(.ws-request-form, .ws-request-detail) {
   grid-template-columns: minmax(0, 1fr);
   gap: var(--bft-space-16);
 }
+.ws-dashboard-tables--company {
+  align-items: start;
+}
+@media (min-width: 901px) {
+  .ws-dashboard-tables--company {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.ws-company-budget-hero {
+  color: var(--bft-white);
+  background: var(--bft-blue) url("bft-footer-bg.svg") center / cover no-repeat;
+  background-blend-mode: soft-light;
+  --bft-focus: var(--bft-white);
+}
+.ws-company-budget-hero :is(h2, .bft-caption, small) {
+  color: inherit;
+}
+.ws-company-budget-hero dd {
+  font-size: var(--bft-fs-20);
+}
+.ws-company-budget-hero dt {
+  font-weight: 500;
+}
+.ws-company-budget-hero small {
+  font-size: var(--bft-fs-14);
+}
+.ws-company-chart {
+  display: grid;
+  grid-template-columns: minmax(5rem, 8rem) minmax(0, 1fr);
+  gap: var(--bft-space-16);
+  align-items: start;
+}
+.ws-company-chart svg {
+  width: 100%;
+}
+.ws-company-chart circle {
+  fill: none;
+  stroke: var(--dashboard-status-color);
+  stroke-width: 16;
+}
+.ws-company-chart text {
+  fill: var(--bft-blue);
+  font-size: 24px;
+  font-weight: 600;
+}
+#dashboard-requests .ws-company-chart :is(circle, li) {
+  --dashboard-status-color: #082b79;
+}
+#dashboard-requests .ws-company-chart :is(circle, li):nth-child(5n + 2) {
+  --dashboard-status-color: #bd1642;
+}
+#dashboard-requests .ws-company-chart :is(circle, li):nth-child(5n + 3) {
+  --dashboard-status-color: #5b86d2;
+}
+#dashboard-requests .ws-company-chart :is(circle, li):nth-child(5n + 4) {
+  --dashboard-status-color: #af5631;
+}
+#dashboard-requests .ws-company-chart :is(circle, li):nth-child(5n + 5) {
+  --dashboard-status-color: #656f89;
+}
+#dashboard-requests .ws-company-chart li .ws-status-legend__dot {
+  background-color: var(--dashboard-status-color);
+}
 .ws-dashboard-section {
   margin-block: var(--bft-space-16);
 }
@@ -682,6 +745,24 @@ body.bft-app:has(.ws-request-form, .ws-request-detail) {
   position: sticky;
   inset-inline-start: 0;
   background: var(--bft-white);
+}
+.ws-company-dashboard .ws-dashboard-scroll {
+  max-block-size: min(36rem, 75vh);
+}
+.ws-company-dashboard .ws-dashboard-scroll table {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.ws-company-dashboard .ws-dashboard-scroll thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background: var(--bft-white);
+}
+.ws-company-dashboard th[scope="rowgroup"] {
+  position: static;
+  color: var(--bft-blue);
+  background: var(--bft-gray-section);
 }
 .ws-dashboard-grid > *,
 .ws-dashboard-tables > *,

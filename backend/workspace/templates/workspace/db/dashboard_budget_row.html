@@ -1,0 +1,7 @@
+<tr>
+  <th scope="row">{{ name }}</th>
+  <td>{% include "workspace/db/dashboard_amount.html" with amount=budget.plan %}</td>
+  <td>{% if future %}—{% else %}{% include "workspace/db/dashboard_amount.html" with amount=budget.provided %}{% endif %}</td>
+  <td>{% if future %}—{% else %}{% include "workspace/db/dashboard_amount.html" with amount=budget.released %}{% endif %}</td>
+  <td>{% include "workspace/db/dashboard_amount.html" with amount=budget.fact %}</td>
+</tr>

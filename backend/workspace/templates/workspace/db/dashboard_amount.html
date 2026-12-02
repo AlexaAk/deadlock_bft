@@ -1,7 +1,11 @@
 {% if amount.empty %}
   <span>0 ₽</span>
 {% else %}
-  {% include "workspace/db/cost_totals.html" with totals=amount.totals %}
+  {% if amount.totals %}
+    {% include "workspace/db/cost_totals.html" with totals=amount.totals %}
+  {% else %}
+    <span>Оценка неизвестна</span>
+  {% endif %}
   {% if amount.unknown_count %}
     <small>Без подтверждённой оценки: {{ amount.unknown_count }}</small>
   {% elif amount.totals|length > 1 %}

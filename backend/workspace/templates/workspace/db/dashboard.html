@@ -3,14 +3,14 @@
 
 {% block title %}Сводка{% endblock %}
 {% block content %}
-  <div data-dashboard-year="{{ year|stringformat:'d' }}">
+  <div data-dashboard-year="{{ year|stringformat:'d' }}"{% if corporate %} class="ws-company-dashboard"{% endif %}>
     <header class="bft-page-head">
       <h1>Сводка</h1>
-      <p>{{ department }} · В пределах доступа · {{ mode }}</p>
+      <p>{% if corporate %}Обзор руководителей · {{ department }}{% else %}{{ department }} · В пределах доступа{% endif %} · {{ mode }}</p>
       <p class="bft-caption">Сформировано: <time datetime="{{ loaded_at|date:'c' }}">{{ loaded_at|date:"d.m.Y H:i" }}</time></p>
       <search>
-        <form class="ws-inline-form" method="get" action="{% url 'workspace-db:dashboard' %}" data-dashboard-filter>
-          <label for="summary-year">Бюджетный год</label>
+        <form class="ws-inline-form" method="get" action="{{ dashboard_url }}" data-dashboard-filter>
+          <label for="summary-year">{% if corporate %}Календарный год{% else %}Бюджетный год{% endif %}</label>
           <select class="bft-select" name="year" id="summary-year">
             {% for option in years %}
               <option value="{{ option|stringformat:'d' }}"{% if option == year %} selected{% endif %}>{{ option }}</option>
@@ -23,10 +23,18 @@
       {% if future %}<p>Доступен только «Осенний бюджет»; фактического состояния за будущий год нет.</p>{% endif %}
     </header>
     {% include "workspace/db/dashboard_requests.html" %}
-    <div class="ws-dashboard-tables">
-      {% include "workspace/db/dashboard_budget.html" %}
-      {% include "workspace/db/dashboard_resources.html" %}
-    </div>
+    {% if corporate %}
+      {% include "workspace/db/dashboard_budget.html" with budget_part="hero" %}
+      <div class="ws-dashboard-tables ws-dashboard-tables--company">
+        {% include "workspace/db/dashboard_resources.html" %}
+        {% include "workspace/db/dashboard_budget.html" with budget_part="table" %}
+      </div>
+    {% else %}
+      <div class="ws-dashboard-tables">
+        {% include "workspace/db/dashboard_budget.html" %}
+        {% include "workspace/db/dashboard_resources.html" %}
+      </div>
+    {% endif %}
   </div>
 {% endblock %}
 

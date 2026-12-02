@@ -23,6 +23,7 @@ from core.access import (
     APPLICANT,
     DEPARTMENT_MANAGER,
     DIT,
+    IT_DIRECTOR,
     has_role,
     is_administrator,
     may_edit_request,
@@ -48,6 +49,7 @@ from core.models import (
     VirtualMachine,
 )
 from core.queries import (
+    company_dashboard_allocations,
     dashboard_allocations,
     dashboard_requests,
     department_resources,
@@ -57,7 +59,13 @@ from core.queries import (
 )
 from core.services.annual_plan import PLAN_BUCKETS, annual_plan
 from core.services.cost_totals import cost_totals
-from core.services.dashboard import department_budget, request_counts
+from core.services.dashboard import (
+    company_budgets,
+    company_request_counts,
+    department_budget,
+    request_counts,
+    request_status_segments,
+)
 from core.services.estimates import ManualPrice, resource_prices
 from core.services.request_feedback import item_decisions, position_feedback
 from core.services.requests import (
@@ -93,8 +101,12 @@ DASHBOARD_BLOCKS = ("requests", "budget", "resources")
 
 @login_required(login_url="workspace-db:login")
 @require_safe
-def dashboard(request):
-    request_scope = workflow_visible_requests(request.user)
+def dashboard(request, *, corporate=False):
+    if corporate and not has_role(request.user, IT_DIRECTOR):
+        raise PermissionDenied
+    request_scope = (
+        Request.objects.all() if corporate else workflow_visible_requests(request.user)
+    )
     is_applicant = has_role(request.user, APPLICANT)
     current_year = timezone.localdate().year
     requested_year = request.GET.get("year", str(current_year))
@@ -110,7 +122,7 @@ def dashboard(request):
     context = {
         "department": (
             "Все подразделения"
-            if is_administrator(request.user)
+            if corporate or is_administrator(request.user)
             else request.user.department.name
             if is_applicant
             else "Назначенные заявки"
@@ -123,22 +135,76 @@ def dashboard(request):
         if year < current_year
         else "Текущий год",
         "future": future,
+        "closed_year": year < current_year,
         "loaded_at": timezone.now(),
+        "corporate": corporate,
+        "dashboard_url": reverse(
+            "workspace-db:company-dashboard" if corporate else "workspace-db:dashboard"
+        ),
     }
+    departments = Department.objects.all() if corporate else ()
 
     def request_data():
         return dashboard_requests(request_scope, year, future=future)
 
+    def requests_block():
+        entries = list(request_data().only("department_id", "kind", "status"))
+        if corporate:
+            total, counts = company_request_counts(entries, departments)
+            return {
+                "requests_block": total,
+                "request_counts_by_department": counts,
+                "status_segments": request_status_segments(total),
+            }
+        return {"requests_block": request_counts(entries)}
+
+    def budget_block():
+        entries = submitted_for_summary(request_data())
+        if corporate:
+            total, by_department = company_budgets(
+                entries.filter(submission__isnull=False), departments
+            )
+            return {"budget": total, "budget_by_department": by_department}
+        return {"budget": department_budget(entries)}
+
+    def resources_block():
+        if not corporate:
+            resources = (
+                dashboard_allocations(request.user, year)
+                if year == current_year
+                else []
+            )
+            return {"resources": resources}
+        resources = (
+            company_dashboard_allocations(context["loaded_at"])
+            if year == current_year
+            else []
+        )
+        by_department = defaultdict(list)
+        for row in resources:
+            dates = [row.last_operation_at]
+            if row.state_import_id:
+                dates.append(row.state_import.snapshot_at)
+            row.older_source = all(
+                timezone.localtime(date).year < current_year for date in dates if date
+            )
+            by_department[row.department_id].append(row)
+        return {
+            "resources": resources,
+            "resources_by_department": [
+                {"department": department, "rows": by_department[department.pk]}
+                for department in departments
+            ],
+        }
+
     readers = {
-        "requests": lambda: request_counts(list(request_data())),
-        "budget": lambda: department_budget(submitted_for_summary(request_data())),
-        "resources": lambda: (
-            dashboard_allocations(request.user, year) if year == current_year else []
-        ),
+        "requests": requests_block,
+        "budget": budget_block,
+        "resources": resources_block,
     }
     for name in (block,) if block else DASHBOARD_BLOCKS:
         try:
-            context[f"{name}_block" if name == "requests" else name] = readers[name]()
+            context.update(readers[name]())
         except DatabaseError:
             logger.exception("Ошибка чтения раздела сводки: %s", name)
             context[f"{name}_error"] = True

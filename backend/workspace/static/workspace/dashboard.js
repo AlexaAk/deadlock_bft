@@ -21,13 +21,20 @@
       const response = await fetch(url);
       if (!response.ok || response.redirected) throw new Error();
       const content = new DOMParser().parseFromString(await response.text(), "text/html");
-      const updated = content.querySelector("[data-dashboard-block]");
-      if (
-        !updated
-        || updated.dataset.dashboardBlock !== section.dataset.dashboardBlock
-        || updated.dataset.year !== dashboard.dataset.dashboardYear
-      ) throw new Error();
-      section.replaceWith(updated);
+      const candidates = [...content.querySelectorAll("[data-dashboard-block]")];
+      const targets = [...dashboard.querySelectorAll("[data-dashboard-block]")].filter(
+        target => target.dataset.dashboardBlock === section.dataset.dashboardBlock
+      );
+      const updates = targets.map((target) => candidates.find(
+        candidate => candidate.id === target.id
+          && candidate.dataset.dashboardBlock === target.dataset.dashboardBlock
+          && candidate.dataset.year === dashboard.dataset.dashboardYear
+      ));
+      if (candidates.length !== targets.length || updates.some(update => !update)) {
+        throw new Error();
+      }
+      const updated = updates[targets.indexOf(section)];
+      targets.forEach((target, index) => target.replaceWith(updates[index]));
       updated.tabIndex = -1;
       updated.focus({ preventScroll: true });
     } catch {

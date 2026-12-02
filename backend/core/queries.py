@@ -210,15 +210,34 @@ def dashboard_allocations(actor, year):
             )
         )
     last_operation = ResourceOperation.objects.filter(
-        component__item__request__in=scope,
-        component__item__request__department_id=OuterRef("department_id"),
-        component__resource_id=OuterRef("resource_id"),
-    ).order_by("-occurred_at", "-pk")
+        component__item__request__in=scope
+    )
     return list(
-        Allocation.objects.filter(access)
-        .select_related("department", "resource__category", "state_import")
-        .annotate(last_operation_at=Subquery(last_operation.values("occurred_at")[:1]))
-        .filter(
+        _allocations_with_provenance(
+            Allocation.objects.filter(access), last_operation
+        ).filter(
             Q(state_import__snapshot_at__year=year) | Q(last_operation_at__year=year)
         )
     )
+
+
+def company_dashboard_allocations(as_of):
+    """У текущего выделения может быть прошлогодняя дата основания."""
+    return list(
+        _allocations_with_provenance(
+            Allocation.objects.filter(
+                Q(state_import__isnull=True) | Q(state_import__snapshot_at__lte=as_of)
+            ),
+            ResourceOperation.objects.filter(occurred_at__lte=as_of),
+        ).filter(Q(state_import__isnull=False) | Q(last_operation_at__isnull=False))
+    )
+
+
+def _allocations_with_provenance(allocations, operations):
+    last_operation = operations.filter(
+        component__item__request__department_id=OuterRef("department_id"),
+        component__resource_id=OuterRef("resource_id"),
+    ).order_by("-occurred_at", "-pk")
+    return allocations.select_related(
+        "department", "resource__category", "state_import"
+    ).annotate(last_operation_at=Subquery(last_operation.values("occurred_at")[:1]))

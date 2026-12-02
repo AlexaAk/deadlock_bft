@@ -24,6 +24,7 @@ class WorkspaceLogin(auth_views.LoginView):
 
 urlpatterns = [
     path("", db_views.dashboard, name="dashboard"),
+    path("company/", db_views.dashboard, {"corporate": True}, name="company-dashboard"),
     path(
         "login/",
         WorkspaceLogin.as_view(

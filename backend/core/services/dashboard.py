@@ -1,4 +1,4 @@
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
@@ -99,9 +99,26 @@ def _submission_amounts(entry):
 
 
 def department_budget(entries):
-    amounts = {kind: [] for kind, _ in KINDS}
+    amounts = defaultdict(list)
     for entry in entries:
         amounts[entry.kind].extend(_submission_amounts(entry))
+    return _budget(amounts)
+
+
+def company_budgets(entries, departments):
+    amounts = defaultdict(list)
+    by_department = defaultdict(lambda: defaultdict(list))
+    for entry in entries:
+        rows = list(_submission_amounts(entry))
+        amounts[entry.kind].extend(rows)
+        by_department[entry.department_id][entry.kind].extend(rows)
+    return _budget(amounts), [
+        {"department": department, "budget": _budget(by_department[department.pk])}
+        for department in departments
+    ]
+
+
+def _budget(amounts):
     plan = amounts[RequestKind.ANNUAL]
     provided = amounts[RequestKind.OPERATIONAL]
     return DepartmentBudget(
@@ -110,3 +127,27 @@ def department_budget(entries):
         released=BudgetAmount.from_rows(amounts[RequestKind.RELEASE]),
         fact=BudgetAmount.from_rows(plan + provided),
     )
+
+
+def company_request_counts(entries, departments):
+    by_department = defaultdict(list)
+    for entry in entries:
+        by_department[entry.department_id].append(entry)
+    return request_counts(entries), [
+        {
+            "department": department,
+            "counts": request_counts(by_department[department.pk]),
+        }
+        for department in departments
+    ]
+
+
+def request_status_segments(block):
+    statuses = list(block.by_status)
+    if block.invalid_statuses:
+        statuses.append(("Неизвестный статус", block.invalid_statuses))
+    segments, start = [], 0
+    for label, count in statuses:
+        segments.append({"label": label, "count": count, "offset": -start})
+        start += count
+    return segments

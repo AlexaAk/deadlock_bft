@@ -1,5 +1,6 @@
-<div id="dashboard-budget" data-dashboard-block="budget" data-year="{{ year|stringformat:'d' }}">
-  <section class="bft-card ws-dashboard-section" aria-labelledby="budget-title">
+{% if not corporate %}<div id="dashboard-budget" data-dashboard-block="budget" data-year="{{ year|stringformat:'d' }}">{% endif %}
+{% if budget_part != "table" %}
+  <section class="bft-card ws-dashboard-section{% if corporate %} ws-company-budget-hero{% endif %}" aria-labelledby="budget-title"{% if corporate %} id="dashboard-budget" data-dashboard-block="budget" data-year="{{ year|stringformat:'d' }}"{% endif %}>
     <h2 id="budget-title" class="bft-card__title">Бюджет · {{ year }}</h2>
     {% if budget_error %}
       {% include "workspace/db/dashboard_retry.html" with block="budget" message="Не удалось загрузить бюджеты." %}
@@ -18,23 +19,28 @@
     <p class="bft-caption">Факт — сумма бюджетов заявок на план и предоставление. Оценки берутся из последних отправленных версий. Источник резерва и правило расчёта процента не согласованы.</p>
     <button class="bft-btn bft-btn--secondary" type="button" disabled>Подробнее</button>
   </section>
-  <section class="bft-card ws-dashboard-budget-table">
+{% endif %}
+{% if budget_part != "hero" %}
+  <section class="bft-card ws-dashboard-budget-table{% if corporate %} ws-dashboard-section{% endif %}"{% if corporate %} id="dashboard-budget-table" data-dashboard-block="budget" data-year="{{ year|stringformat:'d' }}"{% endif %}>
     <h2 id="budget-table-title" class="bft-card__title">Бюджеты отделов</h2>
     {% if not budget_error %}
       <div class="bft-table-scroll ws-dashboard-scroll" tabindex="0" role="region" aria-labelledby="budget-table-title">
         <table class="bft-table">
           <thead><tr><th scope="col">Отдел</th><th scope="col">План</th><th scope="col">Предоставлено</th><th scope="col">Освобождено</th><th scope="col">Факт</th></tr></thead>
-          <tbody><tr>
-            <th scope="row">{{ department }}</th>
-            <td>{% include "workspace/db/dashboard_amount.html" with amount=budget.plan %}</td>
-            <td>{% if future %}—{% else %}{% include "workspace/db/dashboard_amount.html" with amount=budget.provided %}{% endif %}</td>
-            <td>{% if future %}—{% else %}{% include "workspace/db/dashboard_amount.html" with amount=budget.released %}{% endif %}</td>
-            <td>{% include "workspace/db/dashboard_amount.html" with amount=budget.fact %}</td>
-          </tr></tbody>
+          <tbody>
+            {% if corporate %}
+              {% for row in budget_by_department %}
+                {% include "workspace/db/dashboard_budget_row.html" with name=row.department.name budget=row.budget %}
+              {% empty %}<tr><td colspan="5">В справочнике нет подразделений.</td></tr>{% endfor %}
+            {% else %}
+              {% include "workspace/db/dashboard_budget_row.html" with name=department %}
+            {% endif %}
+          </tbody>
         </table>
       </div>
     {% else %}
       <p>Данные по отделу недоступны.</p>
     {% endif %}
   </section>
-</div>
+{% endif %}
+{% if not corporate %}</div>{% endif %}
