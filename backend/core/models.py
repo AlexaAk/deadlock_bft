@@ -1001,6 +1001,23 @@ class ResourceOperation(models.Model):
         return f"{self.get_kind_display()} {self.quantity} · {self.component}"
 
 
+class AnnualReserve(models.Model):
+    year = models.PositiveIntegerField("год", validators=[MinValueValidator(2000), MaxValueValidator(2100)])
+    currency = models.CharField("валюта", max_length=3, default="RUB", choices=[("RUB", "RUB")])
+    amount = models.DecimalField("исходный резерв", max_digits=18, decimal_places=2, validators=[MinValueValidator(0)])
+
+    class Meta:
+        verbose_name = "годовой резерв"
+        verbose_name_plural = "годовые резервы"
+        constraints = [
+            models.UniqueConstraint(fields=["year", "currency"], name="uq_annual_reserve_year_currency"),
+            models.CheckConstraint(condition=Q(amount__gte=0), name="ck_annual_reserve_nonnegative"),
+        ]
+
+    def __str__(self):
+        return f"{self.year}: {self.amount} {self.currency}"
+
+
 class CostObservation(models.Model):
     department = models.ForeignKey(
         Department,

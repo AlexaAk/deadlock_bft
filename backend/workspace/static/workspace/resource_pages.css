@@ -99,7 +99,7 @@
 
 .ws-resource-catalog-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr);
   gap: .75rem;
   padding-block: 1rem;
 }
@@ -117,7 +117,15 @@
 }
 
 .ws-resource-catalog-row .ws-resource-actions {
-  grid-column: 1 / -1;
+  grid-column: 3;
+  align-content: start;
+}
+
+.ws-resource-price-history {
+  margin: .6rem 0 0;
+  padding-inline-start: 1rem;
+  color: var(--bft-text-secondary);
+  font-size: .75rem;
 }
 
 .ws-resource-panel small {
@@ -248,5 +256,8 @@
 
   .ws-resource-catalog-row {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .ws-resource-catalog-row .ws-resource-actions {
+    grid-column: 1;
   }
 }

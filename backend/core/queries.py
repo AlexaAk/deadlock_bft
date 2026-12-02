@@ -69,7 +69,9 @@ def department_resources(actor, year, department=None):
         )
     if department is not None:
         visible_ids = {row["resource"].pk for row in result}
-        allocations = department.allocations.exclude(resource_id__in=visible_ids)
+        allocations = department.allocations.filter(quantity__gt=0).exclude(
+            resource_id__in=visible_ids
+        )
         result.extend(
             {
                 "resource": allocation.resource,
@@ -94,11 +96,12 @@ def _department_resources(department, year, resource_ids=None):
         row.resource_id: row for row in allocations.select_related("state_import")
     }
     annual_limits = {row.resource_id: row for row in annual_limits}
-    resources = Resource.objects.filter(
-        pk__in=resource_ids
-        if resource_ids is not None
-        else allocations.keys() | annual_limits.keys(),
-    )
+    # A known zero is useful to resource validation, but is not ownership.
+    # Assigned request components restrict access; they do not prove allocation.
+    supported_ids = {
+        key for key, row in allocations.items() if row.quantity > 0
+    } | {key for key, row in annual_limits.items() if row.approved_qty > 0}
+    resources = Resource.objects.filter(pk__in=supported_ids)
     return [
         {
             "resource": resource,

@@ -1,7 +1,7 @@
 {% extends "workspace/base.html" %}
 {% load workspace_ui %}
 
-{% block brand_url %}{% workspace_access user as access %}{% if access.requests %}{% url 'workspace-db:dashboard' %}{% elif access.employees %}{% url 'workspace-db:employees' %}{% else %}{% url 'workspace-db:login' %}{% endif %}{% endblock %}
+{% block brand_url %}{% workspace_access user as access %}{% if access.director %}{% url 'workspace-db:dashboard' %}{% elif access.requests %}{% url 'workspace-db:request-list' %}{% elif access.employees %}{% url 'workspace-db:employees' %}{% else %}{% url 'workspace-db:login' %}{% endif %}{% endblock %}
 {% block brand_subtitle %}{% endblock %}
 {% block notice %}{% endblock %}
 
@@ -23,14 +23,13 @@
   {% if user.is_authenticated %}
     {% workspace_access user as access %}
     <nav class="bft-nav">
-      {% if access.requests %}<a class="bft-nav__item" href="{% url 'workspace-db:dashboard' %}"{% if request.resolver_match.url_name == "dashboard" %} aria-current="page"{% endif %}>Сводка</a>{% endif %}
-      {% if access.director %}<a class="bft-nav__item" href="{% url 'workspace-db:company-dashboard' %}"{% if request.resolver_match.url_name == "company-dashboard" %} aria-current="page"{% endif %}>Сводка по компании</a>{% endif %}
+      {% if access.director %}<a class="bft-nav__item" href="{% url 'workspace-db:dashboard' %}"{% if request.resolver_match.url_name == "dashboard" %} aria-current="page"{% endif %}>Сводка</a>{% endif %}
       {% if access.applicant %}<a class="bft-nav__item" href="{% url 'workspace-db:request-create' %}"{% if request.resolver_match.url_name == "request-create" %} aria-current="page"{% endif %}>Создание обращения</a>{% endif %}
       {% if access.requests %}<a class="bft-nav__item" href="{% url 'workspace-db:request-list' %}"{% if request.resolver_match.url_name == "request-list" %} aria-current="page"{% endif %}>Список заявок</a>{% endif %}
       {% if access.director %}<a class="bft-nav__item" href="{% url 'workspace-db:annual-plan' %}"{% if request.resolver_match.url_name == "annual-plan" %} aria-current="page"{% endif %}>Общий годовой план</a>{% endif %}
-      {% if access.dit %}<a class="bft-nav__item" href="{% url 'workspace-db:resources' %}"{% if request.resolver_match.url_name == "resources" %} aria-current="page"{% endif %}>Ресурсы</a>
-      {% elif access.applicant %}<a class="bft-nav__item" href="{% url 'workspace-db:costs' %}"{% if request.resolver_match.url_name == "costs" %} aria-current="page"{% endif %}>Ресурсы</a>{% endif %}
-      {% if access.administrator %}<a class="bft-nav__item" href="{% url 'workspace-db:costs' %}"{% if request.resolver_match.url_name == "costs" %} aria-current="page"{% endif %}>Тарифы</a>{% endif %}
+      {% if access.dit %}<a class="bft-nav__item" href="{% url 'workspace-db:resources' %}"{% if request.resolver_match.url_name == "resources" %} aria-current="page"{% endif %}>Ресурсы отделов</a>
+      {% elif access.applicant %}<a class="bft-nav__item" href="{% url 'workspace-db:costs' %}"{% if request.resolver_match.url_name == "costs" %} aria-current="page"{% endif %}>Каталог ресурсов</a>{% endif %}
+      {% if access.administrator %}<a class="bft-nav__item" href="{% url 'workspace-db:costs' %}"{% if request.resolver_match.url_name == "costs" %} aria-current="page"{% endif %}>Каталог ресурсов</a>{% endif %}
       {% if access.employees %}<a class="bft-nav__item" href="{% url 'workspace-db:employees' %}"{% if request.resolver_match.url_name == "employees" or request.resolver_match.url_name == "employee-edit" or request.resolver_match.url_name == "employee-create" %} aria-current="page"{% endif %}>Пользователи</a>{% endif %}
       {% if access.administrator and user.is_staff %}<a class="bft-nav__item" href="{% url 'admin:index' %}">Администрирование</a>{% endif %}
     </nav>

@@ -6,6 +6,7 @@ from django.db.models import Prefetch
 from django.utils import timezone
 
 from core.models import CostMethod, Resource, Tariff
+from core.display_numbers import grouped_number
 
 
 def catalog_groups(*, include_archived, category_id):
@@ -19,6 +20,13 @@ def catalog_groups(*, include_archived, category_id):
     today = timezone.localdate()
     groups, children = {}, defaultdict(list)
     resources = list(resources)
+    for resource in resources:
+        current_prices = [tariff for tariff in resource.tariffs.all()
+            if tariff.superseded_at is None and tariff.valid_from <= today
+            and (tariff.valid_to is None or today <= tariff.valid_to)]
+        resource.current_price = current_prices[0] if len(current_prices) == 1 else None
+        resource.other_prices = [tariff for tariff in resource.tariffs.all()
+                                 if tariff != resource.current_price]
     for resource in resources:
         if resource.parent_id:
             children[resource.parent_id].append(resource)
@@ -64,7 +72,7 @@ def _price_summary(resources, today):
         return "Разные тарифы — раскрыть"
     currency, period, unit = keys.pop()
     period = {"once": "разово", "year": "год", "month": "месяц"}.get(period, period)
-    low, high = (format(rate.normalize(), "f") for rate in (min(rates), max(rates)))
+    low, high = (grouped_number(rate) for rate in (min(rates), max(rates)))
     price = f"от {low}" if not complete else low if low == high else f"{low}–{high}"
     return f"{price} {currency} / {unit} · {period}"
 

@@ -10,6 +10,7 @@
       <p class="bft-alert bft-alert--danger" role="alert" tabindex="-1" autofocus>Проверьте поля формы.</p>
     {% endif %}
     {{ form.as_div }}
+    {% if form.unit_suggestions %}<datalist id="catalog-unit-suggestions">{% for unit in form.unit_suggestions %}<option value="{{ unit }}"></option>{% endfor %}</datalist>{% endif %}
     <div class="ws-resource-actions">
       <button class="bft-btn bft-btn--primary" type="submit">{% if archive %}Архивировать{% else %}Сохранить{% endif %}</button>
       <a class="bft-btn bft-btn--secondary" href="{% url 'workspace-db:costs' %}">Отмена</a>

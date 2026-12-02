@@ -2,7 +2,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
-from core.models import RequestKind, RequestStatus
+from core.models import AnnualReserve, RequestKind, RequestStatus
 from core.services.cost_totals import CostTotal, cost_totals
 
 KINDS = (
@@ -46,11 +46,20 @@ class BudgetAmount:
 
     @staticmethod
     def from_rows(rows):
+        rows = list(rows)
         unknown = sum(
             amount is None or not currency or not period
             for amount, currency, period in rows
         )
-        return BudgetAmount(cost_totals(rows), unknown)
+        # Это уже суммы конкретных заявок, а не ставки к продлению.
+        # В Сводке периоды не создают разные денежные корзины.
+        return BudgetAmount(
+            cost_totals(
+                (amount, currency, "request" if period else None)
+                for amount, currency, period in rows
+            ),
+            unknown,
+        )
 
     @property
     def empty(self):
@@ -151,3 +160,32 @@ def request_status_segments(block):
         segments.append({"label": label, "count": count, "offset": -start})
         start += count
     return segments
+
+
+def dashboard_reserve(entries, year):
+    """Расход по последнему окончательному согласованию, без двойного исполнения."""
+    reserve = AnnualReserve.objects.filter(year=year, currency="RUB").first()
+    if reserve is None:
+        return None
+    rows = []
+    for entry in entries.filter(kind=RequestKind.OPERATIONAL).exclude(
+        status__in=[RequestStatus.DRAFT, RequestStatus.CANCELLED, RequestStatus.REJECTED]
+    ):
+        approval = entry.events.filter(action="approved").order_by("-pk").first()
+        if approval is None:
+            continue
+        submission = entry.events.filter(action="submitted", pk__lte=approval.pk).order_by("-pk").first()
+        entry.submission = submission.after_data if submission else None
+        entry.price_revisions = list(entry.events.filter(action="price_estimated", pk__lte=approval.pk).order_by("pk"))
+        rows.extend(_submission_amounts(entry))
+    spent = BudgetAmount.from_rows(rows)
+    foreign = any(total.currency != "RUB" for total in spent.totals)
+    known = sum((total.amount for total in spent.totals if total.currency == "RUB"), Decimal(0))
+    complete = not spent.unknown_count and not foreign
+    return {
+        "amount": reserve.amount,
+        "spent": known,
+        "remaining": reserve.amount - known if complete else None,
+        "percent": known / reserve.amount * 100 if complete and reserve.amount else None,
+        "complete": complete,
+    }

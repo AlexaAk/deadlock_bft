@@ -40,6 +40,7 @@ class DashboardTests(TestCase):
         fixed_date.start()
         self.addCleanup(fixed_date.stop)
         self.client.force_login(self.actor)
+        self.login_director()
 
     def add_request(self, kind, amount, *, status="on_review", year=2026, actor=None):
         actor = actor or self.actor
@@ -68,20 +69,22 @@ class DashboardTests(TestCase):
         return entry
 
     def login_director(self):
-        director = AppUser.objects.create_user(
-            username="director", department=self.actor.department
+        director, _ = AppUser.objects.get_or_create(
+            username="director", defaults={"department":self.actor.department}
         )
-        director.roles.add(Role.objects.create(code="it_director", name="ИТ-директор"))
+        director.roles.add(Role.objects.get_or_create(code="it_director", defaults={"name":"ИТ-директор"})[0])
         self.client.force_login(director)
 
     def test_company_dashboard_does_not_expose_any_fragment_to_an_applicant(self):
+        self.client.force_login(self.actor)
         for suffix in ("", "&block=requests", "&block=budget", "&block=resources"):
-            response = self.client.get(f"/workspace/company/?year=2026{suffix}")
+            response = self.client.get(f"/workspace/?year=2026{suffix}")
             self.assertEqual(response.status_code, 403)
 
     def test_company_dashboard_does_not_grant_company_access_to_dit(self):
+        self.client.force_login(self.actor)
         self.actor.roles.add(Role.objects.create(code="dit", name="ДИТ"))
-        self.assertEqual(self.client.get("/workspace/company/").status_code, 403)
+        self.assertEqual(self.client.get("/workspace/").status_code, 403)
 
     def test_company_dashboard_includes_empty_department_and_reconciles_budget(self):
         self.login_director()
@@ -107,7 +110,7 @@ class DashboardTests(TestCase):
         self.add_request("release", "10", actor=self.other)
         self.add_request("annual", "999", status="draft", actor=self.other)
         self.add_request("annual", "999", status="cancelled", actor=self.other)
-        response = self.client.get("/workspace/company/?year=2026")
+        response = self.client.get("/workspace/?year=2026")
         self.assertContains(response, empty.name, count=3)
         self.assertEqual(response.context["requests_block"].count, 6)
         self.assertEqual(response.context["budget"].fact.totals[0].amount, 165)
@@ -139,15 +142,15 @@ class DashboardTests(TestCase):
         Allocation.objects.create(
             department=self.other.department,
             resource=resource,
-            quantity=0,
+            quantity=5,
             state_import=snapshot,
         )
-        endpoint = "/workspace/company/?block=resources&year="
+        endpoint = "/workspace/?block=resources&year="
         current = self.client.get(endpoint + "2026")
         self.assertContains(current, "Контрольный процессор")
-        self.assertContains(current, "Снимок прошлого года")
-        self.assertContains(current, "Устаревший источник")
-        self.assertEqual(current.context["resources"][0].quantity, 0)
+        self.assertNotContains(current, "Снимок прошлого года")
+        self.assertNotContains(current, "Источник и дата")
+        self.assertEqual(current.context["resources"][0].quantity, 5)
         for year in ("2025", "2027"):
             page = self.client.get(endpoint + year)
             self.assertNotContains(page, resource.name)
@@ -160,14 +163,14 @@ class DashboardTests(TestCase):
             self.assertLogs("workspace.db_views", "ERROR"),
             patch("workspace.db_views.company_budgets", side_effect=OperationalError),
         ):
-            response = self.client.get("/workspace/company/?year=2026")
+            response = self.client.get("/workspace/?year=2026")
         self.assertContains(response, "Не удалось загрузить бюджеты.")
         self.assertContains(
-            response, 'href="/workspace/company/?year=2026#dashboard-budget"'
+            response, 'href="/workspace/?year=2026#dashboard-budget"'
         )
         self.assertEqual(response.context["requests_block"].count, 1)
         self.assertEqual(len(response.context["resources_by_department"]), 2)
-        retry = self.client.get("/workspace/company/?year=2026&block=budget")
+        retry = self.client.get("/workspace/?year=2026&block=budget")
         self.assertContains(retry, 'id="dashboard-budget"')
         self.assertContains(retry, 'id="dashboard-budget-table"')
         self.assertNotContains(retry, 'id="dashboard-resources"')
@@ -190,16 +193,16 @@ class DashboardTests(TestCase):
         response = self.client.get(
             "/workspace/", {"year": "2026", "dept": self.other.department_id}
         )
-        self.assertNotContains(response, self.other.department.name)
-        self.assertContains(response, "В пределах доступа")
+        self.assertContains(response, self.other.department.name)
+        self.assertTrue(response.context["corporate"])
         self.assertContains(response, "Отклонена")
-        self.assertEqual(response.context["requests_block"].count, 6)
+        self.assertEqual(response.context["requests_block"].count, 7)
         budget = response.context["budget"]
-        self.assertEqual(budget.plan.totals[0].amount, 100)
+        self.assertEqual(budget.plan.totals[0].amount, 5100)
         self.assertEqual(budget.provided.totals[0].amount, 40)
         self.assertEqual(budget.released.totals[0].amount, 10)
-        self.assertEqual(budget.fact.totals[0].amount, 140)
-        self.assertContains(response, "disabled")
+        self.assertEqual(budget.fact.totals[0].amount, 5140)
+        self.assertNotContains(response, "Подробнее")
 
     def test_future_uses_target_year_and_only_annual_requests(self):
         self.add_request("annual", "100", year=2027)
@@ -207,7 +210,7 @@ class DashboardTests(TestCase):
         response = self.client.get("/workspace/", {"year": "2027"})
         self.assertEqual(response.context["requests_block"].count, 1)
         self.assertEqual(response.context["budget"].fact.totals[0].amount, 100)
-        self.assertContains(response, "Нет данных")
+        self.assertContains(response, "Будущий год")
         self.assertEqual(self.client.get("/workspace/?year=2024").status_code, 400)
 
     def test_unknown_amount_makes_fact_partial(self):
@@ -238,14 +241,14 @@ class DashboardTests(TestCase):
         closed = self.client.get("/workspace/?year=2025")
         self.assertContains(current, "vCPU")
         self.assertNotContains(closed, "vCPU")
-        self.assertContains(closed, "Нет данных")
+        self.assertContains(closed, "Нет исторических данных")
 
     def test_resource_error_keeps_budget_and_allows_fragment_retry(self):
         self.add_request("annual", "100")
         with (
             self.assertLogs("workspace.db_views", "ERROR"),
             patch(
-                "workspace.db_views.dashboard_allocations", side_effect=OperationalError
+                "workspace.db_views.company_dashboard_allocations", side_effect=OperationalError
             ),
         ):
             response = self.client.get("/workspace/?year=2026")
@@ -256,6 +259,7 @@ class DashboardTests(TestCase):
         self.assertNotContains(retry, "Бюджеты отделов")
 
     def test_closed_year_draft_cannot_be_edited_or_promoted(self):
+        self.client.force_login(self.actor)
         entry = self.add_request("annual", None, status="draft", year=2025)
         event = RequestEvent.objects.create(
             request=entry,
@@ -267,3 +271,19 @@ class DashboardTests(TestCase):
         self.assertEqual(self.client.post(url, {"revision": event.pk}).status_code, 409)
         entry.refresh_from_db()
         self.assertEqual(entry.year, 2025)
+
+    def test_legacy_company_route_redirects_to_single_dashboard(self):
+        response = self.client.get('/workspace/company/?year=2026&block=resources')
+        self.assertRedirects(response, '/workspace/?year=2026&block=resources')
+
+    def test_zero_allocations_are_not_owned_resources_and_unknown_is_distinct(self):
+        resource=Resource.objects.create(category=Category.objects.create(code='ZERO',name='Оборудование'),name='Нулевая гарнитура',unit='шт.')
+        source=StateImport.objects.create(source_batch_key='zero',source_ref='Не показывать источник',snapshot_at=timezone.now(),covered_through_seq=0)
+        Allocation.objects.create(department=self.actor.department,resource=resource,quantity=0,state_import=source)
+        page=self.client.get('/workspace/?year=2026&block=resources')
+        self.assertNotContains(page,resource.name)
+        self.assertNotContains(page,source.source_ref)
+        self.assertContains(page,'Занятых ресурсов нет.')
+        self.assertContains(page,'Нет данных о выделенных ресурсах.')
+        self.assertEqual(len(page.context['resources_by_department']),Department.objects.count())
+

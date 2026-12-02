@@ -441,8 +441,11 @@ body.bft-app:has(.ws-request-form, .ws-request-detail) {
   font-weight: 600;
 }
 .ws-position__remove {
-  justify-self: end;
-  margin-inline-start: auto;
+  position: absolute;
+  inset-block-start: -1.5rem;
+  inset-inline-end: var(--bft-space-20);
+  background: var(--bft-gray-back);
+  max-inline-size: calc(100% - 110px);
 }
 .ws-position__remove svg {
   inline-size: 1.25rem;
@@ -544,7 +547,15 @@ body.bft-app:has(.ws-request-form, .ws-request-detail) {
   background-color: var(--bft-white);
 }
 .ws-list-scroll thead th:first-child {
-  inline-size: 31%;
+  inline-size: 3.5rem;
+}
+.ws-list-scroll thead th:nth-child(2) {
+  inline-size: 34%;
+}
+.ws-list-scroll .ws-request-id {
+  color: var(--bft-text-secondary);
+  font-weight: 400;
+  white-space: nowrap;
 }
 .ws-request-number {
   white-space: nowrap;
@@ -671,21 +682,6 @@ body.bft-app:has(.ws-request-form, .ws-request-detail) {
   fill: var(--bft-blue);
   font-size: 24px;
   font-weight: 600;
-}
-#dashboard-requests .ws-company-chart :is(circle, li) {
-  --dashboard-status-color: #082b79;
-}
-#dashboard-requests .ws-company-chart :is(circle, li):nth-child(5n + 2) {
-  --dashboard-status-color: #bd1642;
-}
-#dashboard-requests .ws-company-chart :is(circle, li):nth-child(5n + 3) {
-  --dashboard-status-color: #5b86d2;
-}
-#dashboard-requests .ws-company-chart :is(circle, li):nth-child(5n + 4) {
-  --dashboard-status-color: #af5631;
-}
-#dashboard-requests .ws-company-chart :is(circle, li):nth-child(5n + 5) {
-  --dashboard-status-color: #656f89;
 }
 #dashboard-requests .ws-company-chart li .ws-status-legend__dot {
   background-color: var(--dashboard-status-color);
@@ -1295,3 +1291,59 @@ body.bft-app:has(.ws-request-form, .ws-request-detail) {
     min-width: 8.5rem;
   }
 }
+
+/* Corporate overview layout: keep the two budget groups in their own halves. */
+.ws-company-budget-hero .ws-dashboard-budget {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--bft-space-24);
+  align-items: start;
+}
+.ws-company-budget-hero .ws-dashboard-budget-group { min-width: 0; }
+#dashboard-requests { align-items: stretch; }
+#dashboard-requests > .bft-card { display: flex; flex-direction: column; }
+#dashboard-requests .ws-company-chart {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+}
+#dashboard-requests .ws-company-chart svg {
+  width: clamp(14rem, 22vw, 21rem);
+  max-width: 100%;
+  aspect-ratio: 1;
+}
+#dashboard-requests .ws-company-chart .ws-status-legend { width: 100%; }
+.ws-dashboard-budget-table .ws-budget-amount {
+  display: block;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.ws-dashboard-budget-table table { table-layout: fixed; min-width: 44rem; }
+.ws-dashboard-budget-table thead th:first-child { width: 24%; }
+.ws-dashboard-budget-table tbody th { overflow-wrap: anywhere; white-space: normal; }
+@media (max-width: 700px) {
+  .ws-company-budget-hero .ws-dashboard-budget { grid-template-columns: minmax(0, 1fr); }
+  #dashboard-requests .ws-company-chart svg { width: min(100%, 16rem); }
+}
+
+/* Let the request table, never the donut, determine the desktop row height. */
+@media (min-width: 1200px) {
+  #dashboard-requests > .bft-card:last-child { contain: size; min-height: 0; }
+  #dashboard-requests .ws-company-chart { min-height: 0; justify-content: start; }
+  #dashboard-requests .ws-company-chart svg {
+    flex: 1 1 0;
+    width: 100%;
+    height: 0;
+    min-height: 0;
+    aspect-ratio: auto;
+  }
+  #dashboard-requests .ws-company-chart .ws-status-legend {
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: 45%;
+    overflow-y: auto;
+  }
+}
+.ws-list-categories { display: flex; flex-wrap: wrap; gap: .5rem; align-items: start; }

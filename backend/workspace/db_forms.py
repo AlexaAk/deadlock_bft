@@ -510,11 +510,13 @@ class EmployeeForm(forms.ModelForm):
         self.initial["account"] = None
         self.fields["account"].queryset = AppUser.objects.filter(
             department_id=department_id,
-        ).filter(
-            Q(employee__isnull=True, is_active=True) | Q(pk=self.instance.account_id)
+            employee__isnull=True,
+            is_active=True,
         )
         self.fields["account"].label_from_instance = lambda account: account.username
-        self.fields["account"].help_text = "Доступны свободные логины подразделения."
+        self.fields["account"].help_text = (
+            "Созданные активные аккаунты подразделения, ещё не привязанные к сотрудникам."
+        )
 
     def clean_full_name(self):
         name = " ".join(self.cleaned_data["full_name"].split())

@@ -1,3 +1,5 @@
+{% load number_display %}
+{% load workspace_ui %}
 <section id="dashboard-requests" class="ws-dashboard-grid ws-dashboard-section" data-dashboard-block="requests" data-year="{{ year|stringformat:'d' }}" aria-labelledby="dashboard-requests-title">
   <div class="bft-card">
     <h2 id="dashboard-requests-title" class="bft-card__title">Заявки по отделам и типам</h2>
@@ -17,9 +19,9 @@
             {% for row in request_counts_by_department %}
               <tr><th scope="row">{{ row.department.name }}</th>
                 {% for label, count in row.counts.by_kind %}
-                  {% if not future or forloop.first %}<td>{{ count }}</td>{% endif %}
+                  {% if not future or forloop.first %}<td>{{ count|ru_number }}</td>{% endif %}
                 {% endfor %}
-                <td>{{ row.counts.count }}</td>
+                <td>{{ row.counts.count|ru_number }}</td>
               </tr>
             {% empty %}
               <tr><td colspan="{% if future %}3{% else %}5{% endif %}">В справочнике нет подразделений.</td></tr>
@@ -27,19 +29,19 @@
           </tbody>
           <tfoot><tr><th scope="row">Всего</th>
             {% for label, count in requests_block.by_kind %}
-              {% if not future or forloop.first %}<td>{{ count }}</td>{% endif %}
+              {% if not future or forloop.first %}<td>{{ count|ru_number }}</td>{% endif %}
             {% endfor %}
-            <td>{{ requests_block.count }}</td>
+            <td>{{ requests_block.count|ru_number }}</td>
           </tr></tfoot>
         </table>
       </div>
     {% elif requests_block.count %}
       <dl class="ws-dashboard-counts">
         {% for label, count in requests_block.by_kind %}
-          {% if count or not future %}<div><dt>{{ label }}</dt><dd>{{ count }}</dd></div>{% endif %}
+          {% if count or not future %}<div><dt>{{ label }}</dt><dd>{{ count|ru_number }}</dd></div>{% endif %}
         {% endfor %}
       </dl>
-      <p>Всего: <strong>{{ requests_block.count }}</strong> · {{ department }}</p>
+      <p>Всего: <strong>{{ requests_block.count|ru_number }}</strong> · {{ department }}</p>
     {% else %}
       <p>За выбранный год заявок нет.</p>
     {% endif %}
@@ -53,16 +55,16 @@
         <svg viewBox="0 0 120 120" aria-hidden="true">
           <g transform="rotate(-90 60 60)">
             {% for segment in status_segments %}
-              <circle cx="60" cy="60" r="48" pathLength="{{ requests_block.count|stringformat:'d' }}"
+              <circle style="--dashboard-status-color: {{ segment.label|status_color }}" cx="60" cy="60" r="48" pathLength="{{ requests_block.count|stringformat:'d' }}"
                       stroke-dasharray="{{ segment.count|stringformat:'d' }} {{ requests_block.count|stringformat:'d' }}"
                       stroke-dashoffset="{{ segment.offset|stringformat:'d' }}" />
             {% endfor %}
           </g>
-          <text x="60" y="61" dominant-baseline="middle" text-anchor="middle">{{ requests_block.count }}</text>
+          <text x="60" y="61" dominant-baseline="middle" text-anchor="middle">{{ requests_block.count|ru_number }}</text>
         </svg>
         <ul class="ws-status-legend">
           {% for segment in status_segments %}
-            <li><span class="ws-status-legend__dot" aria-hidden="true"></span>{{ segment.label }} <strong>{{ segment.count }}</strong></li>
+            <li style="--dashboard-status-color: {{ segment.label|status_color }}"><span class="ws-status-legend__dot" style="background-color: {{ segment.label|status_color }}" aria-hidden="true"></span>{{ segment.label }} <strong>{{ segment.count|ru_number }}</strong></li>
           {% endfor %}
         </ul>
       </div>
@@ -75,7 +77,7 @@
         </div>
         <ul class="ws-status-legend">
           {% for label, count in requests_block.by_status %}
-            <li><span class="ws-status-legend__dot" aria-hidden="true"></span>{{ label }} <strong>{{ count }}</strong></li>
+            <li><span class="ws-status-legend__dot" aria-hidden="true"></span>{{ label }} <strong>{{ count|ru_number }}</strong></li>
           {% endfor %}
         </ul>
       {% endif %}

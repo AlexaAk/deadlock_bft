@@ -1,4 +1,5 @@
 {% extends "workspace/db/base.html" %}
+{% load number_display %}
 {% load static workspace_ui %}
 
 {% block title %}Заявки подразделений{% endblock %}
@@ -39,12 +40,13 @@
             <p role="alert">Не удалось загрузить список заявок.</p>
             <a class="bft-btn bft-btn--secondary" data-request-list-retry href="{% url 'workspace-db:request-list' %}{% if status %}?status={{ status|urlencode }}{% endif %}">Повторить запрос</a>
           {% else %}
-            <p class="bft-caption ws-list-count">Найдено: {{ found }}</p>
+            <p class="bft-caption ws-list-count">Найдено: {{ found|ru_number }}</p>
             {% if rows %}
               <div class="bft-table-scroll ws-list-scroll" tabindex="0" role="region" aria-label="Таблица заявок подразделений">
                 <table class="bft-table">
                   <thead><tr>
-                    <th scope="col">Заявка</th>
+                    <th scope="col">ID</th>
+                    <th scope="col">Название</th>
                     <th scope="col">Подразделение</th>
                     <th scope="col">Категории ресурсов</th>
                     <th scope="col">Вид заявки</th>
@@ -53,15 +55,14 @@
                   <tbody>
                     {% for row in rows %}
                       <tr>
-                        <th scope="row"><a href="{% url 'workspace-db:request-detail' row.entry.pk %}">
-                          <span class="ws-request-number">БФТ-{{ row.entry.pk }}</span>{% if row.entry.title %} — {{ row.entry.title }}{% endif %}
-                        </a></th>
+                        <th scope="row" class="ws-request-id">{{ row.entry.pk }}</th>
+                        <td><a href="{% url 'workspace-db:request-detail' row.entry.pk %}">{{ row.entry.title|default:"Без названия" }}</a></td>
                         <td>{{ row.entry.department.name }}</td>
-                        <td>
+                        <td><div class="ws-list-categories">
                           {% for category in row.categories %}
                             <span class="ws-category-tag">{{ category.name }}</span>
                           {% empty %}—{% endfor %}
-                        </td>
+                        </div></td>
                         <td>{% if row.entry.kind == "annual" %}Осенний бюджет{% elif row.entry.kind == "operational" %}Предоставление{% elif row.entry.kind == "release" %}Освобождение{% else %}—{% endif %}</td>
                         <td><span class="bft-badge bft-badge--{{ row.status_label|status_tone }}">{{ row.status_label }}</span></td>
                       </tr>

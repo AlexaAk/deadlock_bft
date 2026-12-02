@@ -123,17 +123,27 @@ def catalog_edit(request, pk=None, operation="resource"):
                 )
                 return redirect(f"{reverse('workspace-db:costs')}?archived=1")
         elif operation == "tariff":
-            title = f"Новая ставка: {resource.name}"
+            title = f"Изменить стоимость: {resource.name}"
             hint = (
                 "Пустая ставка завершает действующую с указанной даты. "
                 "Для бесплатного ресурса укажите 0. "
                 "Для автоматического расчёта заявки нужна разовая или годовая "
                 "ставка, действующая весь расчётный год."
             )
+            today = timezone.localdate()
+            current = resource.tariffs.filter(
+                Q(valid_to__isnull=True) | Q(valid_to__gte=today),
+                valid_from__lte=today, superseded_at__isnull=True,
+            ).order_by("-valid_from", "-pk").first()
+            initial = {"valid_from": today}
+            if current:
+                initial.update(rate=current.rate, currency=current.currency,
+                               billing_period=current.billing_period,
+                               valid_to=current.valid_to, source_ref=current.source_ref)
             form = CatalogTariffForm(
                 data,
                 instance=Tariff(resource=resource),
-                initial={"valid_from": timezone.localdate()},
+                initial=initial,
             )
             if writing and form.is_valid():
                 try:

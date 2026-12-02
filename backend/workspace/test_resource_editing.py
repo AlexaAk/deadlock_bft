@@ -177,6 +177,49 @@ class ResourceEditingTests(TestCase):
         self.assertEqual(self.resource.tariffs.count(), 2)
         self.assertEqual(resource_tariff(self.resource, year).rate, Decimal("6"))
 
+    def test_current_price_prefill_history_and_midyear_estimate(self):
+        today = timezone.localdate()
+        old = Tariff.objects.create(resource=self.resource, rate=39,
+            billing_period="once", valid_from=today-timedelta(days=5),
+            valid_to=today-timedelta(days=1), source_ref="История")
+        current = Tariff.objects.create(resource=self.resource, rate=70,
+            billing_period="once", valid_from=today, source_ref="Текущая")
+        self.client.force_login(self.dit)
+        page = self.client.get(f"/workspace/costs/{self.resource.pk}/tariffs/new/")
+        self.assertEqual(page.context["form"]["rate"].value(), current.rate)
+        self.assertEqual(resource_tariff(self.resource, today.year).pk, current.pk)
+        catalog = self.client.get("/workspace/costs/")
+        row = catalog.context["catalog_groups"][0]["objects"][0]["resource"]
+        self.assertEqual(row.current_price.pk, current.pk)
+        self.assertEqual([t.pk for t in row.other_prices], [old.pk])
+        self.assertContains(catalog, "Изменить стоимость")
+        current.valid_to = today
+        current.save()
+        Tariff.objects.create(resource=self.resource, rate=100,
+            billing_period="once", valid_from=today+timedelta(days=1), source_ref="Будущая")
+        self.assertEqual(resource_tariff(self.resource, today.year).pk, current.pk)
+
+    def test_overlapping_legacy_rates_are_not_a_current_price(self):
+        today = timezone.localdate()
+        rates = [
+            Tariff.objects.create(
+                resource=self.resource,
+                rate=rate,
+                billing_period="once",
+                valid_from=today - timedelta(days=offset),
+                source_ref="Несогласованный импорт",
+            )
+            for rate, offset in ((39, 5), (70, 1))
+        ]
+        self.client.force_login(self.dit)
+        catalog = self.client.get("/workspace/costs/")
+        row = catalog.context["catalog_groups"][0]["objects"][0]["resource"]
+        self.assertIsNone(row.current_price)
+        self.assertCountEqual([row.pk for row in row.other_prices], [r.pk for r in rates])
+        self.assertIsNone(resource_tariff(self.resource, today.year))
+        self.assertContains(catalog, "Стоимость не задана — уточняется ДИТ.")
+        self.assertEqual(self.resource.tariffs.count(), 2)
+
     def state_payload(self, url, **overrides):
         page = self.client.get(url)
         self.assertEqual(page.status_code, 200)

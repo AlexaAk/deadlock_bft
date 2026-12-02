@@ -1,3 +1,4 @@
+{% load number_display %}
 {% load workspace_ui %}
 <section class="ws-resource-catalog-row" aria-label="{{ resource.name }}">
   <div>
@@ -5,9 +6,10 @@
     <small>{{ resource.unit }}{% if not resource.is_active and not is_object %} · В архиве{% endif %}</small>
   </div>
   <div>
-    {% for tariff in resource.tariffs.all %}
+    {% with tariff=resource.current_price %}
+    {% if tariff %}
       <p>
-        <strong class="ws-resource-value">{{ tariff.rate }} {{ tariff.currency }}</strong>
+        <strong class="ws-resource-value">{{ tariff.rate|ru_number }} {{ tariff.currency }}</strong>
         / {{ resource.unit }} · {% if tariff.billing_period == "year" %}год{% elif tariff.billing_period == "once" %}разово{% elif tariff.billing_period == "month" %}месяц{% else %}{{ tariff.billing_period }}{% endif %}
       </p>
       <small>
@@ -15,9 +17,17 @@
         · {% if tariff.superseded_at %}Заменён {{ tariff.superseded_at|date:"d.m.Y H:i" }}{% elif tariff.valid_from > today %}Запланирован{% elif tariff.valid_to and tariff.valid_to < today %}История{% else %}Действует{% endif %}
         · Источник: {{ tariff.source_ref|source_label|default:"не указан" }}
       </small>
-    {% empty %}
+    {% else %}
       <p>Стоимость не задана — уточняется ДИТ.</p>
-    {% endfor %}
+    {% endif %}
+    {% endwith %}
+    {% if resource.other_prices %}
+      <ul class="ws-resource-price-history" aria-label="Другие версии стоимости">
+      {% for tariff in resource.other_prices %}
+        <li>{{ tariff.rate|floatformat:"-4g" }} {{ tariff.currency }} · {{ tariff.get_billing_period_display }} · {{ tariff.valid_from|date:"d.m.Y" }} — {{ tariff.valid_to|date:"d.m.Y"|default:"без даты окончания" }} · {% if tariff.valid_from > today and not tariff.superseded_at %}Запланирован{% else %}История{% endif %} · {{ tariff.source_ref|source_label }}</li>
+      {% endfor %}
+      </ul>
+    {% endif %}
   </div>
   {% if can_edit and resource.is_active %}
     <div class="ws-resource-actions">
@@ -25,7 +35,7 @@
         <a class="bft-btn bft-btn--secondary bft-btn--sm" href="{% url 'workspace-db:catalog-variant' resource.pk %}">Добавить вариант</a>
       {% endif %}
       <a class="bft-btn bft-btn--secondary bft-btn--sm" href="{% url 'workspace-db:catalog-edit' resource.pk %}" aria-label="Изменить {{ resource.name }}">Изменить</a>
-      <a class="bft-btn bft-btn--secondary bft-btn--sm" href="{% url 'workspace-db:catalog-tariff' resource.pk %}" aria-label="Добавить ставку: {{ resource.name }}">Добавить ставку</a>
+      <a class="bft-btn bft-btn--secondary bft-btn--sm" href="{% url 'workspace-db:catalog-tariff' resource.pk %}" aria-label="Изменить стоимость: {{ resource.name }}">Изменить стоимость</a>
       <a class="bft-btn bft-btn--secondary bft-btn--sm" href="{% url 'workspace-db:catalog-archive' resource.pk %}" aria-label="Архивировать {{ resource.name }}">Архивировать</a>
     </div>
   {% endif %}

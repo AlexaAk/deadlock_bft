@@ -1,0 +1,17 @@
+.ws-plan-group > .ws-plan-request-heading {
+  font-size: 1rem;
+  line-height: 1.5;
+  font-weight: 600;
+}
+
+.ws-plan-group > .ws-plan-request-list {
+  margin: 0.75rem 0;
+  padding-inline-start: 1.5rem;
+  padding-inline-end: 0.5rem;
+  list-style-position: outside;
+}
+
+.ws-plan-request-list > li {
+  padding-inline-start: 0.25rem;
+  overflow-wrap: anywhere;
+}

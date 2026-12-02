@@ -18,6 +18,14 @@ class CatalogResourceForm(forms.ModelForm):
 
     def __init__(self, *args, parent=None, **kwargs):
         super().__init__(*args, **kwargs)
+        if "category" in self.fields:
+            self.fields["category"].label_from_instance = lambda category: (
+                "Разовые обязательные обновления"
+                if category.code.upper() == "VIPNET" else category.name
+            )
+        self.fields["unit"].widget.attrs["list"] = "catalog-unit-suggestions"
+        self.unit_suggestions = list(Resource.objects.exclude(unit="").values_list(
+            "unit", flat=True).distinct().order_by("unit"))
         self.previous_category = self.instance.category_id
         self.previous_unit = self.instance.unit
         if parent is not None:

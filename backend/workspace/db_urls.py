@@ -1,5 +1,6 @@
 from django.contrib.auth import views as auth_views
 from django.urls import path, reverse_lazy
+from django.views.generic import RedirectView
 
 from core.access import APPLICANT, DEPARTMENT_MANAGER, DIT, IT_DIRECTOR, has_role
 
@@ -11,8 +12,10 @@ app_name = "workspace-db"
 class WorkspaceLogin(auth_views.LoginView):
     def get_default_redirect_url(self):
         actor = self.request.user
-        if has_role(actor, APPLICANT):
+        if has_role(actor, IT_DIRECTOR):
             destination = "dashboard"
+        elif has_role(actor, APPLICANT):
+            destination = "request-list"
         elif has_role(actor, DIT) or has_role(actor, IT_DIRECTOR):
             destination = "request-list"
         elif has_role(actor, DEPARTMENT_MANAGER):
@@ -24,7 +27,7 @@ class WorkspaceLogin(auth_views.LoginView):
 
 urlpatterns = [
     path("", db_views.dashboard, name="dashboard"),
-    path("company/", db_views.dashboard, {"corporate": True}, name="company-dashboard"),
+    path("company/", RedirectView.as_view(pattern_name="workspace-db:dashboard", query_string=True), name="company-dashboard"),
     path(
         "login/",
         WorkspaceLogin.as_view(

@@ -334,13 +334,13 @@ class DatabaseWorkspaceTests(TestCase):
         other_session = Client()
         other_session.force_login(self.author)
         self.assertContains(
-            other_session.get("/workspace/requests/"), f"БФТ-{entry.pk}"
+            other_session.get("/workspace/requests/"), f'href="/workspace/requests/{entry.pk}/"'
         )
         self.assertContains(other_session.get(response.url), "Тестовый ресурс")
         other_session.force_login(self.outsider)
         self.assertEqual(other_session.get(response.url).status_code, 404)
         self.assertNotContains(
-            other_session.get("/workspace/requests/"), f"БФТ-{entry.pk}"
+            other_session.get("/workspace/requests/"), f'href="/workspace/requests/{entry.pk}/"'
         )
 
     def test_invalid_quantity_does_not_save(self):
@@ -629,7 +629,19 @@ class DatabaseWorkspaceTests(TestCase):
         entry.save(update_fields=["status"])
         entry.items.get().components.update(provided_estimate_amount=15000)
         self.client.post("/workspace/requests/new/", self.payload(action="draft"))
+        # Submission remains an applicant action; the summary is a corporate read.
+        self.assertEqual(self.client.get("/workspace/").status_code, 403)
+        director = AppUser.objects.create_user(
+            username="summary-director", department=self.author.department,
+            display_name="ИТ-директор",
+        )
+        role, _ = Role.objects.get_or_create(
+            code="it_director", defaults={"name": "ИТ-директор"}
+        )
+        director.roles.add(role)
+        self.client.force_login(director)
         response = self.client.get("/workspace/")
+        self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["requests_block"].count, 2)
         self.assertEqual(response.context["budget"].fact.totals[0].amount, 10000)
         snapshot = entry.events.get(action="submitted").after_data

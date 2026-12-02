@@ -11,13 +11,11 @@
         <div><dt>Факт</dt><dd>{% if budget_error %}—{% else %}{% include "workspace/db/dashboard_amount.html" with amount=budget.fact %}{% endif %}</dd></div>
       </dl>
       <dl class="ws-dashboard-budget-group">
-        <div><dt>Резерв</dt><dd>—</dd></div>
-        <div><dt>Остаток резерва</dt><dd>—</dd></div>
-        <div><dt>%</dt><dd>—</dd></div>
+        <div><dt>Резерв</dt><dd>{% if reserve and not budget_error %}{{ reserve.amount|floatformat:"-2g" }} ₽{% else %}—{% endif %}</dd></div>
+        <div><dt>Остаток резерва</dt><dd>{% if reserve.remaining is not None and reserve and not budget_error %}{{ reserve.remaining|floatformat:"-2g" }} ₽{% else %}—{% endif %}</dd></div>
+        <div><dt>Процент использования</dt><dd>{% if reserve.percent is not None and reserve and not budget_error %}{{ reserve.percent|floatformat:"-2g" }}%{% else %}—{% endif %}</dd></div>
       </dl>
     </div>
-    <p class="bft-caption">Факт — сумма бюджетов заявок на план и предоставление. Оценки берутся из последних отправленных версий. Источник резерва и правило расчёта процента не согласованы.</p>
-    <button class="bft-btn bft-btn--secondary" type="button" disabled>Подробнее</button>
   </section>
 {% endif %}
 {% if budget_part != "hero" %}

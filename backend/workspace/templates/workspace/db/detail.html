@@ -1,4 +1,5 @@
 {% extends "workspace/db/base.html" %}
+{% load number_display %}
 {% load static workspace_ui %}
 
 {% block title %}БФТ-{{ entry.pk }}{% endblock %}
@@ -79,7 +80,7 @@
           {% elif item.form_data.vm_name %}<p>Новая виртуальная машина: {{ item.form_data.vm_name }}</p>{% endif %}
           {% if item.form_data.alternative %}<p>Запрошен новый вариант: {{ item.form_data.alternative }}</p>{% endif %}
           {% if item.form_data.scenario %}<p>Сценарий использования: {{ item.form_data.scenario }}</p>{% endif %}
-          {% if item.form_data.waf_history %}<p>История WAF за {{ item.form_data.waf_history.year|stringformat:"d" }} год: {{ item.form_data.waf_history.quantity }}</p>{% endif %}
+          {% if item.form_data.waf_history %}<p>История WAF за {{ item.form_data.waf_history.year|stringformat:"d" }} год: {{ item.form_data.waf_history.quantity|ru_number }}</p>{% endif %}
           {% with recipients=item.recipients.all %}
             {% if recipients %}<p>Получатели: {{ recipients|join:", " }}</p>{% endif %}
           {% endwith %}

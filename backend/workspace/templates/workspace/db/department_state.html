@@ -1,4 +1,5 @@
 {% extends "workspace/db/resource_base.html" %}
+{% load number_display %}
 {% load static %}
 {% block title %}Указать текущее состояние{% endblock %}
 {% block content %}
@@ -28,7 +29,7 @@
   <details class="bft-card ws-resource-panel">
     <summary class="bft-h4">Что учтено сейчас</summary>
     {% if allocations %}
-      <ul>{% for row in allocations %}<li>{{ row.resource.category.name }} / {{ row.resource.name }}: {{ row.quantity }} {{ row.resource.unit }}</li>{% endfor %}</ul>
+      <ul>{% for row in allocations %}<li>{{ row.resource.category.name }} / {{ row.resource.name }}: {{ row.quantity|ru_number }} {{ row.resource.unit }}</li>{% endfor %}</ul>
     {% endif %}
     {% if existing_machines %}{% include "workspace/db/resource_machines.html" with machines=existing_machines %}{% endif %}
   </details>

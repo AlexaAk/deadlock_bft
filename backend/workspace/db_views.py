@@ -61,6 +61,7 @@ from core.services.annual_plan import PLAN_BUCKETS, annual_plan
 from core.services.cost_totals import cost_totals
 from core.services.dashboard import (
     company_budgets,
+    dashboard_reserve,
     company_request_counts,
     department_budget,
     request_counts,
@@ -101,7 +102,7 @@ DASHBOARD_BLOCKS = ("requests", "budget", "resources")
 
 @login_required(login_url="workspace-db:login")
 @require_safe
-def dashboard(request, *, corporate=False):
+def dashboard(request, *, corporate=True):
     if corporate and not has_role(request.user, IT_DIRECTOR):
         raise PermissionDenied
     request_scope = (
@@ -139,7 +140,7 @@ def dashboard(request, *, corporate=False):
         "loaded_at": timezone.now(),
         "corporate": corporate,
         "dashboard_url": reverse(
-            "workspace-db:company-dashboard" if corporate else "workspace-db:dashboard"
+            "workspace-db:dashboard"
         ),
     }
     departments = Department.objects.all() if corporate else ()
@@ -164,7 +165,8 @@ def dashboard(request, *, corporate=False):
             total, by_department = company_budgets(
                 entries.filter(submission__isnull=False), departments
             )
-            return {"budget": total, "budget_by_department": by_department}
+            return {"budget": total, "budget_by_department": by_department,
+                    "reserve": dashboard_reserve(request_data(), year)}
         return {"budget": department_budget(entries)}
 
     def resources_block():
@@ -188,11 +190,13 @@ def dashboard(request, *, corporate=False):
             row.older_source = all(
                 timezone.localtime(date).year < current_year for date in dates if date
             )
-            by_department[row.department_id].append(row)
+            if row.quantity > 0:
+                by_department[row.department_id].append(row)
         return {
-            "resources": resources,
+            "resources": [row for row in resources if row.quantity > 0],
             "resources_by_department": [
-                {"department": department, "rows": by_department[department.pk]}
+                {"department": department, "rows": by_department[department.pk],
+                 "has_confirmed": any(row.department_id == department.pk for row in resources)}
                 for department in departments
             ],
         }

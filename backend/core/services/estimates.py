@@ -4,6 +4,7 @@ from datetime import date
 from decimal import Decimal, localcontext
 
 from django.db.models import Q
+from django.utils import timezone
 
 from core.models import (
     Allocation,
@@ -76,6 +77,10 @@ class Estimate:
 
 def _year_tariffs(year):
     start, end = date(year, 1, 1), date(year, 12, 31)
+    # Новая заявка текущего года использует сегодняшнюю цену.
+    # Для иных лет прежняя проверка полного периода сохранена.
+    if year == timezone.localdate().year:
+        start = end = timezone.localdate()
     return (
         Tariff.objects.filter(
             Q(valid_to__isnull=True) | Q(valid_to__gte=end),

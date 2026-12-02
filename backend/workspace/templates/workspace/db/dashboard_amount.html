@@ -1,14 +1,16 @@
 {% if amount.empty %}
-  <span>0 ₽</span>
+  <span class="ws-budget-amount">0 ₽</span>
 {% else %}
   {% if amount.totals %}
-    {% include "workspace/db/cost_totals.html" with totals=amount.totals %}
+    {% for total in amount.totals %}
+      <span class="ws-budget-amount">{% if total.partial %}от {% endif %}{{ total.amount|floatformat:"-2g" }} {% if total.currency == "RUB" %}₽{% else %}{{ total.currency }}{% endif %}</span>
+    {% endfor %}
   {% else %}
     <span>Оценка неизвестна</span>
   {% endif %}
   {% if amount.unknown_count %}
     <small>Без подтверждённой оценки: {{ amount.unknown_count }}</small>
   {% elif amount.totals|length > 1 %}
-    <small>Разные периоды или валюты, единого итога нет.</small>
+    <small>Суммы в разных валютах показаны отдельно.</small>
   {% endif %}
 {% endif %}

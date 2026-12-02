@@ -1,5 +1,9 @@
 {% extends "workspace/db/resource_base.html" %}
-{% load l10n %}
+{% load l10n static annual_plan_ui %}
+{% block styles %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'workspace/annual_plan_labels.css' %}">
+{% endblock %}
 {% block title %}Общий годовой план{% endblock %}
 {% block content %}
 <header class="ws-resource-head">
@@ -37,7 +41,8 @@
   <p>Последние отправленные версии · {{ year|unlocalize }}</p>
   <h2 class="bft-h4" id="annual-total">Итоговая оценка</h2>
   {% include "workspace/db/annual_plan_amount.html" %}
-  <p>Сформировано: {{ generated_at|date:"d.m.Y H:i" }}. Ставки разных валют показаны отдельно.</p>
+  <p>Сформировано: {{ generated_at|date:"d.m.Y H:i" }}.</p>
+  <p>Расчёт по осенним бюджетным заявкам, а не по фактически выделенным ресурсам.</p>
 </section>
 <section class="bft-card ws-resource-panel" aria-labelledby="annual-categories">
   <h2 class="bft-h4" id="annual-categories">По категориям</h2>
@@ -47,7 +52,7 @@
       <summary>{{ group.category.name }} · {% include "workspace/db/annual_plan_amount.html" with amount=group.amount %}</summary>
       {% for object in group.objects.values %}
         <details class="ws-plan-group">
-          <summary>{{ object.resource.name|default:"Нераспределённая оценка" }} · {% include "workspace/db/annual_plan_amount.html" with amount=object.amount %}</summary>
+          <summary>{{ object.resource.name|annual_resource_name|default:"Нераспределённая оценка" }} · {% include "workspace/db/annual_plan_amount.html" with amount=object.amount %}</summary>
           {% include "workspace/db/annual_plan_rows.html" with rows=object.rows %}
         </details>
       {% endfor %}
@@ -63,8 +68,8 @@
     <details class="ws-plan-group">
       <summary>{{ group.department.name }} · {% include "workspace/db/annual_plan_amount.html" with amount=group.amount %}</summary>
       {% if group.rows %}{% include "workspace/db/annual_plan_rows.html" with rows=group.rows %}{% endif %}
-      <h3 class="bft-h4">Годовые заявки отдела</h3>
-      <ul>
+      <h3 class="ws-plan-request-heading">Годовые заявки отдела</h3>
+      <ul class="ws-plan-request-list">
         {% for entry in group.requests %}
           <li><a href="{% url 'workspace-db:request-detail' entry.pk %}">БФТ-{{ entry.pk|unlocalize }}{% if entry.title %} · {{ entry.title }}{% endif %}</a> · {{ entry.get_status_display }} · версия {{ entry.version|unlocalize }}</li>
         {% empty %}<li>Поданных годовых заявок за этот год нет.</li>{% endfor %}

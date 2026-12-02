@@ -80,3 +80,16 @@ def ru_plural(value, forms):
     if 2 <= tail <= 4:
         return few
     return many
+
+
+@register.filter
+def status_color(label):
+    """One stable branded colour for both sector and legend, independent of order."""
+    return {
+        "Черновик": "#b3b3b3", "На проверке": "#052a77",
+        "На доработке": "#9baed4", "На согласовании": "#496ba8",
+        "Утверждена": "#eb1932", "В исполнении": "#8f1022",
+        "Ожидает подтверждения": "#637ba6", "Закрыта": "#717680",
+        "Отклонена": "#55101a", "Утратила актуальность": "#a4a7ae",
+        "Отменена": "#a34f60",
+    }.get(str(label), "#696969")

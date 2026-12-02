@@ -7,6 +7,7 @@ from .models import (
     Allocation,
     AnnualApprovalChange,
     AnnualLimit,
+    AnnualReserve,
     AppUser,
     Category,
     CostObservation,
@@ -26,6 +27,12 @@ from .models import (
     UserRole,
     VirtualMachine,
 )
+
+
+@admin.register(AnnualReserve)
+class AnnualReserveAdmin(admin.ModelAdmin):
+    list_display = ("year", "currency", "amount")
+    list_filter = ("year", "currency")
 
 
 class UserRoleInline(admin.TabularInline):

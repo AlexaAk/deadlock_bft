@@ -4,9 +4,4 @@
   <td>{{ row.resource.category.name }}</td>
   <td>{{ row.quantity|floatformat:"-4g" }}</td>
   <td>{{ row.resource.unit }}</td>
-  <td>
-    {% if row.state_import %}{{ row.state_import.source_ref|source_label }} · {{ row.state_import.snapshot_at|date:"d.m.Y" }}{% endif %}
-    {% if row.last_operation_at %}<div>Последняя операция: {{ row.last_operation_at|date:"d.m.Y" }}</div>{% endif %}
-    {% if row.older_source %}<small>Устаревший источник</small>{% endif %}
-  </td>
 </tr>

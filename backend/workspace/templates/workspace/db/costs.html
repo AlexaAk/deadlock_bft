@@ -1,4 +1,5 @@
 {% extends "workspace/db/resource_base.html" %}
+{% load number_display %}
 {% block title %}Каталог ресурсов{% endblock %}
 {% block content %}
 <header class="ws-resource-head">
@@ -41,7 +42,7 @@
               <strong>{{ entry.resource.name }}</strong>
               <small>{{ entry.resource.unit }}{% if not entry.resource.is_active %} · В архиве{% endif %}</small>
             </span>
-            <small>{% if entry.resource.has_variants %}Активных вариантов: {{ entry.active_count }}{% else %}Объект / ресурс{% endif %}</small>
+            <small>{% if entry.resource.has_variants %}Активных вариантов: {{ entry.active_count|ru_number }}{% else %}Объект / ресурс{% endif %}</small>
             <strong class="ws-resource-value">{{ entry.price }}</strong>
           </summary>
           <div class="ws-resource-object-body">

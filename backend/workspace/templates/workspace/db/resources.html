@@ -1,4 +1,5 @@
 {% extends "workspace/db/resource_base.html" %}
+{% load number_display %}
 {% load l10n %}
 {% block title %}Ресурсы отделов{% endblock %}
 {% block content %}
@@ -51,16 +52,16 @@
         <tr>
           <th scope="row">{{ row.resource.name }}<small>{{ row.resource.category.name }}{% if not row.resource.is_active %} · В архиве{% endif %}</small></th>
           <td>{{ row.resource.unit }}</td>
-          <td>{% if row.restricted %}—{% elif row.annual %}<strong class="ws-resource-value">{{ row.annual.approved_qty }}</strong>{% else %}Нет основания{% endif %}</td>
+          <td>{% if row.restricted %}—{% elif row.annual %}<strong class="ws-resource-value">{{ row.annual.approved_qty|ru_number }}</strong>{% else %}Нет основания{% endif %}</td>
           <td>
-            {% if row.allocation %}<strong class="ws-resource-value">{{ row.allocation.quantity }}</strong>
+            {% if row.allocation %}<strong class="ws-resource-value">{{ row.allocation.quantity|ru_number }}</strong>
               {% if row.allocation.state_import %}<small>Базовый срез: {{ row.allocation.state_import.snapshot_at|date:"d.m.Y H:i" }}</small>{% endif %}
             {% else %}Нет данных{% endif %}
           </td>
           <td>
             {% if row.restricted %}—
             {% elif not row.resource.check_free_balance %}Не применяется
-            {% elif row.balance %}<strong class="ws-resource-value">{{ row.balance.quantity }}</strong>
+            {% elif row.balance %}<strong class="ws-resource-value">{{ row.balance.quantity|ru_number }}</strong>
               {% if row.balance.state_import %}<small>Базовый срез: {{ row.balance.state_import.snapshot_at|date:"d.m.Y H:i" }}</small>{% endif %}
             {% else %}Неизвестен{% endif %}
           </td>
