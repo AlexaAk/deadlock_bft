@@ -1,7 +1,7 @@
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 
-from core.models import Request, RequestStatus
+from core.models import Request, RequestKind, RequestStatus
 
 APPLICANT = "applicant"
 DIT = "dit"
@@ -63,3 +63,18 @@ def workflow_visible_requests(actor):
     if not roles.intersection({APPLICANT, DIT, IT_DIRECTOR}):
         raise PermissionDenied
     return Request.objects.filter(scope)
+
+
+def director_annual_requests(actor):
+    if not has_role(actor, IT_DIRECTOR):
+        raise PermissionDenied
+    return Request.objects.filter(kind=RequestKind.ANNUAL, version__gt=0).exclude(
+        status=RequestStatus.DRAFT
+    )
+
+
+def viewable_request_details(actor):
+    scope = workflow_visible_requests(actor)
+    if has_role(actor, IT_DIRECTOR):
+        scope |= director_annual_requests(actor)
+    return scope

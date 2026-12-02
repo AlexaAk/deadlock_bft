@@ -18,7 +18,7 @@ from core.models import (
     ResourceHistory,
     VirtualMachine,
 )
-from core.services.requests import target_year
+from core.services.requests import retained_position, target_year
 from core.services.virtual_machines import VM_FIELDS, configuration_after
 from core.services.workflow import STAGES
 
@@ -35,7 +35,7 @@ class RequestForm(forms.Form):
         ],
     )
     year = forms.IntegerField(label="Год", required=False, widget=forms.HiddenInput)
-    title = forms.CharField(label="Название заявки", max_length=160, required=False)
+    title = forms.CharField(label="Название заявки (обязательно)", max_length=160)
     contact = forms.ModelChoiceField(
         label="Контактное лицо",
         queryset=Employee.objects.none(),
@@ -70,6 +70,8 @@ class RequestForm(forms.Form):
 
     def __init__(self, *args, department_id, **kwargs):
         super().__init__(*args, **kwargs)
+        if self.is_bound and self.data.get("action") == "totals":
+            self.fields["title"].required = False
         self.fields["contact"].queryset = Employee.objects.filter(
             department_id=department_id
         )
@@ -296,6 +298,8 @@ class ComponentForm(forms.Form):
         return components
 
     def clean(self):
+        if self.initial.get("locked_item"):
+            return retained_position(self.initial["locked_item"])
         data = super().clean()
         resource = data.get("resource")
         quantity = data.get("quantity")
@@ -427,6 +431,8 @@ class ComponentFormSet(forms.BaseFormSet):
     def add_fields(self, form, index):
         super().add_fields(form, index)
         form.fields["DELETE"].label = "Исключить позицию"
+        if form.initial.get("locked_item"):
+            form.fields.clear()
 
     def clean(self):
         super().clean()
@@ -443,7 +449,8 @@ class ComponentFormSet(forms.BaseFormSet):
                 continue
             if identity in seen:
                 form.add_error(
-                    "virtual_machine", "Для одной ВМ допустима одна позиция."
+                    "virtual_machine" if "virtual_machine" in form.fields else None,
+                    "Для одной ВМ допустима одна позиция.",
                 )
             seen.add(identity)
 

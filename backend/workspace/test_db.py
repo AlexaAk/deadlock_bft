@@ -57,6 +57,7 @@ class DatabaseWorkspaceTests(TestCase):
         year = timezone.localdate().year
         return {
             "kind": "provide",
+            "title": "Проверка формы",
             "year": str(year + (overrides.get("kind") == "annual")),
             "reason": "Причина закупки",
             "action": "submit",
@@ -67,6 +68,16 @@ class DatabaseWorkspaceTests(TestCase):
             "rows-0-basis": "additional",
             **overrides,
         }
+
+    def test_title_is_required_for_each_kind(self):
+        self.client.force_login(self.author)
+        for kind in ("provide", "annual", "release"):
+            with self.subTest(kind=kind):
+                response = self.client.post(
+                    "/workspace/requests/new/", self.payload(kind=kind, title=" ")
+                )
+                self.assertTrue(response.context["form"].has_error("title", "required"))
+        self.assertFalse(Request.objects.exists())
 
     def test_live_totals_use_valid_rows_without_requiring_request_reason(self):
         self.client.force_login(self.author)

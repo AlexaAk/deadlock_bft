@@ -1,0 +1,75 @@
+{% extends "workspace/db/resource_base.html" %}
+{% load l10n %}
+{% block title %}Общий годовой план{% endblock %}
+{% block content %}
+<header class="ws-resource-head">
+  <div>
+    <p class="bft-caption">ИТ-директор · обзор годового планирования</p>
+    <h1 class="bft-h2">Общий годовой план</h1>
+    <p>Потребности подразделений на выбранный календарный год</p>
+  </div>
+  <span class="bft-badge">Только просмотр</span>
+</header>
+<section class="bft-card ws-resource-panel" aria-label="Фильтры годового плана">
+  <search>
+    <form method="get" action="{% url 'workspace-db:annual-plan' %}" class="ws-resource-filters">
+      <div>
+        <label class="bft-label" for="plan-year">Год планирования</label>
+        <select class="bft-select" id="plan-year" name="year">
+          {% for option in allowed_years %}
+            <option value="{{ option|unlocalize }}"{% if option == year %} selected{% endif %}>{{ option|unlocalize }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="bft-label" for="plan-bucket">Какие заявки включить в сумму</label>
+        <select class="bft-select" id="plan-bucket" name="bucket">
+          <option value="all"{% if bucket == "all" %} selected{% endif %}>На согласовании и согласованные</option>
+          <option value="approval"{% if bucket == "approval" %} selected{% endif %}>На согласовании</option>
+          <option value="approved"{% if bucket == "approved" %} selected{% endif %}>Согласованные, в том числе исполненные</option>
+        </select>
+      </div>
+      <button class="bft-btn bft-btn--secondary" type="submit">Применить</button>
+    </form>
+  </search>
+</section>
+<section class="bft-card ws-resource-panel ws-plan-hero" aria-labelledby="annual-total">
+  <p>Последние отправленные версии · {{ year|unlocalize }}</p>
+  <h2 class="bft-h4" id="annual-total">Итоговая оценка</h2>
+  {% include "workspace/db/annual_plan_amount.html" %}
+  <p>Сформировано: {{ generated_at|date:"d.m.Y H:i" }}. Ставки разных валют показаны отдельно.</p>
+</section>
+<section class="bft-card ws-resource-panel" aria-labelledby="annual-categories">
+  <h2 class="bft-h4" id="annual-categories">По категориям</h2>
+  <p>Раскройте категорию и объект, чтобы увидеть варианты и потребности подразделений.</p>
+  {% for group in categories %}
+    <details class="ws-plan-group">
+      <summary>{{ group.category.name }} · {% include "workspace/db/annual_plan_amount.html" with amount=group.amount %}</summary>
+      {% for object in group.objects.values %}
+        <details class="ws-plan-group">
+          <summary>{{ object.resource.name|default:"Нераспределённая оценка" }} · {% include "workspace/db/annual_plan_amount.html" with amount=object.amount %}</summary>
+          {% include "workspace/db/annual_plan_rows.html" with rows=object.rows %}
+        </details>
+      {% endfor %}
+    </details>
+  {% empty %}
+    <p>Нет оценок для выбранных года и состава.</p>
+  {% endfor %}
+</section>
+<section class="bft-card ws-resource-panel" aria-labelledby="annual-departments">
+  <h2 class="bft-h4" id="annual-departments">По подразделениям</h2>
+  <p>Список поданных годовых заявок не зависит от фильтра суммы.</p>
+  {% for group in departments %}
+    <details class="ws-plan-group">
+      <summary>{{ group.department.name }} · {% include "workspace/db/annual_plan_amount.html" with amount=group.amount %}</summary>
+      {% if group.rows %}{% include "workspace/db/annual_plan_rows.html" with rows=group.rows %}{% endif %}
+      <h3 class="bft-h4">Годовые заявки отдела</h3>
+      <ul>
+        {% for entry in group.requests %}
+          <li><a href="{% url 'workspace-db:request-detail' entry.pk %}">БФТ-{{ entry.pk|unlocalize }}{% if entry.title %} · {{ entry.title }}{% endif %}</a> · {{ entry.get_status_display }} · версия {{ entry.version|unlocalize }}</li>
+        {% empty %}<li>Поданных годовых заявок за этот год нет.</li>{% endfor %}
+      </ul>
+    </details>
+  {% endfor %}
+</section>
+{% endblock %}

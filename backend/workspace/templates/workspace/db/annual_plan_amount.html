@@ -1,0 +1,8 @@
+<span class="ws-plan-amount">
+  {% for total in amount.totals %}
+    <span>{% if total.partial %}от {% endif %}{{ total.amount|floatformat:"-2g" }} {% if total.currency == "RUB" %}₽{% else %}{{ total.currency }}{% endif %}</span>{% if not forloop.last %}; {% endif %}
+  {% empty %}
+    {% if amount.unknown_count %}Цена уточняется{% else %}Нет оценок{% endif %}
+  {% endfor %}
+  {% if amount.unknown_count %}<small>Без цены: {{ amount.unknown_count }}</small>{% endif %}
+</span>

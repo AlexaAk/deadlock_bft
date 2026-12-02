@@ -1,4 +1,5 @@
 from collections import Counter, defaultdict
+from copy import copy
 from decimal import Decimal
 
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -19,6 +20,7 @@ from core.models import (
     VirtualMachine,
 )
 from core.services.estimates import ManualPrice, estimate_positions
+from core.services.request_feedback import item_decisions, position_identity
 from core.services.virtual_machines import configuration_after
 
 
@@ -50,6 +52,8 @@ def save_request(actor, data, rows, entry=None):
     before = {"status": RequestStatus.DRAFT, "version": 0}
     rework = False
     excluded = []
+    locked = {}
+    previous_items = {}
     if existing:
         entry = Request.objects.select_for_update().get(pk=entry.pk)
         if not may_edit_request(actor, entry):
@@ -73,6 +77,30 @@ def save_request(actor, data, rows, entry=None):
             if previous is None:
                 raise DraftConflict
             before = {**previous.after_data, "status": RequestStatus.REWORK}
+            previous_items = {
+                item.pk: item
+                for item in entry.items.filter(submission_version=entry.version)
+                .select_related("virtual_machine")
+                .prefetch_related("components__resource", "recipients")
+            }
+            locked = {
+                pk: previous_items[pk]
+                for pk, decision in item_decisions(entry).items()
+                if pk in previous_items
+                and decision.action == RequestAction.ITEM_APPROVED
+            }
+            source_ids = Counter(row.get("source_item_id") for row in rows)
+            if any(
+                source_ids[pk] != 1 or pk in data.get("deleted_items", ())
+                for pk in locked
+            ):
+                raise ValidationError("Согласованные позиции нельзя исключать.")
+            rows = [
+                retained_position(locked[row["source_item_id"]])
+                if row.get("source_item_id") in locked
+                else row
+                for row in rows
+            ]
             excluded = _excluded_positions(entry, rows, data.get("deleted_items", ()))
             if excluded and not data.get("exclusion_reason"):
                 raise ValidationError("Укажите причину исключения позиций.")
@@ -119,12 +147,16 @@ def save_request(actor, data, rows, entry=None):
     }
     normalized = [[] for _ in rows]
     for index, component in component_rows:
+        if rows[index].get("source_item_id") in locked:
+            normalized[index].append(component)
+            continue
         resource = resources.get(component["resource"].pk)
         if resource is None or (
             resource.parent_id and resource.parent_id not in resources
         ):
             raise UnavailableResource(index)
         normalized[index].append({**component, "resource": resource})
+    manual_prices = previous_manual_prices(entry) if rework else {}
     estimates = list(
         estimate_request_positions(
             entry.department_id,
@@ -134,7 +166,7 @@ def save_request(actor, data, rows, entry=None):
                 {**row, "components": group}
                 for row, group in zip(rows, normalized, strict=True)
             ],
-            manual_prices=previous_manual_prices(entry) if rework else {},
+            manual_prices=manual_prices,
         )
     )
     if submitted and entry.kind == RequestKind.RELEASE:
@@ -168,6 +200,8 @@ def save_request(actor, data, rows, entry=None):
     if machines.keys() != machine_ids:
         raise PermissionDenied
     for index, row in enumerate(rows):
+        if row.get("source_item_id") in locked:
+            continue
         machine = row.get("virtual_machine")
         name = row.get("form_data", {}).get("vm_name")
         if machine or name:
@@ -201,21 +235,77 @@ def save_request(actor, data, rows, entry=None):
     if existing and not rework:
         entry.items.all().delete()
     snapshot = []
+    ancestry = {}
+    previous_components = {
+        row.get("component_id"): row for row in before.get("components", ())
+    }
     for row, components, components_estimates in zip(
         rows, normalized, estimates, strict=True
     ):
-        item = RequestItem.objects.create(
-            request=entry,
-            category_id=row["resource"].category_id,
-            reason=data["reason"],
-            status=entry.status,
-            submission_version=entry.version,
-            form_data=row.get("form_data", {}),
-            virtual_machine=row.get("virtual_machine"),
-        )
+        source_id = row.get("source_item_id")
+        locked_item = locked.get(source_id)
+        if locked_item:
+            item = copy(locked_item)
+            item.pk = None
+            item.status = entry.status
+            item.submission_version = entry.version
+            item.save(force_insert=True)
+        else:
+            item = RequestItem.objects.create(
+                request=entry,
+                category_id=row["resource"].category_id,
+                reason=data["reason"],
+                status=entry.status,
+                submission_version=entry.version,
+                form_data=row.get("form_data", {}),
+                virtual_machine=row.get("virtual_machine"),
+            )
         recipients = list(row.get("recipients", ()))
         if recipients:
             item.recipients.set(recipients)
+        if source_id in previous_items:
+            previous_item = previous_items[source_id]
+            old_identity = position_identity(
+                previous_item.virtual_machine,
+                previous_item.form_data,
+                [component.resource_id for component in previous_item.components.all()],
+            )
+            if old_identity == position_identity(
+                item.virtual_machine,
+                item.form_data,
+                [component["resource"].pk for component in components],
+            ):
+                ancestry[str(item.pk)] = source_id
+        if locked_item:
+            for previous_component in locked_item.components.all():
+                component = copy(previous_component)
+                component.pk = None
+                component.item = item
+                component.save(force_insert=True)
+                prior_price = manual_prices.get((locked_item.pk, component.resource_id))
+                rate = prior_price[1].rate if prior_price else component.tariff_rate
+                snapshot.append(
+                    {
+                        **previous_components.get(previous_component.pk, {}),
+                        "resource_id": component.resource_id,
+                        "component_id": component.pk,
+                        "quantity": str(component.requested_qty),
+                        "unit": component.resource.unit,
+                        "tariff_rate": _decimal_snapshot(rate),
+                        "provided_cost": _decimal_snapshot(
+                            component.provided_estimate_amount
+                        ),
+                        "additional_cost": _decimal_snapshot(
+                            component.additional_estimate_amount
+                        ),
+                        "tariff_currency": component.provided_estimate_currency,
+                        "tariff_period": component.provided_estimate_period,
+                        "tariff_source": component.provided_estimate_source,
+                        "manual_price": component.provided_estimate_stage
+                        == "dit_estimated",
+                    }
+                )
+            continue
         for component, estimate in zip(components, components_estimates, strict=True):
             snapshot.append(save_component(item, component, estimate, recipients))
     after = {
@@ -229,6 +319,7 @@ def save_request(actor, data, rows, entry=None):
         "contact": entry.contact,
         "contact_employee_id": entry.contact_employee_id,
         "components": snapshot,
+        "prior_items": ancestry,
     }
     if not existing:
         RequestEvent.objects.create(
@@ -259,6 +350,25 @@ def save_request(actor, data, rows, entry=None):
             after_data=after,
         )
     return entry
+
+
+def retained_position(item):
+    components = [
+        {
+            "resource": component.resource,
+            "quantity": component.requested_qty,
+            "basis": component.quantity_basis,
+        }
+        for component in item.components.all()
+    ]
+    return {
+        **components[0],
+        "components": components,
+        "source_item_id": item.pk,
+        "virtual_machine": item.virtual_machine,
+        "form_data": item.form_data,
+        "recipients": item.recipients.all(),
+    }
 
 
 def _excluded_positions(entry, rows, deleted_items):
@@ -300,14 +410,6 @@ def _excluded_positions(entry, rows, deleted_items):
             else:
                 excluded.append(item)
     return excluded
-
-
-def position_identity(machine, metadata, resources):
-    if machine is not None:
-        return "vm", machine.pk
-    if name := metadata.get("vm_name"):
-        return "new_vm", name
-    return "resources", tuple(sorted(resources))
 
 
 def previous_manual_prices(entry):

@@ -1,17 +1,27 @@
-<fieldset class="ws-position"{% if fields.initial.source_item_id %} data-source-item="{{ fields.initial.source_item_id|stringformat:'d' }}"{% endif %}>
+<fieldset class="ws-position"{% if fields.initial.source_item_id %} data-source-item="{{ fields.initial.source_item_id|stringformat:'d' }}"{% endif %}{% if fields.initial.locked_item %} data-position-locked{% endif %}>
   <legend class="ws-position__legend">Позиция{% if number %} {{ number }}{% endif %}</legend>
+  {% if not fields.initial.locked_item %}
+    <button class="bft-btn bft-btn--ghost bft-btn--sm ws-position__remove" type="button" data-position-remove aria-label="Убрать позицию" hidden>
+      <svg aria-hidden="true"><use href="#i-close"></use></svg>Убрать позицию
+    </button>
+  {% endif %}
   {% if fields.initial.feedback %}
     <div class="bft-alert bft-alert--info">
       <div>
         <strong>Замечания к позиции</strong>
-        <ul>{% for event in fields.initial.feedback %}<li>{{ event.actor.display_name }}: {{ event.comment }}</li>{% endfor %}</ul>
+        <ul>{% for event in fields.initial.feedback %}<li{% if event.after_data.version != entry.version %} class="ws-feedback-history"{% endif %}>{{ event.actor.display_name }}: {{ event.comment }}{% if event.after_data.version != entry.version %} · предыдущая версия{% endif %}</li>{% endfor %}</ul>
       </div>
     </div>
   {% endif %}
-  <button class="bft-btn bft-btn--ghost bft-btn--sm ws-position__remove" type="button" data-position-remove aria-label="Убрать позицию" hidden>
-    <svg aria-hidden="true"><use href="#i-close"></use></svg>Убрать позицию
-  </button>
   {{ fields.non_field_errors }}
+  {% if fields.initial.locked_item %}
+    <p><span class="bft-badge bft-badge--success">Согласовано</span> Позиция сохранена без изменений.</p>
+    {% with item=fields.initial.locked_item %}
+      {% if item.virtual_machine %}<p>ВМ: {{ item.virtual_machine.name }}</p>{% endif %}
+      <ul>{% for component in item.components.all %}<li>{{ component.resource.name }} × {{ component.requested_qty|floatformat:"-4g" }} {{ component.resource.unit }}</li>{% endfor %}</ul>
+      {% with recipients=item.recipients.all %}{% if recipients %}<p>Получатели: {{ recipients|join:", " }}</p>{% endif %}{% endwith %}
+    {% endwith %}
+  {% else %}
   <div class="ws-request-grid" data-position-catalog hidden>
     <div class="bft-field">
       {{ fields.category.as_field_group }}
@@ -75,10 +85,15 @@
     <div class="bft-field">{{ fields.scenario.as_field_group }}</div>
   </div>
   <div class="ws-position__group" data-recipients>
-    <div class="bft-field" data-recipient-native>{{ fields.recipients.as_field_group }}</div>
-    <div data-recipient-picker hidden>
-      <p class="bft-label">Получатели подразделения</p>
-      <p class="bft-caption">{{ fields.recipients.help_text }}</p>
+    {{ fields.recipients.errors }}
+    <div class="bft-field" data-recipient-native>
+      {{ fields.recipients.label_tag }}{{ fields.recipients }}
+      <p class="bft-caption" id="{{ fields.recipients.auto_id }}_helptext">{{ fields.recipients.help_text }}</p>
+    </div>
+    <div data-recipient-picker role="group" aria-labelledby="{{ fields.recipients.auto_id }}_picker_label"
+         aria-describedby="{{ fields.recipients.auto_id }}_picker_help{% if fields.recipients.errors %} {{ fields.recipients.auto_id }}_error{% endif %}" hidden>
+      <p class="bft-label" id="{{ fields.recipients.auto_id }}_picker_label">Получатели подразделения</p>
+      <p class="bft-caption" id="{{ fields.recipients.auto_id }}_picker_help">{{ fields.recipients.help_text }}</p>
       <div class="ws-recipient-chips" data-recipient-chips></div>
       <details>
         <summary>Выбрать сотрудников подразделения</summary>
@@ -94,4 +109,5 @@
   {{ fields.basis }}
   {{ fields.basis.errors }}
   <div data-position-delete>{{ fields.DELETE.as_field_group }}</div>
+  {% endif %}
 </fieldset>

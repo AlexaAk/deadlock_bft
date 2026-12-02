@@ -145,6 +145,43 @@
   text-align: center;
 }
 
+.ws-plan-hero {
+  background: var(--bft-blue) url("bft-footer-bg.svg") center / cover no-repeat;
+  background-blend-mode: soft-light;
+  color: var(--bft-white);
+}
+
+.ws-plan-hero h2,
+.ws-plan-hero small {
+  color: inherit;
+}
+
+.ws-plan-hero .ws-plan-amount {
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.ws-plan-hero .ws-plan-amount small {
+  font-size: 1rem;
+}
+
+.ws-plan-group {
+  margin-block: .75rem;
+  padding: .75rem;
+  border: 1px solid var(--bft-border);
+  border-radius: .75rem;
+  overflow-wrap: anywhere;
+}
+
+.ws-plan-group > summary {
+  font-weight: 600;
+}
+
+.ws-plan-amount small {
+  display: inline;
+  margin-inline-start: .5rem;
+}
+
 .ws-resource-form {
   display: grid;
   gap: 1rem;

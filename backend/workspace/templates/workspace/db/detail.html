@@ -20,14 +20,22 @@
       <div><dt>Автор</dt><dd>{{ entry.author.display_name }}</dd></div>
       <div><dt>Контактное лицо</dt><dd>{{ entry.contact|default:"Не указано" }}</dd></div>
       <div><dt>Желаемая дата исполнения</dt><dd>{{ entry.desired_date|date:"d.m.Y"|default:"Не указана" }}</dd></div>
-      <div><dt>Проверяющий ДИТ</dt><dd>{{ entry.reviewer.display_name|default:"Не назначен" }}</dd></div>
-      <div><dt>Согласующий</dt><dd>{{ entry.approver.display_name|default:"Не назначен" }}</dd></div>
-      <div><dt>Исполнитель</dt><dd>{{ entry.executor.display_name|default:"Не назначен" }}</dd></div>
+      <div><dt>Проверяющий ДИТ</dt><dd>{{ stage_actors.reviewer.display_name|default:"—" }}</dd></div>
+      <div><dt>Согласующий</dt><dd>{{ stage_actors.approver.display_name|default:"—" }}</dd></div>
+      <div><dt>Исполнитель</dt><dd>{{ stage_actors.executor.display_name|default:"—" }}</dd></div>
       {% if quarters %}
         <div><dt>Квартал закупки</dt><dd>
           {% for quarter, positions in quarters %}{{ quarter }} квартал · поз. {{ positions }}{% if not forloop.last %}; {% endif %}{% endfor %}
         </dd></div>
-      {% endif %}
+{% endif %}
+{% if return_reason.comment %}
+  <section class="bft-alert {% if entry.status == 'rework' %}bft-alert--info{% endif %}">
+    <div><strong>Причина возврата</strong>
+      <p>{{ return_reason.comment }}</p>
+      <p class="bft-caption">{{ return_reason.actor.display_name }} · {{ return_reason.occurred_at }}</p>
+    </div>
+  </section>
+{% endif %}
     </dl>
     {% if request_reasons %}
       <div>
@@ -90,7 +98,7 @@
                 {% endif %}
                 {% if component.approved_qty is not None %}<p>{% if entry.kind == "release" %}К освобождению{% else %}К выдаче{% endif %}: {{ component.approved_qty|floatformat:"-4g" }} {{ component.resource.unit }}</p>{% endif %}
                 {% if component.fulfillment_qty is not None %}<p>{% if entry.kind == "release" %}Освобождено{% else %}Выдано{% endif %}: {{ component.fulfillment_qty|floatformat:"-4g" }} {{ component.resource.unit }}</p>{% endif %}
-                {% if "estimate" in actions and revision %}
+              {% if "estimate" in actions and revision and item.decision.action != "item_approved" %}
                   {% include "workspace/db/detail_estimate.html" %}
                 {% endif %}
               </li>
@@ -101,7 +109,7 @@
               <h4>Обратная связь по позиции</h4>
               <ul>
                 {% for event in item.feedback %}
-                  <li>
+                <li{% if event.after_data.version != entry.version %} class="ws-feedback-history"{% endif %}>
                     <p class="ws-card-text">{{ event.comment }}</p>
                     <small class="bft-caption">{{ event.actor.display_name }} · <time datetime="{{ event.occurred_at|date:'c' }}">{{ event.occurred_at }}</time>{% if event.after_data.version %} · версия {{ event.after_data.version }}{% endif %}</small>
                   </li>
@@ -109,7 +117,7 @@
               </ul>
             </section>
           {% endif %}
-          {% if "approve_item" in actions %}
+          {% if "approve_item" in actions and item.decision.action != "item_approved" %}
             {% include "workspace/db/detail_decision.html" with number=forloop.counter %}
           {% elif "note" in actions and item.decision.action != "item_approved" %}
             <form class="ws-card-form" method="post" action="{% url 'workspace-db:request-workflow' entry.pk %}" aria-label="Замечание к позиции {{ forloop.counter }}">

@@ -39,6 +39,7 @@ def workspace_access(actor):
         "requests": administrator or bool(codes & {APPLICANT, DIT, IT_DIRECTOR}),
         "employees": administrator or bool(codes & {DEPARTMENT_MANAGER, DIT}),
         "dit": administrator or DIT in codes,
+        "director": administrator or IT_DIRECTOR in codes,
     }
 
 

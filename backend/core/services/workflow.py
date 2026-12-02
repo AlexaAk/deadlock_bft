@@ -1,6 +1,5 @@
 from collections import defaultdict
 from decimal import Decimal
-from operator import attrgetter
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
@@ -33,6 +32,7 @@ from core.models import (
     VirtualMachine,
 )
 from core.services.estimates import quantity_above_allocation
+from core.services.request_feedback import item_decisions
 from core.services.requests import target_year
 from core.services.virtual_machines import VM_FIELDS, configuration_after
 
@@ -225,22 +225,6 @@ def _event(entry, actor, action, *, status=None, item=None, comment="", **data):
 
 def _version_events(entry, action):
     return entry.events.filter(action=action, after_data__version=entry.version)
-
-
-def item_decisions(entry, events=None):
-    if events is None:
-        events = entry.events.filter(
-            action__in=(A.ITEM_APPROVED, A.ITEM_REJECTED),
-            after_data__version=entry.version,
-        ).order_by("pk")
-    else:
-        events = sorted(events, key=attrgetter("pk"))
-    return {
-        event.item_id: event
-        for event in events
-        if event.action in (A.ITEM_APPROVED, A.ITEM_REJECTED)
-        and event.after_data.get("version") == entry.version
-    }
 
 
 def workflow_comment_labels(entry, decisions=None):
@@ -671,6 +655,9 @@ def _price(entry, actor, components, fields):
         or period not in ("year", "once")
     ):
         raise ValidationError("Укажите компонент, ставку, источник и период оценки.")
+    decision = item_decisions(entry).get(row.item_id)
+    if decision and decision.action == A.ITEM_APPROVED:
+        raise WorkflowConflict("Согласованную позицию нельзя менять.")
     Resource.objects.select_for_update().get(pk=row.resource_id)
     allocated = (
         Allocation.objects.filter(
@@ -790,6 +777,15 @@ def apply_workflow(actor, pk, fields):
         }[action]
         if action != "note":
             previous = item_decisions(entry).get(item.pk)
+            if (
+                previous
+                and previous.action == A.ITEM_APPROVED
+                and previous.item_id != item.pk
+                and action == "reject_item"
+            ):
+                raise WorkflowConflict(
+                    "Согласованное решение из прошлой версии сохраняется."
+                )
             if (
                 previous
                 and previous.action == item_action

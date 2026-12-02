@@ -1,4 +1,5 @@
 from datetime import date
+from decimal import Decimal
 
 from django.test import TestCase
 from django.utils import timezone
@@ -140,6 +141,7 @@ class ProvisionWorkflowTests(TestCase):
     def payload(self, **overrides):
         return {
             "kind": "provide",
+            "title": "Рабочий маршрут",
             "reason": "Проверка рабочего маршрута",
             "action": "submit",
             "rows-TOTAL_FORMS": 1,
@@ -178,6 +180,211 @@ class ProvisionWorkflowTests(TestCase):
         self.action(entry, self.peer, "close", expected=403)
         self.action(entry, self.author, "close")
         self.assertEqual(entry.status, "closed")
+
+    def test_card_reports_actors_who_left_each_stage_and_shows_general_return(self):
+        entry = self.submit(kind="annual", **{"rows-0-basis": "total"})
+        admin = AppUser.objects.create_superuser(
+            username="acting-admin",
+            display_name="Исполнитель перехода",
+            department=entry.department,
+        )
+        self.action(entry, admin, "review")
+        self.action(entry, self.director, "return", comment="Общее замечание директора")
+        response = self.client.get(f"/workspace/requests/{entry.pk}/")
+        self.assertEqual(response.context["stage_actors"]["reviewer"], admin)
+        self.assertEqual(response.context["stage_actors"]["approver"], self.director)
+        self.assertNotIn("executor", response.context["stage_actors"])
+        self.assertContains(response, "Причина возврата")
+        self.assertContains(response, "Общее замечание директора")
+
+    def test_resubmission_keeps_approved_rows_and_original_feedback(self):
+        extra = {
+            "rows-TOTAL_FORMS": 2,
+            "rows-0-basis": "total",
+            "rows-1-resource": self.resource.pk,
+            "rows-1-quantity": 3,
+            "rows-1-basis": "total",
+        }
+        entry = self.submit(kind="annual", **extra)
+        first, second = entry.items.order_by("pk")
+        self.action(entry, self.reviewer, "review")
+        self.action(entry, self.director, "approve_item", item=first.pk)
+        card = self.client.get(f"/workspace/requests/{entry.pk}/")
+        self.assertNotContains(card, 'aria-label="Решение по позиции 1"')
+        self.assertContains(card, 'aria-label="Решение по позиции 2"')
+        self.action(
+            entry,
+            self.director,
+            "reject_item",
+            item=second.pk,
+            comment="Уточните объём",
+        )
+        self.action(entry, self.director, "return")
+        self.client.force_login(self.author)
+        url = f"/workspace/requests/{entry.pk}/edit/"
+        self.assertContains(self.client.get(url), "data-position-locked")
+        data = self.payload(
+            kind="annual", revision=entry.events.latest("pk").pk, **extra
+        )
+        data["rows-INITIAL_FORMS"] = 2
+        data["rows-1-quantity"] = 4
+        for key in ("rows-0-resource", "rows-0-quantity", "rows-0-basis"):
+            del data[key]
+        self.assertEqual(
+            self.client.post(url, {**data, "rows-0-DELETE": "on"}).status_code, 200
+        )
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        current = list(entry.items.filter(submission_version=2).order_by("pk"))
+        self.assertEqual(
+            [item.components.get().requested_qty for item in current], [2, 4]
+        )
+        response = self.client.get(f"/workspace/requests/{entry.pk}/")
+        self.assertEqual(response.context["approved_items"], {current[0].pk})
+        self.assertContains(response, "Уточните объём")
+        self.assertContains(response, "ws-feedback-history")
+        self.action(
+            entry,
+            self.reviewer,
+            "estimate",
+            expected=409,
+            component=current[0].components.get().pk,
+            rate="10",
+            period="once",
+            source="Попытка правки",
+            comment="Попытка правки",
+        )
+        self.action(entry, self.reviewer, "review")
+        self.action(
+            entry,
+            self.director,
+            "reject_item",
+            item=current[0].pk,
+            comment="Попытка отклонения",
+            expected=409,
+        )
+        self.action(entry, self.director, "approve_item", item=current[1].pk)
+        self.action(entry, self.director, "approve")
+        self.assertEqual(entry.status, "approved")
+
+    def test_existing_resubmission_recovers_an_unambiguous_position_note(self):
+        entry = self.submit()
+        item = entry.items.get()
+        self.action(
+            entry, self.reviewer, "note", item=item.pk, comment="Старое замечание"
+        )
+        self.action(entry, self.reviewer, "return", comment="Уточните позицию")
+        self.client.force_login(self.author)
+        path = f"/workspace/requests/{entry.pk}/"
+        data = self.payload(revision=entry.events.latest("pk").pk)
+        data["rows-INITIAL_FORMS"] = 1
+        self.assertRedirects(self.client.post(path + "edit/", data), path)
+        submission = entry.events.latest("pk")
+        submission.after_data.pop("prior_items")
+        submission.save(update_fields=["after_data"])
+        self.assertContains(
+            self.client.get(path),
+            '<li class="ws-feedback-history">',
+        )
+        self.assertContains(self.client.get(path), "Старое замечание")
+
+    def test_director_plan_is_corporate_but_does_not_expose_drafts_or_actions(self):
+        entry = self.submit(kind="annual", **{"rows-0-basis": "total"})
+        self.action(entry, self.reviewer, "review")
+        another_director = AppUser.objects.create_user(
+            username="observer", department=self.director.department
+        )
+        another_director.roles.add(*self.director.roles.all())
+        draft = Request.objects.create(
+            department=entry.department,
+            author=self.author,
+            kind="annual",
+            year=entry.year,
+            title="Чужой черновик",
+        )
+        url = f"/workspace/annual-plan/?year={entry.year}"
+        self.client.force_login(self.author)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.client.force_login(another_director)
+        response = self.client.get(url)
+        self.assertContains(response, "Общий годовой план")
+        self.assertContains(response, "3\u00a0000")
+        self.assertNotContains(response, draft.title)
+        self.assertContains(response, f"/workspace/requests/{entry.pk}/")
+        self.assertEqual(
+            self.client.get(f"/workspace/requests/{draft.pk}/").status_code, 404
+        )
+        self.assertEqual(
+            self.client.get(f"/workspace/requests/{entry.pk}/").context["actions"],
+            set(),
+        )
+        self.action(entry, another_director, "approve", expected=404)
+
+    def test_director_plan_counts_each_valuation_once_and_keeps_unknown_and_free_rows(
+        self,
+    ):
+        unknown = Resource.objects.create(
+            category=self.resource.category,
+            name="Без ставки",
+            unit="лицензия",
+        )
+        free = Resource.objects.create(
+            category=self.resource.category,
+            name="Бесплатная",
+            unit="лицензия",
+        )
+        Tariff.objects.create(
+            resource=free,
+            rate=0,
+            billing_period="once",
+            valid_from=date(timezone.localdate().year, 1, 1),
+            source_ref="Синтетика",
+        )
+        entry = self.submit(
+            kind="annual",
+            **{
+                "rows-TOTAL_FORMS": 3,
+                "rows-0-basis": "total",
+                "rows-1-resource": unknown.pk,
+                "rows-1-quantity": 1,
+                "rows-1-basis": "total",
+                "rows-2-resource": free.pk,
+                "rows-2-quantity": 9,
+                "rows-2-basis": "total",
+            },
+        )
+        self.action(
+            entry,
+            self.reviewer,
+            "estimate",
+            component=entry.items.first().components.get().pk,
+            rate="125",
+            period="once",
+            source="Уточнение",
+            comment="Проверено",
+        )
+        entry.items.filter(components__resource=self.resource).update(
+            estimate_amount=3000,
+            estimate_period="year",
+            estimate_currency="RUB",
+        )
+        entry.status = "on_approval"
+        entry.save(update_fields=["status"])
+        self.client.force_login(self.director)
+        path = f"/workspace/annual-plan/?year={entry.year}"
+        response = self.client.get(path)
+        self.assertEqual(response.context["amount"].unknown_count, 1)
+        self.assertEqual(response.context["amount"].totals[0].amount, Decimal("250"))
+        self.assertEqual(
+            response.context["categories"][0]["amount"], response.context["amount"]
+        )
+        department = next(
+            group for group in response.context["departments"] if group["rows"]
+        )
+        self.assertEqual(department["amount"], response.context["amount"])
+        self.assertIn(Decimal("0"), [row.amount for row in department["rows"]])
+        filtered = self.client.get(f"{path}&bucket=approved")
+        self.assertTrue(filtered.context["amount"].empty)
+        self.assertContains(filtered, f"/workspace/requests/{entry.pk}/")
 
     def test_latest_item_decision_controls_approval_and_return_feedback(self):
         entry = self.submit(kind="annual", **{"rows-0-basis": "total"})

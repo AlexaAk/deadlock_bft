@@ -1,5 +1,6 @@
 import logging
 from collections import defaultdict
+from dataclasses import replace
 from decimal import Decimal
 from uuid import UUID, uuid4
 
@@ -26,6 +27,7 @@ from core.access import (
     is_administrator,
     may_edit_request,
     require_applicant,
+    viewable_request_details,
     visible_requests,
     workflow_visible_requests,
 )
@@ -53,9 +55,11 @@ from core.queries import (
     submitted_for_summary,
     with_current_items,
 )
+from core.services.annual_plan import PLAN_BUCKETS, annual_plan
 from core.services.cost_totals import cost_totals
 from core.services.dashboard import department_budget, request_counts
-from core.services.estimates import resource_prices
+from core.services.estimates import ManualPrice, resource_prices
+from core.services.request_feedback import item_decisions, position_feedback
 from core.services.requests import (
     DraftConflict,
     InvalidRelease,
@@ -70,7 +74,6 @@ from core.services.workflow import (
     WorkflowConflict,
     apply_workflow,
     available_actions,
-    item_decisions,
     status_choices,
     workflow_comment_labels,
 )
@@ -320,7 +323,7 @@ def request_detail(request, pk):
 
 
 def _request_detail(request, pk, *, error=None, form=None, status=200):
-    entries = workflow_visible_requests(request.user).select_related(
+    entries = viewable_request_details(request.user).select_related(
         "department", "author", "reviewer", "approver", "executor"
     )
     try:
@@ -346,8 +349,22 @@ def _request_detail(request, pk, *, error=None, form=None, status=200):
         for component in components
     )
     events = list(entry.events.all())
+    stage_roles = {
+        RequestStatus.ON_REVIEW: "reviewer",
+        RequestStatus.ON_APPROVAL: "approver",
+        RequestStatus.IN_PROGRESS: "executor",
+    }
+    stage_actors = {}
+    return_reason = None
+    for event in sorted(events, key=lambda event: event.pk):
+        source = event.before_data.get("status")
+        destination = event.after_data.get("status")
+        if source in stage_roles and destination and source != destination:
+            stage_actors[stage_roles[source]] = event.actor
+        if event.action == RequestAction.RETURNED:
+            return_reason = event
     decisions = item_decisions(entry, events)
-    position_notes = _position_feedback(events, decisions)
+    position_notes = position_feedback(entry, events)
     submitted_action = form["action"].value() if form is not None else None
     submitted_item = form["item"].value() if submitted_action else None
     for item in entry.current_items:
@@ -449,6 +466,8 @@ def _request_detail(request, pk, *, error=None, form=None, status=200):
         "workspace/db/detail.html",
         {
             "entry": entry,
+            "stage_actors": stage_actors,
+            "return_reason": return_reason,
             "totals": totals,
             "request_reasons": [
                 (reason, ", ".join(positions)) for reason, positions in reasons.items()
@@ -510,24 +529,6 @@ def _set_estimate_defaults(components, events):
             "comment": last_event.comment if last_event is not None else "",
             "foreign_currency": currency if currency != "RUB" else "",
         }
-
-
-def _position_feedback(events, decisions):
-    feedback = defaultdict(list)
-    for event in events:
-        if (
-            event.item_id
-            and event.comment
-            and (
-                event.action == RequestAction.ITEM_NOTE
-                or (
-                    event.action == RequestAction.ITEM_REJECTED
-                    and decisions.get(event.item_id) == event
-                )
-            )
-        ):
-            feedback[event.item_id].append(event)
-    return feedback
 
 
 @login_required(login_url="workspace-db:login")
@@ -595,18 +596,15 @@ def request_create(request, pk=None):
         }
         initial_rows = [initial_position(item, entry.year) for item in items]
         if entry.status == RequestStatus.REWORK:
-            events = list(
-                entry.events.filter(after_data__version=entry.version).select_related(
-                    "actor"
-                )
-            )
+            events = list(entry.events.select_related("actor"))
             decisions = item_decisions(entry, events)
-            feedback = _position_feedback(events, decisions)
-            for position in initial_rows:
+            feedback = position_feedback(entry, events)
+            for item, position in zip(items, initial_rows, strict=True):
                 item_id = position["source_item_id"]
                 decision = decisions.get(item_id)
-                if decision is None or decision.action != RequestAction.ITEM_APPROVED:
-                    position["feedback"] = feedback.get(item_id, ())
+                position["feedback"] = feedback.get(item_id, ())
+                if decision and decision.action == RequestAction.ITEM_APPROVED:
+                    position["locked_item"] = item
     department = entry.department if entry else request.user.department
     data = request.POST if request.method == "POST" else None
     if entry is None and data is None:
@@ -768,19 +766,66 @@ def _position_data(row):
     return {**row.cleaned_data, "source_item_id": row.initial.get("source_item_id")}
 
 
+@login_required(login_url="workspace-db:login")
+@require_safe
+def director_plan(request):
+    annual_year = target_year(RequestKind.ANNUAL)
+    years = sorted({*DASHBOARD_YEARS, annual_year - 1, annual_year})
+    year = next(
+        (value for value in years if str(value) == request.GET.get("year")), annual_year
+    )
+    bucket = request.GET.get("bucket", "all")
+    if bucket not in PLAN_BUCKETS:
+        bucket = "all"
+    return render(
+        request,
+        "workspace/db/annual_plan.html",
+        {
+            **annual_plan(request.user, year, bucket),
+            "year": year,
+            "allowed_years": years,
+            "bucket": bucket,
+            "generated_at": timezone.now(),
+        },
+    )
+
+
 def _request_estimates(department_id, kind, year, rows, manual_prices):
-    positions = [
-        _position_data(row)
+    active = [
+        row
         for row in rows
         if row.cleaned_data and not row.cleaned_data.get("DELETE") and not row.errors
     ]
-    return [
-        estimate
-        for group in estimate_request_positions(
-            department_id, kind, year, positions, manual_prices=manual_prices
-        )
-        for estimate in group
-    ]
+    groups = estimate_request_positions(
+        department_id,
+        kind,
+        year,
+        [_position_data(row) for row in active],
+        manual_prices=manual_prices,
+    )
+    estimates = []
+    for row, group in zip(active, groups, strict=True):
+        item = row.initial.get("locked_item")
+        if item is None:
+            estimates.extend(group)
+            continue
+        for component, estimate in zip(item.components.all(), group, strict=True):
+            estimates.append(
+                replace(
+                    estimate,
+                    provided_cost=component.provided_estimate_amount,
+                    additional_cost=component.additional_estimate_amount,
+                    tariff=ManualPrice(
+                        component.tariff_rate or Decimal(0),
+                        component.provided_estimate_currency,
+                        component.provided_estimate_period,
+                        component.provided_estimate_source,
+                    )
+                    if component.provided_estimate_amount is not None
+                    else None,
+                )
+            )
+    return estimates
 
 
 def _estimate_totals(estimates, *, incomplete=False):
@@ -897,7 +942,9 @@ def _valid_post_fields(data, form, rows):
         for source in (form, rows.management_form, *rows.forms)
         for field in source
     }
-    multiple = {row["recipients"].html_name for row in rows}
+    multiple = {
+        row["recipients"].html_name for row in rows if "recipients" in row.fields
+    }
     return all(
         key in allowed and (key in multiple or len(values) == 1)
         for key, values in data.lists()

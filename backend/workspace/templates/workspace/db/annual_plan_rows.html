@@ -1,0 +1,23 @@
+{% load l10n workspace_ui %}
+<div class="ws-resource-table" role="region" aria-label="Годовые потребности" tabindex="0">
+  <table class="bft-table">
+    <thead><tr><th scope="col">Ресурс / вариант</th><th scope="col">Отдел и заявка</th><th scope="col">Объём</th><th scope="col">Оценка на год</th><th scope="col">Основание</th></tr></thead>
+    <tbody>
+      {% for row in rows %}
+        <tr>
+          <th scope="row">{{ row.component.resource.name|default:"Нераспределённая оценка" }}</th>
+          <td>{{ row.entry.department.name }}<small><a href="{% url 'workspace-db:request-detail' row.entry.pk %}">БФТ-{{ row.entry.pk|unlocalize }}</a> · версия {{ row.entry.version|unlocalize }}</small></td>
+          <td>{% if row.component %}{{ row.component.requested_qty|floatformat:"-4g" }} {{ row.component.resource.unit }}{% else %}—{% endif %}</td>
+          <td>{% if row.amount is not None %}{{ row.amount|floatformat:"-2g" }} {% if row.currency == "RUB" %}₽{% else %}{{ row.currency }}{% endif %}{% else %}Цена уточняется{% endif %}</td>
+          <td>
+            {% if row.source %}{{ row.source|source_label }}{% endif %}
+            {% if row.unknown_reason %}<small>{{ row.unknown_reason }}</small>{% endif %}
+            {% if not row.source and not row.unknown_reason %}—{% endif %}
+            {% if row.stage == "dit_estimated" %}<small>Уточнение ДИТ</small>{% endif %}
+            {% if row.period == "once" %}<small>Разово</small>{% elif row.period == "year" %}<small>За год</small>{% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

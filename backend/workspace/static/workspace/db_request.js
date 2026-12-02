@@ -72,7 +72,8 @@ if (form) {
     for (const [index, row] of active.entries()) {
       const label = `Позиция ${index + 1}`;
       row.querySelector("legend").textContent = label;
-      row.querySelector("[data-position-remove]").ariaLabel = `Убрать позицию ${index + 1}`;
+      const remove = row.querySelector("[data-position-remove]");
+      if (remove) remove.ariaLabel = `Убрать позицию ${index + 1}`;
     }
     addButton.disabled = Number(total.value) >= maximum && active.length >= maximum;
     if (exclusion) {
@@ -83,7 +84,7 @@ if (form) {
   }
 
   function updateIndex(row, from, to) {
-    const attrs = ["name", "id", "for", "aria-describedby"];
+    const attrs = ["name", "id", "for", "aria-describedby", "aria-labelledby"];
     for (const control of row.querySelectorAll(attrs.map(attr => `[${attr}]`).join(","))) {
       for (const attr of attrs) {
         const value = control.getAttribute(attr);
@@ -94,6 +95,7 @@ if (form) {
   }
 
   function bindPosition(row) {
+    if (row.hasAttribute("data-position-locked")) return;
     const field = name => row.querySelector(`[name$="-${name}"]`);
     const group = name => row.querySelector(`[data-position-${name}]`);
     const category = field("category");
@@ -266,7 +268,7 @@ if (form) {
       }
       setGroup(row.querySelector("[data-recipients]"), equipment && standard);
       const native = row.querySelector("[data-recipient-native]");
-      native.hidden = !native.querySelector(".errorlist");
+      native.hidden = true;
       row.querySelector("[data-recipient-picker]").hidden = false;
       updateRecipients();
       setGroup(group("llm"), isLlm);

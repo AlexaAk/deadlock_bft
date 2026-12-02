@@ -32,16 +32,21 @@ def main():
 
     from django.contrib.auth import get_user_model
 
+    from core.models import Employee
+
     call_command("migrate", verbosity=0)
     call_command("seed_provision_workflow")
     user_model = get_user_model()
-    user_model.objects.create_superuser(
+    admin = user_model.objects.create_superuser(
         username="workspace-demo-admin",
         password=password,
         display_name="Администратор БФТ",
         department=user_model.objects.get(
             username="workspace-demo-it-applicant"
         ).department,
+    )
+    Employee.objects.create(
+        department=admin.department, account=admin, full_name=admin.display_name
     )
     login_users = user_model.objects.filter(
         username__startswith="workspace-demo-", roles__isnull=False

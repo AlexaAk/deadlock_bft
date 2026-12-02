@@ -197,6 +197,15 @@ body.bft-app:has(.ws-request-form, .ws-request-detail) {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--bft-space-8);
 }
+.ws-card-cost-components li > span {
+  overflow-wrap: anywhere;
+}
+.ws-card-cost-components li > strong {
+  white-space: nowrap;
+}
+.ws-feedback-history {
+  color: var(--bft-text-secondary);
+}
 @media (min-width: 761px) {
   .ws-card-cost-items {
     max-block-size: min(12rem, 27vh);
@@ -249,13 +258,6 @@ body.bft-app:has(.ws-request-form, .ws-request-detail) {
 }
 .ws-card-form textarea {
   resize: vertical;
-}
-.ws-card-decision-change > summary {
-  inline-size: fit-content;
-  max-inline-size: 100%;
-}
-.ws-card-decision-change[open] > summary {
-  margin-block-end: var(--bft-space-12);
 }
 .ws-card-form button {
   justify-self: start;
@@ -358,6 +360,7 @@ body.bft-app:has(.ws-request-form, .ws-request-detail) {
 .ws-request-estimates strong {
   font-size: var(--bft-fs-16);
   text-align: end;
+  white-space: nowrap;
 }
 .ws-request-summary [aria-busy="true"] {
   opacity: 0.8;
@@ -438,10 +441,8 @@ body.bft-app:has(.ws-request-form, .ws-request-detail) {
   font-weight: 600;
 }
 .ws-position__remove {
-  position: absolute;
-  inset-block-start: calc(-1 * var(--bft-space-16));
-  inset-inline-end: var(--bft-space-12);
-  background-color: var(--bft-gray-back);
+  justify-self: end;
+  margin-inline-start: auto;
 }
 .ws-position__remove svg {
   inline-size: 1.25rem;
@@ -486,7 +487,6 @@ body.bft-app:has(.ws-request-form, .ws-request-detail) {
     padding: var(--bft-space-16) var(--bft-space-12) var(--bft-space-12);
   }
   .ws-position__remove {
-    inset-inline-end: var(--bft-space-8);
     font-size: var(--bft-fs-12);
   }
 }
