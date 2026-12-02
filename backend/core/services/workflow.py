@@ -7,6 +7,7 @@ from django.db.models import Max
 
 from core.access import (
     APPLICANT,
+    can_act_for_author,
     DIT,
     IT_DIRECTOR,
     has_role,
@@ -84,26 +85,12 @@ def _permitted(actor, entry, action):
     if action == "request_cancel" or (
         action == "close" and entry.kind != RequestKind.RELEASE
     ):
-        return actor.pk == entry.author_id and has_role(actor, APPLICANT)
-    if actor.pk == entry.author_id:
-        return False
+        return can_act_for_author(actor, entry)
     if action in ("approve", "approve_item", "reject_item") or (
         action in ("return", "note") and entry.status == S.ON_APPROVAL
     ):
-        return actor.pk == entry.approver_id and has_role(actor, IT_DIRECTOR)
-    if action == "cancel" and entry.status == S.OBSOLETE:
-        return actor.pk in (entry.reviewer_id, entry.executor_id) and has_role(
-            actor, DIT
-        )
-    assigned_id = (
-        entry.executor_id
-        if (
-            action in ("start", "fulfill", "close")
-            or (action == "cancel" and entry.status == S.IN_PROGRESS)
-        )
-        else entry.reviewer_id
-    )
-    return actor.pk == assigned_id and has_role(actor, DIT)
+        return has_role(actor, IT_DIRECTOR)
+    return has_role(actor, DIT)
 
 
 def available_actions(actor, entry):

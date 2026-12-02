@@ -81,10 +81,10 @@ class DashboardTests(TestCase):
             response = self.client.get(f"/workspace/?year=2026{suffix}")
             self.assertEqual(response.status_code, 403)
 
-    def test_company_dashboard_does_not_grant_company_access_to_dit(self):
+    def test_company_dashboard_grants_company_access_to_dit(self):
         self.client.force_login(self.actor)
         self.actor.roles.add(Role.objects.create(code="dit", name="ДИТ"))
-        self.assertEqual(self.client.get("/workspace/").status_code, 403)
+        self.assertEqual(self.client.get("/workspace/").status_code, 200)
 
     def test_company_dashboard_includes_empty_department_and_reconciles_budget(self):
         self.login_director()

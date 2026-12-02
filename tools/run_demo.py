@@ -30,30 +30,16 @@ def main():
     settings.DATABASES["default"]["NAME"] = directory / "demo.sqlite3"
     django.setup()
 
-    from django.contrib.auth import get_user_model
-
-    from core.models import Employee
-
     call_command("migrate", verbosity=0)
-    call_command("seed_provision_workflow")
-    user_model = get_user_model()
-    admin = user_model.objects.create_superuser(
-        username="workspace-demo-admin",
-        password=password,
-        display_name="Администратор БФТ",
-        department=user_model.objects.get(
-            username="workspace-demo-it-applicant"
-        ).department,
-    )
-    Employee.objects.create(
-        department=admin.department, account=admin, full_name=admin.display_name
-    )
-    login_users = user_model.objects.filter(
-        username__startswith="workspace-demo-", roles__isnull=False
-    ).distinct()
-    for user in login_users:
-        user.set_password(password)
-        user.save(update_fields=["password"])
+    previous_password = os.environ.get("BFT_DEMO_PASSWORD")
+    os.environ["BFT_DEMO_PASSWORD"] = password
+    try:
+        call_command("load_reviewed_demo")
+    finally:
+        if previous_password is None:
+            os.environ.pop("BFT_DEMO_PASSWORD", None)
+        else:
+            os.environ["BFT_DEMO_PASSWORD"] = previous_password
 
     address = f"127.0.0.1:{args.port}"
     print(f"База: {directory / 'demo.sqlite3'}", flush=True)

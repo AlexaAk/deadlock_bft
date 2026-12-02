@@ -12,14 +12,14 @@ app_name = "workspace-db"
 class WorkspaceLogin(auth_views.LoginView):
     def get_default_redirect_url(self):
         actor = self.request.user
-        if has_role(actor, IT_DIRECTOR):
+        if has_role(actor, IT_DIRECTOR) or has_role(actor, DIT):
             destination = "dashboard"
         elif has_role(actor, APPLICANT):
             destination = "request-list"
         elif has_role(actor, DIT) or has_role(actor, IT_DIRECTOR):
             destination = "request-list"
         elif has_role(actor, DEPARTMENT_MANAGER):
-            destination = "employees"
+            destination = "request-list"
         else:
             destination = "request-list"
         return reverse_lazy(f"workspace-db:{destination}")

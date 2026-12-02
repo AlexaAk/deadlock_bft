@@ -21,6 +21,10 @@ from django.views.decorators.http import (
 
 from core.access import (
     APPLICANT,
+    corporate_access,
+    can_manage_employees,
+    can_link_accounts,
+    can_create_request,
     DEPARTMENT_MANAGER,
     DIT,
     IT_DIRECTOR,
@@ -103,7 +107,7 @@ DASHBOARD_BLOCKS = ("requests", "budget", "resources")
 @login_required(login_url="workspace-db:login")
 @require_safe
 def dashboard(request, *, corporate=True):
-    if corporate and not has_role(request.user, IT_DIRECTOR):
+    if corporate and not corporate_access(request.user):
         raise PermissionDenied
     request_scope = (
         Request.objects.all() if corporate else workflow_visible_requests(request.user)
@@ -224,9 +228,11 @@ def dashboard(request, *, corporate=True):
 @require_http_methods(["GET", "POST"])
 def employees(request, pk=None, *, create=False):
     actor = request.user
-    if not (has_role(actor, DEPARTMENT_MANAGER) or has_role(actor, DIT)):
+    if not can_manage_employees(actor):
         raise PermissionDenied
-    administrator = is_administrator(actor)
+    if pk is not None and not can_link_accounts(actor):
+        raise PermissionDenied
+    administrator = corporate_access(actor)
     departments = (
         list(Department.objects.all()) if administrator else [actor.department]
     )
@@ -246,7 +252,7 @@ def employees(request, pk=None, *, create=False):
     if employee.pk:
         department = employee.department
     scope = directory.filter(department=department)
-    context = {"departments": departments, "department": department}
+    context = {"departments": departments, "department": department, "can_edit_employees": can_link_accounts(actor)}
     ajax = create and request.headers.get("Accept") == "application/json"
     if pk is None and not create and request.method == "GET":
         try:
@@ -268,6 +274,7 @@ def employees(request, pk=None, *, create=False):
         request.POST if request.method == "POST" else None,
         instance=employee,
         department_id=department.pk,
+        allow_account=can_link_accounts(actor),
         initial={"revision": employee.revision}
         if pk is not None
         else {"creation_token": uuid4()},
@@ -359,7 +366,7 @@ def request_list(request):
     response_status = 200
     try:
         entries = workflow_visible_requests(request.user)
-        context["can_create"] = has_role(request.user, APPLICANT)
+        context["can_create"] = can_create_request(request.user)
         if (status and status not in RequestStatus.values) or len(
             request.GET.getlist("status")
         ) > 1:
@@ -627,7 +634,8 @@ def request_workflow(request, pk):
 @login_required(login_url="workspace-db:login")
 @require_http_methods(["GET", "POST"])
 def request_create(request, pk=None):
-    require_applicant(request.user)
+    if pk is None:
+        require_applicant(request.user)
     entry = None
     initial = {"kind": "provide"}
     initial_rows = []
@@ -821,8 +829,7 @@ def request_create(request, pk=None):
             + f"?department={department.pk}",
             "recipient_creation_token": uuid4()
             if (
-                has_role(request.user, DEPARTMENT_MANAGER)
-                or has_role(request.user, DIT)
+                can_manage_employees(request.user)
             )
             else None,
             "form_url": reverse("workspace-db:request-create")
@@ -1025,12 +1032,12 @@ def _valid_post_fields(data, form, rows):
 @require_safe
 def resources(request):
     year = _selected_year(request)
-    administrator = is_administrator(request.user)
-    can_edit = has_role(request.user, DIT)
-    applicant = has_role(request.user, APPLICANT)
+    administrator = corporate_access(request.user)
+    can_edit = administrator or has_role(request.user, DEPARTMENT_MANAGER)
+    applicant = has_role(request.user, APPLICANT) or has_role(request.user, DEPARTMENT_MANAGER)
     departments = (
         list(Department.objects.all())
-        if can_edit
+        if administrator
         else [request.user.department]
         if applicant
         else []

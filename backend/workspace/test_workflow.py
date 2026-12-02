@@ -78,7 +78,7 @@ class ProvisionWorkflowTests(TestCase):
         entry = self.submit()
         self.assertEqual(len(entry._meta.get_field("status").choices), 11)
         self.action(
-            entry, self.peer, "request_cancel", expected=403, comment="Не нужно"
+            entry, self.peer, "request_cancel", expected=404, comment="Не нужно"
         )
         self.action(entry, self.author, "request_cancel", comment="Не нужно")
         self.assertEqual(entry.status, "obsolete")
@@ -177,7 +177,7 @@ class ProvisionWorkflowTests(TestCase):
         self.assertEqual(ResourceBalance.objects.get().quantity, 10)
         self.action(entry, self.executor, "start")
         self.action(entry, self.executor, "fulfill", comment="Выдано")
-        self.action(entry, self.peer, "close", expected=403)
+        self.action(entry, self.peer, "close", expected=404)
         self.action(entry, self.author, "close")
         self.assertEqual(entry.status, "closed")
 
@@ -311,13 +311,13 @@ class ProvisionWorkflowTests(TestCase):
         self.assertNotContains(response, draft.title)
         self.assertContains(response, f"/workspace/requests/{entry.pk}/")
         self.assertEqual(
-            self.client.get(f"/workspace/requests/{draft.pk}/").status_code, 404
+            self.client.get(f"/workspace/requests/{draft.pk}/").status_code, 200
         )
         self.assertEqual(
             self.client.get(f"/workspace/requests/{entry.pk}/").context["actions"],
-            set(),
+            {"return", "approve", "note", "approve_item", "reject_item"},
         )
-        self.action(entry, another_director, "approve", expected=404)
+        self.action(entry, another_director, "approve", expected=409)
 
     def test_director_plan_counts_each_valuation_once_and_keeps_unknown_and_free_rows(
         self,
@@ -541,7 +541,7 @@ class ProvisionWorkflowTests(TestCase):
         self.unassigned.save(update_fields=["is_staff"])
         self.client.force_login(self.unassigned)
         url = f"/workspace/requests/{entry.pk}/"
-        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertEqual(self.client.get(url).status_code, 200)
         administrator = AppUser.objects.create_superuser(
             username="administrator",
             display_name="Администратор",
@@ -868,7 +868,7 @@ class ProvisionWorkflowTests(TestCase):
             400,
         )
         self.client.force_login(self.peer)
-        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.get(url).status_code, 200)
 
     def test_employee_list_opens_a_separate_create_form_and_retries_safely(self):
         manager = Role.objects.create(code="department_manager", name="Ответственный")
@@ -991,14 +991,14 @@ class ProvisionWorkflowTests(TestCase):
                     "password": "synthetic-login",
                 },
             ),
-            "/workspace/requests/",
+            "/workspace/",
         )
-        self.assertContains(self.client.get("/workspace/requests/"), "Найдено: 1")
-        self.assertContains(
+        self.assertContains(self.client.get("/workspace/requests/"), "Найдено: 2")
+        self.assertNotContains(
             self.client.get("/workspace/resources/"), self.resource.name
         )
         dashboard = self.client.get(f"/workspace/?year={entry.year}")
-        self.assertEqual(dashboard.context["requests_block"].count, 1)
+        self.assertEqual(dashboard.context["requests_block"].count, 2)
         self.assertNotContains(dashboard, "Не удалось загрузить ресурсы.")
 
     def test_return_resubmit_approval_execution_and_author_closure(self):
@@ -1043,19 +1043,17 @@ class ProvisionWorkflowTests(TestCase):
         self.assertEqual(ResourceOperation.objects.count(), 1)
         self.assertEqual(ResourceBalance.objects.get().quantity, 7)
         self.assertEqual(Allocation.objects.get().quantity, 3)
-        self.action(entry, self.peer, "close", expected=403)
+        self.action(entry, self.peer, "close", expected=404)
         self.action(entry, self.author, "close")
         self.assertEqual(entry.status, "closed")
         self.assertEqual(entry.events.filter(action="submitted").count(), 2)
 
-    def test_unassigned_staff_cannot_read_or_act(self):
+    def test_unassigned_dit_can_read_and_review(self):
         entry = self.submit()
         self.client.force_login(self.unassigned)
-        self.assertEqual(
-            self.client.get(f"/workspace/requests/{entry.pk}/").status_code, 404
-        )
-        self.action(entry, self.unassigned, "review", expected=404)
-        self.action(entry, self.executor, "review", expected=403)
+        self.assertEqual(self.client.get(f"/workspace/requests/{entry.pk}/").status_code, 200)
+        self.action(entry, self.unassigned, "review")
+        self.assertIn(entry.status, ("approved", "on_approval"))
 
     def test_unknown_price_blocks_approval_and_updated_pool_blocks_execution(self):
         Tariff.objects.all().delete()
@@ -1073,7 +1071,7 @@ class ProvisionWorkflowTests(TestCase):
             source="Оценка ДИТ",
             comment="Ставка",
         )
-        self.client.force_login(self.author)
+        self.client.force_login(self.reviewer)
         self.assertEqual(
             self.client.get("/workspace/").context["budget"].fact.totals[0].amount,
             12000,

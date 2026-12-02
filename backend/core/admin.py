@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
-from core.access import DIT, has_role
+from core.access import can_edit_catalog
 
 from .models import (
     Allocation,
@@ -109,15 +109,15 @@ class UserRoleAdmin(admin.ModelAdmin):
 
 class CatalogAdmin(admin.ModelAdmin):
     def has_add_permission(self, request):
-        return has_role(request.user, DIT) and super().has_add_permission(request)
+        return can_edit_catalog(request.user) and super().has_add_permission(request)
 
     def has_change_permission(self, request, obj=None):
-        return has_role(request.user, DIT) and super().has_change_permission(
+        return can_edit_catalog(request.user) and super().has_change_permission(
             request, obj
         )
 
     def has_delete_permission(self, request, obj=None):
-        return has_role(request.user, DIT) and super().has_delete_permission(
+        return can_edit_catalog(request.user) and super().has_delete_permission(
             request, obj
         )
 

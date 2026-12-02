@@ -3,3 +3,4 @@
 *.py text eol=lf
 *.yml text eol=lf
 *.toml text eol=lf
+backend/core/fixtures/reviewed_demo.json -text

@@ -10,7 +10,7 @@ from django.db import transaction
 from django.db.models import Max, Q
 from django.utils import timezone
 
-from core.access import DIT, has_role
+from core.access import DIT, can_edit_state
 from core.models import (
     Allocation,
     Department,
@@ -134,7 +134,7 @@ def _machine_plan(department, rows, resources):
 def save_department_state(
     actor, department, *, revision, snapshot_date, reason, rows, machines
 ):
-    if not has_role(actor, DIT):
+    if not can_edit_state(actor, department):
         raise PermissionDenied
     if snapshot_date != timezone.localdate():
         raise ValidationError("Для ручного ввода укажите сегодняшнюю дату.")

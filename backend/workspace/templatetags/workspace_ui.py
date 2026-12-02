@@ -4,6 +4,9 @@ from django import template
 
 from core.access import (
     APPLICANT,
+    can_create_request,
+    corporate_access,
+    can_manage_employees,
     DEPARTMENT_MANAGER,
     DIT,
     IT_DIRECTOR,
@@ -35,10 +38,13 @@ def workspace_access(actor):
     return {
         "names": names,
         "administrator": administrator,
-        "applicant": administrator or APPLICANT in codes,
-        "requests": administrator or bool(codes & {APPLICANT, DIT, IT_DIRECTOR}),
-        "employees": administrator or bool(codes & {DEPARTMENT_MANAGER, DIT}),
+        "applicant": can_create_request(actor),
+        "requests": administrator or bool(codes & {APPLICANT, DIT, IT_DIRECTOR, DEPARTMENT_MANAGER}),
+        "employees": can_manage_employees(actor),
         "dit": administrator or DIT in codes,
+        "summary": corporate_access(actor),
+        "resources": bool(codes & {APPLICANT, DEPARTMENT_MANAGER, DIT, IT_DIRECTOR}) or administrator,
+        "admin_access": corporate_access(actor) and actor.is_staff,
         "director": administrator or IT_DIRECTOR in codes,
     }
 

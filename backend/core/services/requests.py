@@ -46,7 +46,8 @@ def target_year(kind):
 
 @transaction.atomic
 def save_request(actor, data, rows, entry=None):
-    require_applicant(actor)
+    if entry is None:
+        require_applicant(actor)
     submitted = data["action"] == "submit"
     existing = entry is not None
     before = {"status": RequestStatus.DRAFT, "version": 0}

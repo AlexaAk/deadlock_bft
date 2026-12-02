@@ -52,7 +52,7 @@
                 <tr role="row">
                   <th scope="row" role="rowheader">{{ row.full_name }}</th>
                   <td role="cell"><span class="ws-employee-login-label">Логин: </span>{{ row.account.username|default:"Не привязан" }}</td>
-                  <td role="cell"><a class="bft-btn bft-btn--secondary bft-btn--sm" href="{% url 'workspace-db:employee-edit' row.pk %}" aria-label="Изменить: {{ row.full_name }}">Изменить</a></td>
+                  <td role="cell">{% if can_edit_employees %}<a class="bft-btn bft-btn--secondary bft-btn--sm" href="{% url 'workspace-db:employee-edit' row.pk %}" aria-label="Изменить: {{ row.full_name }}">Изменить</a>{% endif %}</td>
                 </tr>
               {% endfor %}
             </tbody>

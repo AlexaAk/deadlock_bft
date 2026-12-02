@@ -1,0 +1,35 @@
+{
+  "sha256": "4b0f26d7fa881ce4430b84e06626ba4ae28b60139b446db5f8ebb92de52309b1",
+  "counts": {
+    "core.allocation": 203,
+    "core.annualapprovalchange": 19,
+    "core.annuallimit": 34,
+    "core.annualreserve": 1,
+    "core.appuser": 15,
+    "core.category": 7,
+    "core.department": 5,
+    "core.employee": 12,
+    "core.request": 16,
+    "core.requestcomponent": 49,
+    "core.requestevent": 106,
+    "core.requestitem": 43,
+    "core.resource": 42,
+    "core.resourcebalance": 4,
+    "core.resourcehistory": 2,
+    "core.resourceoperation": 9,
+    "core.role": 4,
+    "core.stateimport": 1,
+    "core.tariff": 25,
+    "core.userrole": 11,
+    "core.virtualmachine": 11
+  },
+  "excluded_user_fields": [
+    "email",
+    "groups",
+    "is_staff",
+    "last_login",
+    "password",
+    "user_permissions"
+  ],
+  "kind": "synthetic-reviewed-demo"
+}

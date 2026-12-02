@@ -501,8 +501,11 @@ class EmployeeForm(forms.ModelForm):
             }
         }
 
-    def __init__(self, *args, department_id, **kwargs):
+    def __init__(self, *args, department_id, allow_account=True, **kwargs):
         super().__init__(*args, **kwargs)
+        self.allow_account = allow_account
+        if not allow_account:
+            self.fields["account"].widget = forms.HiddenInput()
         self.fields["revision"].required = bool(self.instance.pk)
         self.fields["account"].empty_label = (
             "Не изменять связь" if self.instance.pk else "Без привязки"
@@ -532,6 +535,8 @@ class EmployeeForm(forms.ModelForm):
 
     def clean_account(self):
         account = self.cleaned_data["account"]
+        if not self.allow_account and account is not None:
+            raise ValidationError("Привязка логина недоступна для вашей роли.")
         if account is None and self.instance.account_id:
             return self.instance.account
         return account

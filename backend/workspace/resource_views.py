@@ -13,7 +13,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_safe
 
-from core.access import APPLICANT, DIT, has_role
+from core.access import APPLICANT, DIT, DEPARTMENT_MANAGER, IT_DIRECTOR, has_role, can_edit_catalog, can_edit_state
 from core.models import Category, Department, Resource, Tariff, VirtualMachine
 from core.services.catalog import catalog_groups, save_tariff_version
 from core.services.department_state import (
@@ -32,15 +32,15 @@ from workspace.resource_forms import (
 
 
 def require_dit(actor):
-    if not has_role(actor, DIT):
+    if not can_edit_catalog(actor):
         raise PermissionDenied
 
 
 @login_required(login_url="workspace-db:login")
 @require_safe
 def costs(request):
-    can_edit = has_role(request.user, DIT)
-    if not can_edit and not has_role(request.user, APPLICANT):
+    can_edit = can_edit_catalog(request.user)
+    if not can_edit and not (has_role(request.user, APPLICANT) or has_role(request.user, DEPARTMENT_MANAGER)):
         raise PermissionDenied
     archived = can_edit and request.GET.get("archived") == "1"
     categories = list(Category.objects.all())
@@ -199,8 +199,9 @@ def catalog_edit(request, pk=None, operation="resource"):
 @login_required(login_url="workspace-db:login")
 @require_http_methods(["GET", "POST"])
 def department_state(request, pk):
-    require_dit(request.user)
     department = get_object_or_404(Department, pk=pk)
+    if not can_edit_state(request.user, department):
+        raise PermissionDenied
     filters = {"department": pk}
     years = {str(year) for year in range(2000, 2101)}
     if request.GET.get("year") in years:

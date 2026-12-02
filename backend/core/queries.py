@@ -3,6 +3,8 @@ from django.db.models import Exists, F, OuterRef, Prefetch, Q, Subquery
 
 from core.access import (
     APPLICANT,
+    DEPARTMENT_MANAGER,
+    corporate_access,
     DIT,
     has_role,
     is_administrator,
@@ -24,66 +26,15 @@ from core.models import (
 
 
 def department_resources(actor, year, department=None):
-    if is_administrator(actor):
-        if department is not None:
-            return _department_resources(department, year)
-        return [
-            row
-            for department in Department.objects.all()
-            for row in _department_resources(department, year)
-        ]
-    applicant, dit = has_role(actor, APPLICANT), has_role(actor, DIT)
-    if not (applicant or dit):
+    if corporate_access(actor):
+        teams = Department.objects.filter(pk=department.pk) if department else Department.objects.all()
+    elif has_role(actor, APPLICANT) or has_role(actor, DEPARTMENT_MANAGER):
+        if department and department.pk != actor.department_id:
+            raise PermissionDenied
+        teams = Department.objects.filter(pk=actor.department_id)
+    else:
         raise PermissionDenied
-    own_department = applicant and (
-        department is None or department.pk == actor.department_id
-    )
-    result = _department_resources(actor.department, year) if own_department else []
-    if not dit:
-        return result
-    assigned = workflow_visible_requests(actor).filter(
-        Q(reviewer_id=actor.pk) | Q(executor_id=actor.pk),
-        year=year,
-    )
-    if applicant:
-        assigned = assigned.exclude(department_id=actor.department_id)
-    if department is not None:
-        assigned = assigned.filter(department=department)
-    pairs = (
-        RequestComponent.objects.filter(
-            item__request__in=assigned,
-            item__submission_version=F("item__request__version"),
-        )
-        .order_by()
-        .values_list("item__request__department_id", "resource_id")
-        .distinct()
-    )
-    by_department = {}
-    for department_id, resource_id in pairs:
-        by_department.setdefault(department_id, set()).add(resource_id)
-    for assigned_department in Department.objects.filter(pk__in=by_department):
-        result.extend(
-            _department_resources(
-                assigned_department, year, by_department[assigned_department.pk]
-            )
-        )
-    if department is not None:
-        visible_ids = {row["resource"].pk for row in result}
-        allocations = department.allocations.filter(quantity__gt=0).exclude(
-            resource_id__in=visible_ids
-        )
-        result.extend(
-            {
-                "resource": allocation.resource,
-                "department": department,
-                "allocation": allocation,
-                "restricted": True,
-            }
-            for allocation in allocations.select_related(
-                "resource__category", "state_import"
-            )
-        )
-    return result
+    return [row for team in teams for row in _department_resources(team, year)]
 
 
 def _department_resources(department, year, resource_ids=None):
